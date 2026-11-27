@@ -16,6 +16,7 @@ import { PickedSongs } from "./PickedSongs";
 import { Popover } from "./ui";
 import { Picked, pickChapterSongs, setChapterPlaying } from "./worship";
 import { isMac } from "./keys";
+import { playingOurs } from "./music";
 
 const COUNTS = [1, 2, 3, 4, 5, 6, 8];
 let lastCount = 4; // what was asked for last, this session
@@ -45,6 +46,7 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
       .then((found) => {
         if (!found) return app.toast(isMac ? "Couldn't find the songs in Music" : "Couldn't find the songs in your Music folder");
         setChapterPlaying(p.songs);
+        playingOurs(true);
         // The songs, not the chapter read aloud: its player stops and closes.
         player.stop();
         setA(null);

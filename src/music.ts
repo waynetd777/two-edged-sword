@@ -61,3 +61,27 @@ export function useMusicState(on = true): Heard {
   }, [on]);
   return h;
 }
+
+// Songs this app put on in Music (Quiet time's Worship part, Songs for this chapter) keep the
+// screen awake while they play (App.tsx). They're watched until Music stops them, plays something
+// else, or they stay paused ten minutes; answers in the first few seconds, which may be from before
+// Music started them, don't end the watch.
+let ours = 0;
+const oursSubs = new Set<(at: number) => void>();
+/** Marks that our songs were just put on in Music (true), or are no longer being watched. */
+export function playingOurs(on: boolean) {
+  const at = on ? Date.now() : 0;
+  if (!on && !ours) return;
+  ours = at;
+  oursSubs.forEach((f) => f(at));
+}
+/** When our songs were last put on in Music; 0 when they aren't being watched. */
+export function useOurSongs(): number {
+  const [at, setAt] = useState(ours);
+  useEffect(() => {
+    oursSubs.add(setAt);
+    setAt(ours);
+    return () => void oursSubs.delete(setAt);
+  }, []);
+  return at;
+}

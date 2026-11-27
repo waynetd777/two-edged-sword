@@ -25,6 +25,8 @@ import { NoVoiceHost, PlayerProvider, usePlayer } from "./speech";
 import { runScene } from "./scene";
 import { AppProvider, useApp } from "./state";
 import { useKeepAwake } from "./awake";
+import { playingOurs, useMusicState, useOurSongs } from "./music";
+import { listen } from "@tauri-apps/api/event";
 import { useIdlePointer } from "./pointer";
 import { hideSplash } from "./splash";
 import { useTray } from "./tray";
@@ -49,10 +51,12 @@ function Screens() {
       window.removeEventListener("blur", off);
     };
   }, []);
-  useKeepAwake("Quiet time", !!app.session);
-  // On Read and Compare, only until ten minutes pass with no mouse, keys or scrolling, so a window
-  // left in front overnight lets the Mac sleep. Reading aloud keeps it awake on its own (speech.tsx).
+  // On Read and Compare, and in Quiet time, only until ten minutes pass with no mouse, keys or
+  // scrolling (or a new part of Quiet time), so a window left overnight lets the Mac sleep; closing
+  // the window counts as idle at once. Reading aloud and our songs playing in Music keep it awake on
+  // their own (speech.tsx, below).
   const [idle, setIdle] = useState(false);
+  const pokeRef = useRef(() => {});
   useEffect(() => {
     let t = 0;
     const poke = () => {
@@ -63,14 +67,49 @@ function Screens() {
     const evs = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"];
     evs.forEach((e) => window.addEventListener(e, poke, { capture: true, passive: true }));
     window.addEventListener("focus", poke);
+    pokeRef.current = poke;
     poke();
+    const closed = listen("main-window-closed", () => {
+      window.clearTimeout(t);
+      setIdle(true);
+    });
     return () => {
       window.clearTimeout(t);
       evs.forEach((e) => window.removeEventListener(e, poke, { capture: true }));
       window.removeEventListener("focus", poke);
+      closed.then((f) => f());
     };
   }, []);
+  // A part of Quiet time moving on by itself (a timer, a reading finishing) counts as use.
+  useEffect(() => {
+    if (app.session) pokeRef.current();
+  }, [app.session?.i, app.session?.started]); // eslint-disable-line react-hooks/exhaustive-deps
   useKeepAwake("reading", front && !idle && (app.screen === "read" || app.screen === "compare"));
+  useKeepAwake("Quiet time", !!app.session && !idle);
+  // Songs we put on in Music: awake while they play, watched until they stop, Music plays something
+  // else, or they stay paused ten minutes (music.ts).
+  const oursAt = useOurSongs();
+  const song = useMusicState(oursAt > 0).now;
+  const songOn = oursAt > 0 && !!song?.ours && song.state === "playing";
+  useKeepAwake("worship", songOn);
+  const songRef = useRef(song);
+  songRef.current = song;
+  useEffect(() => {
+    if (!oursAt || songOn) return;
+    // Stopped or something else playing ends it, once Music has had a few seconds to start them.
+    const gone = window.setTimeout(
+      () => {
+        const x = songRef.current;
+        if (!x || !x.ours || x.state === "stopped") playingOurs(false);
+      },
+      Math.max(0, oursAt + 5000 - Date.now()),
+    );
+    const paused = window.setTimeout(() => playingOurs(false), 10 * 60_000);
+    return () => {
+      window.clearTimeout(gone);
+      window.clearTimeout(paused);
+    };
+  }, [oursAt, songOn, song?.ours, song?.state]);
   const [focus, setFocus] = useState(false);
   // In focus mode on Read (a chapter, a book), and on the Lyrics page always, the pointer goes when
   // the mouse is still. Not over an online devotional: its page is a frame, whose mouse moves

@@ -34,7 +34,7 @@ import {
   partLabel,
   planSteps,
 } from "./plans";
-import { checkMusic, useMusicState } from "./music";
+import { checkMusic, playingOurs, useMusicState } from "./music";
 import { usePlayer } from "./speech";
 import { QuietStep, useApp } from "./state";
 import { useDrag } from "./ui";
@@ -401,6 +401,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
         // Asked at once, so pause and skip work as soon as it's playing, then every second.
         stale.current = latest.current;
         setLaunched(true);
+        playingOurs(true);
         checkMusic();
       })
       .catch((e) => {

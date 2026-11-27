@@ -123,7 +123,11 @@ The **Paragraph** and **Verse** switch at the top of the chapter changes the lay
 
 ⌘. fills most of the window with the text alone, justified. The pointer hides when the mouse is still. Esc leaves focus mode.
 
-While Read or Compare is on screen, all through Quiet time, and while anything is read aloud, the screen doesn't sleep or lock, in focus mode or not.
+The screen doesn't sleep or lock, in focus mode or not:
+
+- while Read or Compare is in front, or Quiet time is open, until 10 minutes pass without the mouse or keys (or a new part of Quiet time). Closing the window lets it sleep.
+- while anything is read aloud.
+- while worship songs the app put on are playing in Music.
 
 ### Copy a passage
 
