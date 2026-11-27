@@ -576,6 +576,7 @@ a:focus-visible,
 }
 .filter {
   flex: none;
+  min-width: 0; /* in a row (Search, Word Study), shrink rather than push the page wider than the screen */
   display: flex;
   align-items: center;
   gap: 8px;
@@ -589,6 +590,7 @@ a:focus-visible,
 }
 .filter input {
   flex: 1;
+  width: 0; /* Safari's text boxes otherwise keep their built-in width and overflow the row */
   min-width: 0;
   border: none;
   background: none;
@@ -2185,7 +2187,7 @@ h2.jtitle {
   border: none;
   background: none;
   color: var(--text);
-  font-size: 14px;
+  font-size: 16px; /* 16px or more: iOS doesn't zoom into the field */
   outline: none;
 }
 .jadd button {
