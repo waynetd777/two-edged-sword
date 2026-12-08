@@ -23,9 +23,10 @@ export const worshipStore = {
     picks = next;
     save("worshipPicks", picks);
   },
-  /** A plan's Worship step's songs for `day` (YYYY-MM-DD), if the computer chose them. */
+  /** A plan's Worship step's songs, or its Closing verse step's passage, for `day` (YYYY-MM-DD), if the
+   *  computer chose them. */
   of: (planId: string, stepId: string, day: string): DayPicks | undefined => {
     const p = picks[`${planId}|${stepId}`];
-    return p && p.day === day && p.songs.length ? p : undefined;
+    return p && p.day === day && (p.songs.length || p.closing) ? p : undefined;
   },
 };

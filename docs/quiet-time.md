@@ -96,7 +96,7 @@ Music. Otherwise they start by themselves after a countdown, which leaves time t
 - Each Worship step plays different songs.
 - A song Quiet time has played isn't chosen again for 14 days.
 - A phone or tablet synced with this computer plays the same songs in its own Quiet time, once they've
-  been chosen here (a little after the app opens) and synced. An iPhone or iPad plays them in Music,
+  been chosen here (a little after the app opens, and at 4am when a new day starts) and synced. An iPhone or iPad plays them in Music,
   from its library or from Apple Music; an Android device plays them in Apple Music. The words and
   pictures show as they do here.
 <!-- mac -->

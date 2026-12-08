@@ -357,11 +357,9 @@ function WorshipButtons() {
       <button className="ibtn" aria-label={c.playing ? "Pause" : "Play"} onClick={worshipToggle}>
         <Icon name={c.playing ? "pause" : "play"} />
       </button>
-      {c.more && (
-        <button className="ibtn" aria-label="Next song" onClick={worshipNext}>
-          <Icon name="skip" />
-        </button>
-      )}
+      <button className="ibtn" aria-label="Next song" disabled={!c.more} onClick={worshipNext}>
+        <Icon name="skip" />
+      </button>
     </>
   );
 }

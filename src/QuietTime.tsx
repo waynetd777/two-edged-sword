@@ -221,12 +221,19 @@ function keepToday(app: ReturnType<typeof useApp>, k: string, v: DayPicks) {
  *  most of a minute). */
 export function useWorshipAhead() {
   const app = useApp();
+  // The reading day, so an app left open overnight chooses the new day's when it starts (4am).
+  const [day, setDay] = useState(() => ymd(startOfToday()));
+  useEffect(() => {
+    const t = window.setInterval(() => setDay(ymd(startOfToday())), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
   const plan = current(app.plans);
   const t = todayIfOngoing(plan);
   const done = !!plan && readOn(plan, startOfToday());
   const w = plan?.worship;
   const ready = app.plansReady && !!app.lib;
-  const key = plan && t && (w || plan.closing) && !done ? JSON.stringify([plan.id, t.label, planSteps(plan), app.settings.model]) : null;
+  const key =
+    plan && t && (w || plan.closing) && !done ? JSON.stringify([plan.id, t.label, planSteps(plan), app.settings.model, day]) : null;
   useEffect(() => {
     if (!ready || !key || !plan || !t || isReadOnly()) return;
     const timer = window.setTimeout(() => {
