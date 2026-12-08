@@ -3429,9 +3429,10 @@ h2.jtitle {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 640px;
+  /* As wide as the reasons above (.worship-why). */
+  max-width: 44ch;
   margin: 0 auto;
-  font: 400 16px/1.5 var(--read);
+  font: 400 15px/1.55 var(--read);
 }
 .worship-ahead p {
   margin: 4px 0 0;
@@ -3439,8 +3440,10 @@ h2.jtitle {
 }
 .worship-start {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  margin-top: 4px;
 }
 .worship-start .primary {
   flex: none;
