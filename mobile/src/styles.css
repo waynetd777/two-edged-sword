@@ -200,6 +200,14 @@ a:focus-visible,
 .ibtn:active {
   opacity: 0.5;
 }
+/* A solid dim colour, not opacity: Android's web view drew a disabled button with opacity as nothing. */
+.ibtn:disabled {
+  color: var(--disabled);
+  opacity: 1;
+}
+.ibtn:disabled:active {
+  opacity: 1;
+}
 
 /* ---------- reading ---------- */
 .pager {
