@@ -3440,9 +3440,9 @@ h2.jtitle {
 }
 .worship-start {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 12px;
   margin-top: 4px;
 }
 .worship-start .primary {
