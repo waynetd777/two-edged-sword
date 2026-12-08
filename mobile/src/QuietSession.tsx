@@ -261,31 +261,39 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
             <span key={k} className={k === s.i ? "on" : k < s.i ? "past" : ""} />
           ))}
         </div>
-        <div className="qbar-row">
-          <button className="ibtn" aria-label="Back a step" disabled={s.i === 0} onClick={() => go(-1)}>
-            <Icon name="back" />
-          </button>
-          <span className="qbar-now">
-            <b>{step.label}</b>
-            {s.audio && <span className="m"> · Listening</span>}
-          </span>
-          {step.kind === "worship" && <WorshipButtons />}
-          <button className="primary qbar-next" onClick={() => go(1)}>
-            {nextStep ? "Next" : "Finish"}
-            {nextStep ? <Icon name="forward" size={16} /> : <Icon name="check" size={16} />}
-          </button>
-          <button
-            className="ibtn"
-            aria-label="End Quiet time"
-            onClick={() => {
-              player.stop();
-              if (step.kind === "worship") music("stop");
-              closeWebDevotional();
-              put(null);
-            }}
-          >
-            <Icon name="close" />
-          </button>
+        <div className={`qbar-row${step.kind === "worship" ? " music" : ""}`}>
+          <div className="qbar-side">
+            <button className="ibtn" aria-label="Back a step" disabled={s.i === 0} onClick={() => go(-1)}>
+              <Icon name="back" />
+            </button>
+            <span className="qbar-now">
+              <b>{step.label}</b>
+              {s.audio && <span className="m"> · Listening</span>}
+            </span>
+          </div>
+          {step.kind === "worship" && (
+            <div className="qbar-music">
+              <WorshipButtons />
+            </div>
+          )}
+          <div className="qbar-side end">
+            <button className="primary qbar-next" onClick={() => go(1)}>
+              {nextStep ? "Next" : "Finish"}
+              {nextStep ? <Icon name="forward" size={16} /> : <Icon name="check" size={16} />}
+            </button>
+            <button
+              className="ibtn"
+              aria-label="End Quiet time"
+              onClick={() => {
+                player.stop();
+                if (step.kind === "worship") music("stop");
+                closeWebDevotional();
+                put(null);
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
         </div>
       </div>
     </>

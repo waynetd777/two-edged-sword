@@ -3175,6 +3175,33 @@ h2.jtitle {
   align-items: center;
   gap: 6px;
 }
+/* Each side of the bar: Back and the step's name, then Next and End. In Worship the songs' controls
+   sit between them, centred on the bar (.music: two equal sides around them). */
+.qbar-side {
+  display: contents;
+}
+.qbar-row.music {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.qbar-row.music .qbar-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.qbar-row.music .qbar-side.end {
+  justify-content: flex-end;
+}
+.qbar-music {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qbar-music .song-progress {
+  flex: none;
+  width: 260px;
+}
 .qbar-now {
   flex: 1;
   min-width: 0;
