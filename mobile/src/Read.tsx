@@ -12,6 +12,7 @@ import { GoTo } from "./GoTo";
 import { bookmarks, useBookmarks } from "./bookmarks";
 import { HL_COLORS, HL_DOT, highlights, useHighlights, vkey } from "./highlights";
 import { player, usePlayer } from "./player";
+import { MiniPlayer } from "./MiniPlayer";
 import { ImageViewer } from "./ImageViewer";
 import type { Spot } from "./MapsTab";
 import { history } from "./history";
@@ -1162,30 +1163,7 @@ export function Read({
         )}
       </div>
 
-      {pl.on && (
-        <div className="miniplayer" role="region" aria-label="Listening">
-          <button
-            className="round"
-            aria-label={pl.paused ? "Play" : "Pause"}
-            onClick={() => (pl.paused ? player.resume() : player.pause())}
-          >
-            <Icon name={pl.paused ? "play" : "pause"} size={20} />
-          </button>
-          <span style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-            <span className="t">{pl.doc ? pl.doc.chapter : fmtRef({ book: pl.book, chapter: pl.chapter, verse: pl.verse })}</span>
-            <span className="s">{pl.paused ? "Paused" : "Listening"}</span>
-          </span>
-          <button className="mini" aria-label="Speed" onClick={player.faster}>
-            {pl.speed}×
-          </button>
-          <button className="mini" aria-label="Sleep timer" onClick={player.sleeper}>
-            {pl.sleep === "off" ? "Sleep" : pl.sleep === "chapter" ? "End of ch." : `${pl.sleep} min`}
-          </button>
-          <button className="round" aria-label="Stop" onClick={player.stop}>
-            <Icon name="stop" size={18} />
-          </button>
-        </div>
-      )}
+      <MiniPlayer />
       {!docked && !doc && !pl.on && popup}
       {!docked && !doc && !pl.on && (
         <div className="studyrow">

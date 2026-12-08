@@ -23,7 +23,7 @@ import { plansStore } from "./plansStore";
 import { history, Tab } from "./history";
 import { MissingVoice, onMissingVoice } from "./player";
 import { WebPageHost } from "./WebPage";
-import { QuietHost } from "./QuietSession";
+import { QuietHost, useQuietStep } from "./QuietSession";
 
 /** The voice each language is read in, and what it reads, for the message when the phone has none. */
 const VOICE: Record<string, { voice: string; what: string }> = {
@@ -219,6 +219,38 @@ export function App() {
     };
     // Once, at start: what it sets up is taken down when the app closes.
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Android: the screen stays on in Read and through Quiet time, as on the Mac, until ten minutes pass with
+  // no touch or scrolling (a new part of Quiet time counts as use). iOS leaves it to its own setting.
+  const quiet = useQuietStep();
+  const [idle, setIdle] = useState(false);
+  const pokeRef = useRef(() => {});
+  useEffect(() => {
+    if (!ANDROID) return;
+    let t = 0;
+    const poke = () => {
+      setIdle(false);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setIdle(true), 10 * 60_000);
+    };
+    const evs = ["pointerdown", "touchstart", "scroll", "keydown"];
+    evs.forEach((e) => window.addEventListener(e, poke, { capture: true, passive: true }));
+    document.addEventListener("visibilitychange", poke);
+    pokeRef.current = poke;
+    poke();
+    return () => {
+      window.clearTimeout(t);
+      evs.forEach((e) => window.removeEventListener(e, poke, { capture: true }));
+      document.removeEventListener("visibilitychange", poke);
+    };
+  }, []);
+  useEffect(() => {
+    if (quiet) pokeRef.current();
+  }, [quiet]);
+  const awake = ANDROID && !idle && (quiet > 0 || tab === "read");
+  useEffect(() => {
+    if (ANDROID) invoke("plugin:tes-native|keep_awake", { on: awake }).catch(() => {});
+  }, [awake]);
 
   // Finder can drop a module in while the app is open: looked for again whenever the Library is opened.
   useEffect(() => {

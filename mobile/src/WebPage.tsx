@@ -12,6 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { player, usePlayer } from "./player";
+import { MiniPlayer } from "./MiniPlayer";
 import { inverts, useWeb, webStore } from "./webStore";
 import type { OnlineDevotional } from "./plansShared";
 
@@ -244,6 +245,7 @@ function WebPage({ o }: { o: Open }) {
           </div>
         )}
       </div>
+      <MiniPlayer />
     </div>
   );
 }

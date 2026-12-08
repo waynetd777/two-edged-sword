@@ -3193,10 +3193,25 @@ h2.jtitle {
 }
 /* With the bar showing, a devotional's page and the pause stop above it. */
 .app:has(.qbar) .webpage {
-  bottom: calc(var(--bottom) + 86px);
+  bottom: calc(var(--bottom) + var(--qbar, 86px));
 }
 .app:has(.qbar) .webpage-frame {
   padding-bottom: 0;
+}
+/* Read's own copy of the controls stays hidden under a devotional's page, which has its own. */
+.app:has(.webpage) .screen .miniplayer {
+  visibility: hidden;
+}
+/* Reading aloud: its controls under the devotional's page, above the bar or the home indicator. */
+.webpage > .miniplayer {
+  margin-top: 10px;
+  margin-bottom: calc(10px + var(--bottom));
+}
+.webpage:has(> .miniplayer) .webpage-frame {
+  padding-bottom: 0;
+}
+.app:has(.qbar) .webpage > .miniplayer {
+  margin-bottom: 10px;
 }
 .still {
   position: fixed;
@@ -3212,7 +3227,7 @@ h2.jtitle {
   text-align: center;
 }
 .app:has(.qbar) .still {
-  bottom: calc(var(--bottom) + 86px);
+  bottom: calc(var(--bottom) + var(--qbar, 86px));
 }
 .still-time {
   font: 500 64px/1 var(--orig);

@@ -7,7 +7,7 @@
 // library and AI assistant), so they are left out here. The day's reading is ticked off part by part
 // as it's passed.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PrayThrough } from "../../src/PrayerBoard";
 import { prayingNow } from "../../src/prayer";
 import { saved } from "./api";
@@ -71,6 +71,9 @@ const useSession = () =>
     },
     () => session,
   );
+
+/** Quiet time's current step, counted up as each opens (0 when there is none), for keeping the screen awake. */
+export const useQuietStep = () => useSession()?.n ?? 0;
 
 /** Today's steps as the phone goes through them: the plan's, less those it can't do. */
 export function phoneSteps(plan: Plan, modules: Module[]): Step[] {
@@ -165,6 +168,17 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
   const s = useSession();
   const prayer = usePrayer();
   const step = s?.steps[s.i];
+  // The bar's height, for what shows over the page to stop exactly above it (styles.css --qbar).
+  const bar = useRef<HTMLDivElement>(null);
+  const on = !!step;
+  useEffect(() => {
+    const el = bar.current;
+    if (!on || !el) return;
+    const root = document.documentElement.style;
+    const ro = new ResizeObserver(() => root.setProperty("--qbar", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [on]);
   useEffect(() => {
     if (!s || !step) return;
     const plan = plansStore.get().find((p) => p.id === s.planId);
@@ -210,7 +224,7 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
         />
       )}
       {step.kind === "still" && <StillSheet key={s.n} minutes={step.minutes} onDone={() => go(1)} />}
-      <div className="qbar" role="region" aria-label="Quiet time">
+      <div ref={bar} className="qbar" role="region" aria-label="Quiet time">
         <div className="qbar-dots" aria-label={`Step ${s.i + 1} of ${s.steps.length}`}>
           {s.steps.map((_, k) => (
             <span key={k} className={k === s.i ? "on" : k < s.i ? "past" : ""} />

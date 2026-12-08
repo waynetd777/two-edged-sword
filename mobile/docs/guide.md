@@ -89,6 +89,9 @@ Open it from **☰ › Word Study**, or **Study this word** on a tapped word. Ty
 - **Edit** shows a bin on each step to remove it, and a handle to drag it somewhere else.
 - Worship and Closing verse steps play on your Mac only: they need its Music library and AI assistant. They show here, and can be moved or removed, but are left out on the phone.
 - Under them it lists your plans, and starts a new one.
+<!-- android -->
+- The screen stays on in Read and through Quiet time, until ten minutes pass without a touch.
+<!-- /android -->
 
 ## Online devotionals
 
@@ -96,6 +99,7 @@ Our Daily Bread, Heartlight and websites of your own can be a Devotional step. T
 
 - **Listen** (the speaker), then tap where reading should start. The word being read is marked as in the Bible reader.
 - With Quiet time's **Listen**, Our Daily Bread and Heartlight read by themselves from the day's reading.
+- While it reads, pause, speed, sleep and Stop are under the page.
 - In the dark theme the page is inverted to look dark, pictures as they should be. The moon turns that off for a site that's dark already.
 - **Aa** makes the page's text bigger or smaller. Each site keeps its own size.
 - **Add a website…**, in a Devotional step's choices, adds a site of your own: a name and its address. For a page whose address changes each day, put `{yyyy}`, `{mm}` and `{dd}` where the date goes. Your sites sync with the computer.

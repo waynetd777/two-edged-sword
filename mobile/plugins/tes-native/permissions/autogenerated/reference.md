@@ -21,6 +21,7 @@ Everything the phone app uses
 - `allow-tap`
 - `allow-splash-drawn`
 - `allow-open-web`
+- `allow-keep-awake`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -133,6 +134,32 @@ Enables the inbox_dir command without any pre-configured scope.
 <td>
 
 Denies the inbox_dir command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tes-native:allow-keep-awake`
+
+</td>
+<td>
+
+Enables the keep_awake command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tes-native:deny-keep-awake`
+
+</td>
+<td>
+
+Denies the keep_awake command without any pre-configured scope.
 
 </td>
 </tr>

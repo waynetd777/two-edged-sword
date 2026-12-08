@@ -279,6 +279,24 @@ async fn open_web<R: Runtime>(app: AppHandle<R>, url: String, title: String, dar
     }
 }
 
+#[derive(serde::Serialize)]
+struct Awake {
+    on: bool,
+}
+
+/// Keeps the screen on (Read or Quiet time in front, and in use), or lets it sleep again. Android only:
+/// elsewhere it does nothing.
+#[command]
+async fn keep_awake<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return native(&app, "keepAwake", Awake { on });
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, Awake { on });
+        Ok(())
+    }
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("tes-native")
         .invoke_handler(tauri::generate_handler![
@@ -298,7 +316,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             say,
             tap,
             splash_drawn,
-            open_web
+            open_web,
+            keep_awake
         ])
         .setup(|_app, _api| {
             #[cfg(target_os = "ios")]

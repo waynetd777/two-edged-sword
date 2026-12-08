@@ -66,6 +66,11 @@ class RotationArgs {
 }
 
 @InvokeArg
+class AwakeArgs {
+  var on: Boolean = false
+}
+
+@InvokeArg
 class SayArgs {
   var word: String = ""
   var lang: String = ""
@@ -539,6 +544,17 @@ class TesNativePlugin(private val activity: Activity) : Plugin(activity) {
       dialog.show()
       invoke.resolve()
     }
+  }
+
+  /** The screen stays on while the app asks (Read or Quiet time in front and in use). */
+  @Command
+  fun keepAwake(invoke: Invoke) {
+    val on = invoke.parseArgs(AwakeArgs::class.java).on
+    activity.runOnUiThread {
+      val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+      if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+    }
+    invoke.resolve()
   }
 
   @Command
