@@ -183,7 +183,9 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
     if (!s || !step) return;
     const plan = plansStore.get().find((p) => p.id === s.planId);
     const bible = saved("bible", "kjv+");
-    const next = () => go(1);
+    // A favourite passage at the end stays open once it's read, until Finish, as on the computer.
+    const last = s.i === s.steps.length - 1 && step.kind === "reading" && !!step.every;
+    const next = last ? () => {} : () => go(1);
     if (step.kind === "reading") {
       const p = step.parts[0];
       onJump({ ref: partRef(p) });
