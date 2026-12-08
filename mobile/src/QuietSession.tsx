@@ -26,7 +26,11 @@ import {
   tickPart,
   today,
   todayFor,
+  ymd,
 } from "./plansShared";
+import type { DayPicks } from "../../src/sync";
+import { ANDROID, IOS, worshipStore } from "./worshipStore";
+import { music, useWorshipControls, WorshipPage, worshipNext, worshipToggle } from "./WorshipPage";
 import { plansStore } from "./plansStore";
 import { prayerStore, usePrayer } from "./prayerStore";
 import { readChapter } from "./PrayerScreen";
@@ -47,6 +51,10 @@ type Step = { label: string } &
     | { kind: "web"; id: string }
     | { kind: "prayer" }
     | { kind: "still"; minutes: number }
+    /** The songs the computer chose for a Worship step today, played in Music (iPhone and iPad) or Apple Music (Android). */
+    | { kind: "worship"; songs: DayPicks["songs"]; intro?: string }
+    /** The passage the computer chose to close the day with, and why (or, the blessing, why it closes instead). */
+    | { kind: "closing"; part: Part; why?: string }
   );
 
 interface Session {
@@ -102,7 +110,16 @@ export function phoneSteps(plan: Plan, modules: Module[]): Step[] {
     } else if (x.kind === "passage")
       out.push({ kind: "reading", parts: [x.passage], every: true, label: psalmLabel(partLabel(x.passage)) });
     else if (x.kind === "still") out.push({ kind: "still", minutes: x.minutes, label: "Be still" });
-    // Worship and the closing verse: on the computer only.
+    else if (x.kind === "worship" && (IOS || ANDROID)) {
+      // The songs the computer chose today, once it has and they've synced; otherwise left out.
+      const p = worshipStore.of(plan.id, x.id, ymd(today()));
+      if (p) out.push({ kind: "worship", songs: p.songs, intro: p.intro, label: x.style === "praise" ? "Praise" : "Worship" });
+    } else if (x.kind === "closing") {
+      // Once the computer has chosen it and it's synced; otherwise left out.
+      const c = worshipStore.of(plan.id, x.id, ymd(today()))?.closing;
+      if (c) out.push({ kind: "closing", part: { b: c.b, c: c.c, v: c.v, v2: c.v2 }, why: c.why ?? c.note, label: "Closing verse" });
+    }
+    // Worship elsewhere: on the computer only.
   });
   if (last < 0) {
     const ps = take(parts.map((_, k) => k));
@@ -159,6 +176,7 @@ function go(d: number) {
   const j = s.i + d;
   if (j < 0) return;
   player.stop();
+  if (cur.kind === "worship") music("stop");
   closeWebDevotional();
   put(j >= s.steps.length ? null : { ...s, i: j, n: s.n + 1 });
 }
@@ -179,14 +197,21 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [on]);
+  /** Reads the closing verse aloud: set as its step opens. */
+  const closingRead = useRef<() => void>(() => {});
   useEffect(() => {
     if (!s || !step) return;
     const plan = plansStore.get().find((p) => p.id === s.planId);
     const bible = saved("bible", "kjv+");
     // A favourite passage at the end stays open once it's read, until Finish, as on the computer.
-    const last = s.i === s.steps.length - 1 && step.kind === "reading" && !!step.every;
+    const last = s.i === s.steps.length - 1 && ((step.kind === "reading" && !!step.every) || step.kind === "closing");
     const next = last ? () => {} : () => go(1);
-    if (step.kind === "reading") {
+    if (step.kind === "closing") {
+      // Read aloud by its card, after time to read why it was chosen (ClosingCard).
+      onJump({ ref: partRef(step.part) });
+      closingRead.current = () =>
+        player.playPlan(bible, stretches([step.part]), () => {}, `${plan?.name ?? "Quiet time"} · ${step.label}`, next);
+    } else if (step.kind === "reading") {
       const p = step.parts[0];
       onJump({ ref: partRef(p) });
       if (s.audio)
@@ -226,6 +251,10 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
         />
       )}
       {step.kind === "still" && <StillSheet key={s.n} minutes={step.minutes} onDone={() => go(1)} />}
+      {step.kind === "closing" && (
+        <ClosingCard key={s.n} label={partLabel(step.part)} why={step.why} audio={s.audio} onRead={() => closingRead.current()} />
+      )}
+      {step.kind === "worship" && <WorshipPage key={s.n} label={step.label} songs={step.songs} intro={step.intro} onDone={() => go(1)} />}
       <div ref={bar} className="qbar" role="region" aria-label="Quiet time">
         <div className="qbar-dots" aria-label={`Step ${s.i + 1} of ${s.steps.length}`}>
           {s.steps.map((_, k) => (
@@ -240,6 +269,7 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
             <b>{step.label}</b>
             {s.audio && <span className="m"> · Listening</span>}
           </span>
+          {step.kind === "worship" && <WorshipButtons />}
           <button className="primary qbar-next" onClick={() => go(1)}>
             {nextStep ? "Next" : "Finish"}
             {nextStep ? <Icon name="forward" size={16} /> : <Icon name="check" size={16} />}
@@ -249,6 +279,7 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
             aria-label="End Quiet time"
             onClick={() => {
               player.stop();
+              if (step.kind === "worship") music("stop");
               closeWebDevotional();
               put(null);
             }}
@@ -258,6 +289,96 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Seconds to read `text` first (the computer's Quiet time). */
+const readTime = (text: string) => Math.min(40, Math.max(8, Math.round(text.split(/\s+/).filter(Boolean).length / 3) + 3));
+
+/** Over the page during the closing verse, above the bar: the passage, and how it sums up the day's
+ *  readings. With Listen, it's read aloud after time to read that, or at once with Read now. */
+function ClosingCard({ label, why, audio, onRead }: { label: string; why?: string; audio: boolean; onRead: () => void }) {
+  const [readIn, setReadIn] = useState<number | null>(audio ? readTime(why ?? "") : null);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (readIn === null) return;
+    if (readIn <= 0) {
+      setReadIn(null);
+      onRead();
+      return;
+    }
+    const t = window.setTimeout(() => setReadIn((n) => (n === null ? null : n - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [readIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (hidden) return null;
+  return (
+    <div className="closing-card" role="note">
+      <div className="closing-head">
+        <span className="label">Closing verse · {label}</span>
+        <button className="ibtn" aria-label="Hide" onClick={() => setHidden(true)}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+      {why && <p>{why}</p>}
+      {readIn !== null && (
+        <div className="closing-start">
+          <button
+            className="primary"
+            onClick={() => {
+              setReadIn(null);
+              onRead();
+            }}
+          >
+            <Icon name="play" size={16} />
+            Read now
+          </button>
+          <span className="m">Reading in {readIn}s</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Worship's play/pause and next song, in the bar beside Next, once its songs are playing. */
+function WorshipButtons() {
+  const c = useWorshipControls();
+  if (!c.on) return null;
+  return (
+    <>
+      {c.length > 0 && <SongProgress time={c.time} length={c.length} playing={c.playing} />}
+      <button className="ibtn" aria-label={c.playing ? "Pause" : "Play"} onClick={worshipToggle}>
+        <Icon name={c.playing ? "pause" : "play"} />
+      </button>
+      {c.more && (
+        <button className="ibtn" aria-label="Next song" onClick={worshipNext}>
+          <Icon name="skip" />
+        </button>
+      )}
+    </>
+  );
+}
+
+/** How far through the song is, as on the computer: asked every second, counted on here in between.
+ *  Only where the bar has room for it (styles.css .song-progress). */
+function SongProgress({ time, length, playing }: { time: number; length: number; playing: boolean }) {
+  const [t, setT] = useState(time);
+  useEffect(() => {
+    const from = performance.now();
+    setT(time);
+    if (!playing) return;
+    const tick = window.setInterval(() => setT(time + (performance.now() - from) / 1000), 250);
+    return () => window.clearInterval(tick);
+  }, [time, playing]);
+  const at = Math.floor(Math.min(Math.max(t, 0), length));
+  const all = Math.floor(length);
+  return (
+    <span className="song-progress" aria-label={`${mmss(at)} of ${mmss(all)}`}>
+      <span className="song-time">{mmss(at)}</span>
+      <span className="song-track">
+        <i style={{ width: `${(at / length) * 100}%` }} />
+      </span>
+      <span className="song-time">−{mmss(all - at)}</span>
+    </span>
   );
 }
 

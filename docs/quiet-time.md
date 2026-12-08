@@ -95,6 +95,10 @@ Music. Otherwise they start by themselves after a countdown, which leaves time t
   it knows of each song; for one it doesn't know, it guesses from the title.
 - Each Worship step plays different songs.
 - A song Quiet time has played isn't chosen again for 14 days.
+- A phone or tablet synced with this computer plays the same songs in its own Quiet time, once they've
+  been chosen here (a little after the app opens) and synced. An iPhone or iPad plays them in Music,
+  from its library or from Apple Music; an Android device plays them in Apple Music. The words and
+  pictures show as they do here.
 <!-- mac -->
 - Songs Music can't play aren't chosen: ones Apple Music no longer has, and ones unticked in Music.
 <!-- /mac -->
@@ -171,6 +175,8 @@ the AI assistant to sum up what the day's reading taught.
 - As the last step, it stays open when it's done, and **Finish** ends Quiet time.
 - It is chosen while you read, so it's usually ready by the end. The worship songs are chosen to suit it as well as the readings.
 - Without an AI assistant, the blessing of Numbers 6:24–26 closes instead.
+- A phone or tablet synced with this computer shows the same closing verse in its Quiet time, once
+  it has been chosen here and synced.
 
 ## Favourite passage
 

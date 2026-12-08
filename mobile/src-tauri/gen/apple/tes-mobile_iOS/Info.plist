@@ -187,5 +187,7 @@
 	<array>
 		<string>_tes-sync._tcp</string>
 	</array>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>To play the worship songs your Mac chose for today&apos;s Quiet time.</string>
 </dict>
 </plist>

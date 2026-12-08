@@ -22,6 +22,9 @@ Everything the phone app uses
 - `allow-splash-drawn`
 - `allow-open-web`
 - `allow-keep-awake`
+- `allow-play-songs`
+- `allow-music`
+- `allow-ask-music-access`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -56,6 +59,32 @@ Enables the allow_rotation command without any pre-configured scope.
 <td>
 
 Denies the allow_rotation command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tes-native:allow-ask-music-access`
+
+</td>
+<td>
+
+Enables the ask_music_access command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tes-native:deny-ask-music-access`
+
+</td>
+<td>
+
+Denies the ask_music_access command without any pre-configured scope.
 
 </td>
 </tr>
@@ -167,6 +196,32 @@ Denies the keep_awake command without any pre-configured scope.
 <tr>
 <td>
 
+`tes-native:allow-music`
+
+</td>
+<td>
+
+Enables the music command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tes-native:deny-music`
+
+</td>
+<td>
+
+Denies the music command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `tes-native:allow-open-web`
 
 </td>
@@ -212,6 +267,32 @@ Enables the pick_modules command without any pre-configured scope.
 <td>
 
 Denies the pick_modules command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tes-native:allow-play-songs`
+
+</td>
+<td>
+
+Enables the play_songs command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`tes-native:deny-play-songs`
+
+</td>
+<td>
+
+Denies the play_songs command without any pre-configured scope.
 
 </td>
 </tr>

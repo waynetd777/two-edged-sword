@@ -20,6 +20,9 @@ const COMMANDS: &[&str] = &[
     "splash_drawn",
     "open_web",
     "keep_awake",
+    "play_songs",
+    "music",
+    "ask_music_access",
     // addPluginListener in the app goes through these (the "speech" events).
     "register_listener",
     "remove_listener",

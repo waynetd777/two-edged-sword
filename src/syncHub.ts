@@ -8,7 +8,21 @@ import type { Plan, WebDevotional } from "./plans";
 import type { JournalEntry } from "./api";
 import type { Bookmark, HlColor, Recent } from "./state";
 import { PrayerList, prayerFrom, prayerItems } from "./prayer";
-import { Entry, entryKey, Mark, markKey, Place, planItems, plansFrom, under, webFrom, webItems } from "./sync";
+import {
+  DayPicks,
+  Entry,
+  entryKey,
+  Mark,
+  markKey,
+  pickItems,
+  picksFrom,
+  Place,
+  planItems,
+  plansFrom,
+  under,
+  webFrom,
+  webItems,
+} from "./sync";
 
 export interface Synced {
   bookmarks: Bookmark[];
@@ -20,6 +34,8 @@ export interface Synced {
   prayer: PrayerList;
   /** The devotional websites the user added (settings.webDevotionals). */
   webDevotionals: WebDevotional[];
+  /** Today's worship songs for each Worship step, for a phone or tablet to play (sync.ts DayPicks). */
+  worshipPicks: Record<string, DayPicks>;
 }
 
 const toMark = (b: Bookmark): Mark =>
@@ -47,6 +63,7 @@ export function itemsOf(s: Synced): Record<string, unknown> {
   for (const e of s.journal) out[entryKey(e.id)] = toEntry(e);
   Object.assign(out, prayerItems(s.prayer));
   Object.assign(out, webItems(s.webDevotionals));
+  Object.assign(out, pickItems(s.worshipPicks));
   return out;
 }
 
@@ -137,5 +154,6 @@ export function fromItems(now: Record<string, unknown>, places: Place[], was: Sy
     journal,
     prayer: prayerFrom(now, was.prayer),
     webDevotionals: webFrom(now, was.webDevotionals),
+    worshipPicks: picksFrom(now),
   };
 }

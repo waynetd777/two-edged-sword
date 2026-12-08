@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ask-music-access"
+description = "Enables the ask_music_access command without any pre-configured scope."
+commands.allow = ["ask_music_access"]
+
+[[permission]]
+identifier = "deny-ask-music-access"
+description = "Denies the ask_music_access command without any pre-configured scope."
+commands.deny = ["ask_music_access"]

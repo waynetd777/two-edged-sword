@@ -13,6 +13,7 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   checkPayload,
   clamp,
+  DayPicks,
   entryKey,
   forget,
   keepBoth,
@@ -422,13 +423,15 @@ export type QuietStep = { key: string; label: string } &
         kind: "worship";
         songs: number;
         when: "before" | "after";
+        /** The plan step's id, which the songs are synced under for the phones. */
+        step?: string;
         style?: "praise" | "worship";
         picked?: Song[];
         intro?: string;
         note?: string;
       }
     /** The last part: a verse or passage chosen to wrap up the day (closing.ts); `picked` once it is. */
-    | { kind: "closing"; bible: string; picked?: Closing }
+    | { kind: "closing"; bible: string; picked?: Closing; step?: string }
     /** Pray through the prayer list (PrayerBoard.tsx PrayThrough). */
     | { kind: "prayer" }
     /** A quiet pause of some minutes (QuietTime.tsx StillCard). */
@@ -522,6 +525,8 @@ interface Ctx {
   /** Settings and plans have been read from the store, so they are the user's and not the defaults. */
   plansReady: boolean;
   setPlans: (f: (p: Plan[]) => Plan[]) => void;
+  /** Today's worship songs for each Worship step (`<plan id>|<step id>`), synced for phones to play. */
+  setWorshipPicks: (f: (p: Record<string, DayPicks>) => Record<string, DayPicks>) => void;
   chats: Chat[];
   setChats: (f: (c: Chat[]) => Chat[]) => void;
 
@@ -683,6 +688,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [plans, setPlans, plansLoaded, f5] = useStored<Plan[]>("plans", []);
   const [chats, setChats, , f6] = useStored<Chat[]>("chats", []);
   const [prayerRaw, setPrayer, prayerLoaded, f7] = useStored<PrayerList>("prayer", EMPTY_PRAYER);
+  // Today's worship songs, kept for the phones and tablets (QuietTime.tsx savePicks); only today's.
+  const [worshipPicks, setWorshipPicks, picksLoaded] = useStored<Record<string, DayPicks>>("worship-picks", {});
   const prayer = useMemo(() => readPrayer(prayerRaw), [prayerRaw]);
   const [screen, setScreen] = useState<Screen>("read");
   // Back and forward: every place the user goes (a screen, a passage, a book's chapter, a word
@@ -987,12 +994,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
    *  deleteEntry alone, as an entry missing from the files may only be unread). */
   const removedHere = useRef(new Set<string>());
   const webDevotionals = settings.webDevotionals;
-  const synced = useRef<Synced>({ bookmarks, highlights, docAt: nav.docAt, plans, recent: nav.recent, journal, prayer, webDevotionals });
-  synced.current = { bookmarks, highlights, docAt: nav.docAt, plans, recent: nav.recent, journal, prayer, webDevotionals };
+  const synced = useRef<Synced>({
+    bookmarks,
+    highlights,
+    docAt: nav.docAt,
+    plans,
+    recent: nav.recent,
+    journal,
+    prayer,
+    webDevotionals,
+    worshipPicks,
+  });
+  synced.current = { bookmarks, highlights, docAt: nav.docAt, plans, recent: nav.recent, journal, prayer, webDevotionals, worshipPicks };
   const syncedNow = (): Synced => ({ ...synced.current, journal: journalNow.current });
   const journalLoaded = settingsLoaded && !!journalDir && journalLoadedFor === journalDir;
   // Not when saved data couldn't be read: what's here would be taken for everything removed.
-  const syncReady = bookmarksLoaded && highlightsLoaded && navLoaded && plansLoaded && prayerLoaded && journalLoaded && !readFailed;
+  const syncReady =
+    bookmarksLoaded && highlightsLoaded && navLoaded && plansLoaded && prayerLoaded && picksLoaded && journalLoaded && !readFailed;
   const syncReadyRef = useRef(false);
   syncReadyRef.current = syncReady;
   const readFailedRef = useRef(readFailed);
@@ -1065,7 +1083,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         console.error("sync: couldn't read the sync ledger; not syncing", e);
       },
     );
-  }, [syncReady, bookmarks, highlights, nav.docAt, plans, journal, prayer, webDevotionals]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [syncReady, bookmarks, highlights, nav.docAt, plans, journal, prayer, webDevotionals, worshipPicks]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     /** A sync that didn't happen, and why; `red` when it needs the user rather than another try (shown so in
      *  Settings and on the phone). */
@@ -1196,6 +1214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPlans(() => next.plans);
       setPrayer(() => next.prayer);
       setSettings((s) => ({ ...s, webDevotionals: next.webDevotionals }));
+      setWorshipPicks(() => next.worshipPicks);
       putJournal(() => next.journal);
       // Seen by the next answer at once, before React renders.
       synced.current = { ...next };
@@ -1357,6 +1376,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     plans,
     setPlans,
+    setWorshipPicks,
     prayer,
     setPrayer: (f) => setPrayer((l) => f(readPrayer(l))),
     plansReady: settingsLoaded && plansLoaded,

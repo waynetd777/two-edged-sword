@@ -18,3 +18,4 @@ mobile/src-tauri/target
 mobile/plugins/*/android/build
 mobile/plugins/*/ios/.build
 mobile/target
+mobile/plugins/tes-native/target

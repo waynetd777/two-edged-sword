@@ -3183,6 +3183,87 @@ h2.jtitle {
   white-space: nowrap;
   font-size: 15px;
 }
+/* The closing verse's card (QuietSession.tsx ClosingCard): over the page, just above the bar. */
+.closing-card {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bottom) + var(--qbar, 86px) + 12px);
+  z-index: 60;
+  max-width: 620px;
+  max-height: 40vh;
+  margin: 0 auto;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
+}
+.closing-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.closing-head .ibtn {
+  margin-left: auto;
+}
+.closing-card p {
+  margin: 0;
+  font: 400 15px/1.55 var(--read);
+}
+.closing-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.closing-start .primary {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 18px;
+}
+/* Worship's song progress in the bar (QuietSession.tsx), as on the computer: only where it fits. */
+.song-progress {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 260px;
+  min-width: 0;
+}
+@media (min-width: 600px) {
+  .song-progress {
+    display: flex;
+  }
+}
+.song-time {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 34px;
+}
+.song-time:first-child {
+  text-align: right;
+}
+.song-track {
+  flex: 1;
+  min-width: 60px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.song-track i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+}
 .qbar-next {
   flex: none;
   display: flex;
@@ -3225,6 +3306,253 @@ h2.jtitle {
   padding: var(--top) 32px 0;
   background: var(--bg);
   text-align: center;
+}
+/* Worship (WorshipPage.tsx): in the reading font chosen in Settings, as the desktop's Lyrics page is in
+   its own; always dark, as that is, its artwork blurred behind,
+   pictures coming and going, the words in time with the song. */
+.worship {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: var(--top);
+  background: #0b0d12;
+  color: #eef0f4;
+  color-scheme: dark;
+  --muted: #a7adb8;
+  /* The dark theme's blue, whatever the theme. */
+  --accent: #58a6ff;
+}
+.app:has(.qbar) .worship {
+  bottom: calc(var(--bottom) + var(--qbar, 86px));
+}
+.worship > :not(.worship-art) {
+  position: relative;
+  z-index: 1;
+}
+.worship-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.worship-art img {
+  position: absolute;
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+  object-fit: cover;
+  filter: blur(70px) saturate(1.3) brightness(0.5);
+  opacity: 0.4;
+}
+.worship-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px 20px 6px;
+  text-align: left;
+}
+.worship-head h1 {
+  margin: 4px 0 2px;
+  font: 500 24px/1.15 var(--read);
+}
+.worship-head .m {
+  color: var(--muted);
+  font-size: 14px;
+}
+.worship-cover {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.worship-why {
+  flex: none;
+  max-width: 44ch;
+  margin: 4px auto 0;
+  padding: 0 20px;
+  color: var(--muted);
+  font: 400 15px/1.55 var(--read);
+  text-align: center;
+}
+.worship-words {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 8% 50vh;
+  text-align: center;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 28px);
+  scrollbar-width: none;
+}
+.worship-words::-webkit-scrollbar {
+  display: none;
+}
+.worship-words > .m {
+  color: var(--muted);
+}
+/* Before the songs play: each with why it was chosen, and Play songs with its countdown. */
+.worship-ahead {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+  margin: 0 auto;
+  font: 400 16px/1.5 var(--read);
+}
+.worship-ahead p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.worship-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.worship-start .primary {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 18px;
+}
+.worship-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.worship-wait .spin {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+.worship-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font: 400 19px/1.5 var(--read);
+}
+.worship-lines.timed {
+  gap: 12px;
+  font: 600 24px/1.3 var(--read);
+}
+@media (min-width: 700px) {
+  .worship-lines.timed {
+    gap: 14px;
+    font-size: 30px;
+  }
+}
+.worship-lines.timed > div {
+  max-width: 76%;
+  transform-origin: center;
+}
+/* The line being sung in blue, with a light sweeping across it and a soft glow that breathes; the
+   others muted (the desktop's .lyric). */
+.lyric {
+  color: var(--muted);
+  transition:
+    color 0.35s,
+    opacity 0.5s ease,
+    transform 0.5s ease;
+}
+.lyric.now {
+  --shine: color-mix(in srgb, var(--accent) 35%, #fff);
+  width: fit-content;
+  background: linear-gradient(100deg, var(--accent) 0%, var(--accent) 38%, var(--shine) 50%, var(--accent) 62%, var(--accent) 100%) 0 0 /
+    250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    lyric-sweep 2.4s linear infinite,
+    lyric-glow 2.6s ease-in-out infinite;
+}
+@keyframes lyric-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes lyric-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    filter: drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 50%, transparent));
+  }
+}
+/* A rest in the singing: three dots, breathing. */
+.lyric-rest {
+  display: flex;
+  gap: 10px;
+  align-self: center;
+  padding: 10px 2px;
+  animation: lyric-breathe 2.4s ease-in-out infinite;
+  transition:
+    opacity 0.5s,
+    transform 0.5s;
+}
+.lyric-rest.ending {
+  opacity: 0;
+  transform: scale(0.6);
+  animation: none;
+}
+.lyric-rest span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: opacity 0.3s;
+}
+@keyframes lyric-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+.worship-source {
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.worship-play {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  width: auto;
+  margin: 8px 0 14px;
+  padding: 0 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyric,
+  .lyric-rest {
+    transition: none;
+    animation: none;
+  }
+  .lyric.now {
+    background: none;
+    color: var(--accent);
+  }
 }
 .app:has(.qbar) .still {
   bottom: calc(var(--bottom) + var(--qbar, 86px));

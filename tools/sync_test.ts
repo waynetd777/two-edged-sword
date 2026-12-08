@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkPayload, clamp, keepBoth, merge, payload, removedKeys, settle, stamp, validValue } from "../src/sync.ts";
+import { checkPayload, clamp, keepBoth, merge, payload, pickItems, picksFrom, removedKeys, settle, stamp, validValue } from "../src/sync.ts";
 import type { Ledger, Payload } from "../src/sync.ts";
 
 const entry = (id: string, body = "Some text.") => ({
@@ -169,4 +169,16 @@ test("devotional websites sync one item each, in the order kept here", async () 
   // Here first in the order they were; one new from the other side after; one gone, gone.
   const c = { id: "web:c", title: "Site C", url: "https://example.net/" };
   assert.deepEqual(s.webFrom({ ...s.webItems([c, b]) }, [b, a]), [b, c]);
+});
+
+test("a day's worship songs sync one item per Worship step, checked by kind", () => {
+  const picks = { "p1|st1": { day: "2026-01-02", songs: [{ name: "A song", artist: "A singer", why: "It fits." }], intro: "Today." } };
+  const items = pickItems(picks);
+  assert.deepEqual(Object.keys(items), ["ws|p1|st1"]);
+  assert.ok(validValue("ws|p1|st1", items["ws|p1|st1"]));
+  assert.deepEqual(picksFrom(items), picks);
+  assert.ok(!validValue("ws|p1|st1", { day: "today", songs: [] }));
+  assert.ok(validValue("ws|p1|cv", { day: "2026-01-02", songs: [], closing: { b: 50, c: 4, v: 6, v2: 7, label: "Philippians 4:6–7", why: "Peace." } }));
+  assert.ok(!validValue("ws|p1|cv", { day: "2026-01-02", songs: [], closing: { b: 50, c: 4, label: "Philippians 4" } }));
+  assert.ok(!validValue("ws|p1|st1", { day: "2026-01-02", songs: [{ name: "A song" }] }));
 });

@@ -33,7 +33,9 @@ import {
   todayIfOngoing,
   partLabel,
   planSteps,
+  ymd,
 } from "./plans";
+import type { DayPicks } from "./sync";
 import { checkMusic, playingOurs, useMusicState } from "./music";
 import { usePlayer } from "./speech";
 import { QuietStep, useApp } from "./state";
@@ -108,10 +110,11 @@ function quietSteps(
       // Before the reading, or after some of it: for what the songs are chosen to do.
       const when = steps.some((y) => y.kind === "bible") ? "after" : "before";
       const label = x.style === "praise" ? "Praise" : "Worship";
-      push({ key: key("worship", x.id), label, kind: "worship", songs: x.songs, when, ...(x.style ? { style: x.style } : {}) });
+      push({ key: key("worship", x.id), label, kind: "worship", songs: x.songs, when, step: x.id, ...(x.style ? { style: x.style } : {}) });
     } else if (x.kind === "prayer") {
       if (prayer) push({ key: key("prayer", x.id), label: "Prayer", kind: "prayer" });
-    } else if (x.kind === "closing") push({ key: key("closing", x.id), label: "Closing verse", kind: "closing", bible: plan.bible });
+    } else if (x.kind === "closing")
+      push({ key: key("closing", x.id), label: "Closing verse", kind: "closing", bible: plan.bible, step: x.id });
     else if (x.kind === "passage") {
       const f = x.passage;
       push({
@@ -178,6 +181,41 @@ async function pickWorship(steps: QuietStep[], model: string, put: (key: string,
   }
 }
 
+/** A Worship step's songs, kept as today's under the plan's step for the phones and tablets to play
+ *  (sync.ts DayPicks). Another day's are dropped. Songs chosen at random (the assistant failed) are kept
+ *  too, as the Mac plays them. */
+function savePicks(app: ReturnType<typeof useApp>, planId: string, steps: QuietStep[], key: string, p: Picked) {
+  const w = steps.find((x) => x.kind === "worship" && x.key === key);
+  if (!w || w.kind !== "worship" || !w.step || !p.songs.length) return;
+  keepToday(app, `${planId}|${w.step}`, {
+    day: ymd(startOfToday()),
+    songs: p.songs.map((x) => ({ name: x.name, artist: x.artist, ...(x.why ? { why: x.why } : {}) })),
+    ...(p.intro ? { intro: p.intro } : {}),
+  });
+}
+
+/** The closing verse chosen today, kept the same way for the phones and tablets to show (and read aloud). */
+function saveClosing(app: ReturnType<typeof useApp>, planId: string, steps: QuietStep[], c: Closing) {
+  const st = steps.find((x) => x.kind === "closing");
+  if (!st || st.kind !== "closing" || !st.step) return;
+  const { b, c: ch, v, v2, label, why, note } = c;
+  keepToday(app, `${planId}|${st.step}`, {
+    day: ymd(startOfToday()),
+    songs: [],
+    closing: { b, c: ch, v, ...(v2 ? { v2 } : {}), label, ...(why ? { why } : {}), ...(note ? { note } : {}) },
+  });
+}
+
+/** Today's pick for a step, another day's dropped; unchanged when it's the same. */
+function keepToday(app: ReturnType<typeof useApp>, k: string, v: DayPicks) {
+  const day = v.day;
+  app.setWorshipPicks((all) => {
+    const kept = Object.fromEntries(Object.entries(all).filter(([, x]) => x.day === day));
+    const same = JSON.stringify(kept[k]) === JSON.stringify(v) && Object.keys(kept).length === Object.keys(all).length;
+    return same ? all : { ...kept, [k]: v };
+  });
+}
+
 /** Chooses today's worship songs and closing verse a little after the app opens, when the plan has
  *  them and today isn't read yet, so they're ready when Quiet time starts (the assistant can take
  *  most of a minute). */
@@ -193,8 +231,11 @@ export function useWorshipAhead() {
     if (!ready || !key || !plan || !t || isReadOnly()) return;
     const timer = window.setTimeout(() => {
       const steps = sessionSteps(app, plan, t.parts, startOfToday());
-      if (w) pickWorship(steps, app.settings.model, () => {});
-      else closingFor(steps, app.settings.model)?.catch(() => {});
+      if (w) pickWorship(steps, app.settings.model, (k, p) => savePicks(app, plan.id, steps, k, p));
+      // The same choice as the songs were made for (kept for the day), for the phones and tablets.
+      closingFor(steps, app.settings.model)
+        ?.then((c) => saveClosing(app, plan.id, steps, c))
+        .catch(() => {});
     }, 8000);
     return () => window.clearTimeout(timer);
   }, [ready, key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -267,7 +308,10 @@ export function QuietTime({ focus }: { focus: boolean }) {
     // Not in screenshot mode, where a scene gives its songs (or shows them still being chosen).
     if (!s || !w || w.kind !== "worship" || w.picked || isReadOnly()) return;
     const started = s.started;
-    pickWorship(s.steps, app.settings.model, (key, p) =>
+    const planId = s.planId;
+    const steps = s.steps;
+    pickWorship(s.steps, app.settings.model, (key, p) => {
+      if (!s.preview) savePicks(app, planId, steps, key, p);
       app.setSession((x) =>
         x && x.started === started
           ? {
@@ -277,8 +321,8 @@ export function QuietTime({ focus }: { focus: boolean }) {
               ),
             }
           : x,
-      ),
-    );
+      );
+    });
   }, [s?.started]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // And the closing verse, ready by the end.
@@ -291,7 +335,12 @@ export function QuietTime({ focus }: { focus: boolean }) {
         x && x.started === started ? { ...x, steps: x.steps.map((y) => (y.kind === "closing" ? { ...y, picked: p } : y)) } : x,
       );
     // pickClosing never fails: without the assistant's choice, the blessing closes.
-    closingFor(s.steps, app.settings.model)?.then(put);
+    const planId = s.planId;
+    const steps = s.steps;
+    closingFor(s.steps, app.settings.model)?.then((p) => {
+      put(p);
+      if (!s.preview) saveClosing(app, planId, steps, p);
+    });
   }, [s?.started]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The Worship part: once its songs are chosen, a card says why each suits the reading, and they

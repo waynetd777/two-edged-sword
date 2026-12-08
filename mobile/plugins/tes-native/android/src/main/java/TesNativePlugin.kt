@@ -7,6 +7,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -20,34 +23,31 @@ import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import android.text.TextUtils
 import android.util.Log
-import android.graphics.Color
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ImageView
 import android.webkit.JavascriptInterface
-import android.webkit.WebView
-import android.graphics.Bitmap
-import android.graphics.Typeface
-import android.text.TextUtils
-import android.util.TypedValue
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentDialog
 import androidx.activity.addCallback
+import androidx.activity.result.ActivityResult
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import androidx.activity.result.ActivityResult
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -519,7 +519,9 @@ class TesNativePlugin(private val activity: Activity) : Plugin(activity) {
         }
       // Edge to edge (as Android 15 on has every window), so the bars' room is kept clear here.
       ViewCompat.setOnApplyWindowInsetsListener(root) { v, wi ->
-        val bars = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+        val bars = wi.getInsets(
+          WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime(),
+        )
         v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
         WindowInsetsCompat.CONSUMED
       }
@@ -554,6 +556,37 @@ class TesNativePlugin(private val activity: Activity) : Plugin(activity) {
       val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
       if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
     }
+    invoke.resolve()
+  }
+
+  // ---------- Worship: the day's songs in Apple Music (Worship.kt) ----------
+
+  private val worship by lazy { WorshipPlayer(activity) }
+
+  @Command
+  fun playSongs(invoke: Invoke) {
+    val args = invoke.parseArgs(PlaySongsArgs::class.java)
+    worship.play(args) { count, reason ->
+      val r = JSObject()
+      r.put("count", count)
+      r.put("reason", reason)
+      invoke.resolve(r)
+    }
+  }
+
+  @Command
+  fun music(invoke: Invoke) {
+    val args = invoke.parseArgs(MusicArgs::class.java)
+    activity.runOnUiThread {
+      val r = JSObject()
+      for ((k, v) in worship.music(args.action)) r.put(k, v)
+      invoke.resolve(r)
+    }
+  }
+
+  @Command
+  fun askMusicAccess(invoke: Invoke) {
+    worship.askAccess()
     invoke.resolve()
   }
 

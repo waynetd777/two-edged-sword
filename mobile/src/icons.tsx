@@ -109,6 +109,13 @@ const PATHS = {
     </>
   ),
   stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />,
+  /** The next song. */
+  skip: (
+    <>
+      <path d="M6 5.5v13l9.5-6.5z" fill="currentColor" stroke="none" />
+      <rect x="16" y="5.5" width="2.5" height="13" rx="1" fill="currentColor" stroke="none" />
+    </>
+  ),
   bookmark: <path d="M7 4h10v16l-5-4-5 4z" />,
   // The pen alone: the button draws the bar of colour beneath it (Read.tsx hlButton).
   highlighter: <path d="M5.5 16l9.5-9.5 3 3L8.5 19h-3z" />,

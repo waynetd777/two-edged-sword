@@ -297,6 +297,69 @@ async fn keep_awake<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(), Strin
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct WorshipSong {
+    name: String,
+    artist: String,
+}
+
+#[derive(serde::Serialize)]
+struct PlaySongs {
+    songs: Vec<WorshipSong>,
+    country: String,
+}
+
+/// Worship in Quiet time: the day's songs played in Music (iPhone and iPad) or Apple Music (Android).
+/// Answers `{ count, reason }`: how many will play, and on Android why none ("access", "none", "app").
+#[command]
+async fn play_songs<R: Runtime>(app: AppHandle<R>, songs: Vec<WorshipSong>, country: String) -> Result<serde_json::Value, String> {
+    let args = PlaySongs { songs, country };
+    #[cfg(mobile)]
+    {
+        use tauri::Manager;
+        return app.state::<Native<R>>().0.run_mobile_plugin::<serde_json::Value>("playSongs", args).map_err(|e| e.to_string());
+    }
+    #[cfg(not(mobile))]
+    {
+        let _ = (app, args);
+        Ok(serde_json::json!({ "count": 0, "reason": "none" }))
+    }
+}
+
+#[derive(serde::Serialize)]
+struct Music {
+    action: String,
+}
+
+/// Music (or Apple Music on Android) after `action` ("state", "pause", "play", "toggle", "stop"):
+/// `{ state, index, time, length, name, artist, album, bpm }`.
+#[command]
+async fn music<R: Runtime>(app: AppHandle<R>, action: String) -> Result<serde_json::Value, String> {
+    let args = Music { action };
+    #[cfg(mobile)]
+    {
+        use tauri::Manager;
+        return app.state::<Native<R>>().0.run_mobile_plugin::<serde_json::Value>("music", args).map_err(|e| e.to_string());
+    }
+    #[cfg(not(mobile))]
+    {
+        let _ = (app, args);
+        Ok(serde_json::json!({ "state": "stopped", "index": -1, "time": 0, "length": 0 }))
+    }
+}
+
+/// Android's notification access settings, for Worship to start songs in Apple Music.
+#[command]
+async fn ask_music_access<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return native(&app, "askMusicAccess", ());
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(())
+    }
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("tes-native")
         .invoke_handler(tauri::generate_handler![
@@ -317,7 +380,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             tap,
             splash_drawn,
             open_web,
-            keep_awake
+            keep_awake,
+            play_songs,
+            music,
+            ask_music_access
         ])
         .setup(|_app, _api| {
             #[cfg(target_os = "ios")]

@@ -323,6 +323,22 @@ export function validValue(k: string, v: unknown): boolean {
       v.url.startsWith("https://") &&
       (v.window === undefined || v.window === true)
     );
+  if (k.startsWith("ws|"))
+    return (
+      isObj(v) &&
+      isStr(v.day) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(v.day) &&
+      optStr(v.intro) &&
+      Array.isArray(v.songs) &&
+      v.songs.every((x) => isObj(x) && isStr(x.name) && isStr(x.artist) && optStr(x.why)) &&
+      (v.closing === undefined ||
+        (isObj(v.closing) &&
+          [v.closing.b, v.closing.c, v.closing.v].every((n) => Number.isInteger(n) && (n as number) > 0) &&
+          (v.closing.v2 === undefined || Number.isInteger(v.closing.v2)) &&
+          isStr(v.closing.label) &&
+          optStr(v.closing.why) &&
+          optStr(v.closing.note)))
+    );
   if (isPrayerKey(k)) return validPrayer(k, v);
   if (k.startsWith("j|"))
     return (
@@ -434,6 +450,25 @@ export function planItems(p: Plan): Record<string, unknown> {
 export function webItems(ws: WebDevotional[]): Record<string, unknown> {
   return Object.fromEntries(ws.map((w) => [`wd|${w.id}`, { id: w.id, title: w.title, url: w.url, ...(w.window ? { window: true } : {}) }]));
 }
+
+/** A Worship step's songs for a day, as the computer's assistant chose them from its Music library: for a
+ *  phone or tablet to play from Apple Music. Or, for a Closing verse step, the passage chosen (`closing`,
+ *  with no songs). Keyed `<plan id>|<step id>`; only the computer writes them. */
+export interface DayPicks {
+  /** YYYY-MM-DD. */
+  day: string;
+  songs: { name: string; artist: string; why?: string }[];
+  intro?: string;
+  closing?: { b: number; c: number; v: number; v2?: number; label: string; why?: string; note?: string };
+}
+
+/** The day's worship picks, one item each. */
+export const pickItems = (p: Record<string, DayPicks>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(p).map(([k, v]) => [`ws|${k}`, v]));
+
+/** The worship picks back from their items. */
+export const picksFrom = (now: Record<string, unknown>): Record<string, DayPicks> =>
+  Object.fromEntries(under(now, "ws|")) as Record<string, DayPicks>;
 
 /** The devotional websites back from their items: in the order they were here, new ones after. */
 export function webFrom(now: Record<string, unknown>, was: WebDevotional[]): WebDevotional[] {

@@ -19,6 +19,9 @@ permissions = [
   "allow-splash-drawn",
   "allow-open-web",
   "allow-keep-awake",
+  "allow-play-songs",
+  "allow-music",
+  "allow-ask-music-access",
   "allow-register-listener",
   "allow-remove-listener",
 ]

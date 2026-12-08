@@ -38,6 +38,15 @@
         ],
         "createdAt": "2026-11-16T22:31:16.745Z",
         "reason": "Claude, audit 2026-11-17: .feature and .download sections have 80-150px vertical padding; the detector reads the full-bleed band, not its inset content"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "mobile/src/styles.css"
+        ],
+        "createdAt": "2026-12-08T22:31:43.530Z",
+        "reason": "Wayne asked for the sung lyric line's animated blue sweep to match the desktop Lyrics page (.lyric.now), which uses this gradient"
       }
     ]
   }

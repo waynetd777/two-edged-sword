@@ -30,6 +30,7 @@ import {
 import { plansStore } from "./plansStore";
 import { usePrayer } from "./prayerStore";
 import { useOnline, webStore } from "./webStore";
+import { ANDROID, IOS, MUSIC_APP } from "./worshipStore";
 
 /** The verse highlight colours, as the highlight picker shows them (the desktop's ReaderTools.tsx HL_DOT). */
 const DOT = {
@@ -84,6 +85,8 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
           ? "Praise"
           : KINDS[x.kind].name;
   const note = (x: PlanStep) => {
+    if (x.kind === "worship" && (IOS || ANDROID)) return `Chosen on your Mac, played in ${MUSIC_APP}`;
+    if (x.kind === "closing") return "Chosen on your Mac";
     if (KINDS[x.kind].mac) return "Plays on your Mac";
     if (x.kind === "prayer") return points ? `Pray through ${points} ${points === 1 ? "point" : "points"}` : "Your prayer list is empty";
     if (x.kind === "reading") return x.part === undefined ? parts.join(" · ") : `Today's reading ${x.part + 1}`;
@@ -157,7 +160,11 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
         aria-label="Quiet time's steps"
       >
         {steps.map((x) => (
-          <li key={x.id} data-step={x.id} className={`qstep ${x.id === dragging ? "drag" : ""} ${KINDS[x.kind].mac ? "mac" : ""}`}>
+          <li
+            key={x.id}
+            data-step={x.id}
+            className={`qstep ${x.id === dragging ? "drag" : ""} ${KINDS[x.kind].mac && !(x.kind === "worship" && (IOS || ANDROID)) && x.kind !== "closing" ? "mac" : ""}`}
+          >
             {editing && (
               <button
                 className="qstep-del"

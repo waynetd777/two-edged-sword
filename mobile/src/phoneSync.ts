@@ -19,6 +19,8 @@ import {
   merge,
   Payload,
   payload,
+  pickItems,
+  picksFrom,
   Place,
   planItems,
   plansFrom,
@@ -43,6 +45,7 @@ import { Entry, journal } from "./journal";
 import { plansStore } from "./plansStore";
 import { prayerStore } from "./prayerStore";
 import { webStore } from "./webStore";
+import { worshipStore } from "./worshipStore";
 import { isPrayerKey, prayerFrom, prayerItems } from "../../src/prayer";
 
 /** The computer paired with: its name (as announced), where it was last found, and this device's id
@@ -174,6 +177,8 @@ function itemsNow(): Record<string, unknown> {
   for (const e of journal.get()) out[entryKey(e.id)] = e;
   Object.assign(out, prayerItems(prayerStore.get()));
   Object.assign(out, webItems(webStore.get().sites));
+  // Kept and sent back as they came, or they'd be taken for removed here.
+  Object.assign(out, pickItems(worshipStore.get()));
   return out;
 }
 
@@ -613,6 +618,7 @@ async function apply(m0: Payload, withJournal: boolean, withPrayer: boolean, sen
     plansStore.set(() => plansFrom(done.now));
     const sites = webStore.get().sites;
     webStore.setSites(() => webFrom(done.now, sites));
+    worshipStore.set(picksFrom(done.now));
     // Only from a sync that carried the journal both ways; otherwise what's here stays as it is.
     if (withJournal) written = journal.replace(under(done.now, "j|").map(([, v]) => v as Entry));
     if (withPrayer) {
