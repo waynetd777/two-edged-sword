@@ -1259,6 +1259,9 @@ mark {
 .pararow {
   align-items: center;
 }
+.round.listen.copybtn {
+  color: var(--muted);
+}
 .pararow .paraname {
   flex: 1;
   font-weight: 600;

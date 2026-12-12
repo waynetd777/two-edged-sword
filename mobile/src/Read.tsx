@@ -22,6 +22,7 @@ import type { Jump } from "./Search";
 import { Study } from "./Study";
 import { entriesOn, useJournal } from "./journal";
 import { newEntry, newEntryOn, VerseNotes } from "./JournalEdit";
+import { copyText } from "./clip";
 import { docHlKey, docLabel, parseDocLabel } from "../../src/docref";
 
 type Layout = "paragraph" | "verse";
@@ -795,6 +796,15 @@ export function Read({
     onPara ? bookmarks.toggle(paraMark(psel!)) : bookmarks.toggle({ ref: { book: loc.book, chapter: loc.chapter, verse: sel }, bible });
   const paraLabel = onPara ? docLabel(bookTitle, doc!.chapter, psel!) : "";
   const hlNow = hls[hlKey];
+  // The paragraph's text as shown, then where it's from, as the desktop copies it.
+  const copyPara = () => {
+    const el = page.current?.querySelector(`[data-n="${psel}"] > .dtext`) as HTMLElement | null;
+    const text = (el?.innerText ?? "")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    if (text) copyText(`${text}\n— ${paraLabel}`, `Copied paragraph ${psel}`);
+  };
   const hlButton = (
     <button
       className={`round listen hlbtn ${hlOpen ? "open" : ""}`}
@@ -1236,6 +1246,9 @@ export function Read({
           {hlButton}
           {bmkButton}
           {noteButton}
+          <button className="round listen copybtn" aria-label={`Copy paragraph ${psel}`} onClick={copyPara}>
+            <Icon name="copy" size={22} />
+          </button>
         </div>
       )}
 

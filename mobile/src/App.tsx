@@ -204,6 +204,12 @@ export function App() {
       tell("Your changes couldn't be saved: the app's storage is full.", false);
     };
     window.addEventListener("tes-save-failed", saveFailed);
+    // A message from elsewhere (clip.ts): "Copied", say.
+    const told = (e: Event) => {
+      const d = (e as CustomEvent<{ text: string; ok: boolean }>).detail;
+      tell(d.text, d.ok);
+    };
+    window.addEventListener("tes-tell", told);
     // A step back or forward can land on another tab.
     const off = history.onRestore((p) => {
       setTab(p.tab);
@@ -214,6 +220,7 @@ export function App() {
       unPlans();
       window.removeEventListener("tes-inbox", takeIn);
       window.removeEventListener("tes-save-failed", saveFailed);
+      window.removeEventListener("tes-tell", told);
       unInbox.then((u) => u());
       document.removeEventListener("visibilitychange", shown);
     };

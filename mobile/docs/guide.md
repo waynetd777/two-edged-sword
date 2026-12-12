@@ -135,7 +135,7 @@ Our Daily Bread, Heartlight and websites of your own can be a Devotional step. T
 - **To download**: more modules, free. Tap the arrow to download one.
 - **ⓘ**: a module's About, with its cover. Tap the cover to see it full screen.
 - **Read** opens a book or devotional. To go to another chapter, tap the chapter name at the top.
-- A book's paragraphs are numbered as on your computer. Tap a paragraph to choose it: the highlighter, bookmark and note buttons appear under the text for it. Tap it again to let it go.
+- A book's paragraphs are numbered as on your computer. Tap a paragraph to choose it: the highlighter, bookmark, note and copy buttons appear under the text for it. Copy puts its text on the clipboard, with the book, chapter and paragraph after it. Tap it again to let it go.
 
 ## Add your own modules
 
