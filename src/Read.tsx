@@ -496,14 +496,14 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
   const bookmarked = useMemo(() => {
     const on = new Set<number>();
     for (const b of app.bookmarks)
-      if (b.ref.book === loc.book && b.ref.chapter === loc.chapter)
+      if (!b.doc && b.ref.book === loc.book && b.ref.chapter === loc.chapter)
         for (let v = b.ref.verse ?? 0; v <= (b.ref.to ?? b.ref.verse ?? 0); v++) on.add(v);
     return on;
   }, [app.bookmarks, loc.book, loc.chapter]);
   const isBookmarked = (v: number) => bookmarked.has(v);
   const selBookmarked = !!passage && app.bookmarks.some((b) => !b.doc && markKey(toMark(b)) === passageMarkKey(passage));
   const setHl = (c: HlColor | null) => {
-    if (passage) for (const k of hlKeys(passage)) app.setHighlight(k, c);
+    if (passage) app.setHighlight(hlKeys(passage), c);
   };
   const saved = sel ? app.highlights[vkey(loc.book, loc.chapter, sel.from)] : undefined;
   const curHl = saved ? hlName(saved) : undefined;

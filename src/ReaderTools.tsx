@@ -7,19 +7,9 @@
 import { useEffect, useRef } from "react";
 import { HL_COLOURS, HlColor } from "./state";
 
-export const HL_DOT: Record<HlColor, string> = {
-  red: "#e59a92",
-  orange: "#efb97e",
-  yellow: "#e9d271",
-  green: "#a9cf9f",
-  teal: "#8fcfc6",
-  blue: "#9fc0e6",
-  purple: "#c1a9e3",
-  grey: "#aab3bf",
-};
-/** A highlight colour's name in the pickers: the user's name for it (Settings › Highlights), or the colour. */
-export const hlLabel = (c: HlColor, names: Partial<Record<HlColor, string>> | undefined) =>
-  names?.[c]?.trim() || c[0].toUpperCase() + c.slice(1);
+// The dots and the user's names for them are shared with the phone app (marks.ts).
+export { HL_DOT, hlLabel } from "./marks";
+import { HL_DOT, hlLabel } from "./marks";
 
 /** The colour dots at the start of a selection's toolbar, and the name of the one it has, when the user named it. */
 export function HighlightDots({

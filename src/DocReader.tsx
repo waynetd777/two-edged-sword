@@ -194,7 +194,7 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   };
   const hlOf = (n: number) => app.highlights[docHlKey(doc.module, doc.title, n)];
   const setHl = (c: HlColor | null) => {
-    if (passage) for (const k of hlKeys(passage)) app.setHighlight(k, c);
+    if (passage) app.setHighlight(hlKeys(passage), c);
   };
   const curHl = sel && hlOf(sel.from) ? hlName(hlOf(sel.from)) : undefined;
   const copySel = () => {

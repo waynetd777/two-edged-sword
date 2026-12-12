@@ -9,8 +9,9 @@ import { Icon } from "./icons";
 import { COMPARE_DEFAULT, CompareEdit, CompareView, useChapters } from "./Compare";
 import { bookTitles, DocView, isDevotional, setDevotionals, todayTitle } from "./DocView";
 import { GoTo } from "./GoTo";
-import { bookmarks, useBookmarks } from "./bookmarks";
-import { HL_COLORS, HL_DOT, highlights, useHighlights, vkey } from "./highlights";
+import { bookmarks, syncMark, useBookmarks } from "./bookmarks";
+import { covers } from "../../src/marks";
+import { HL_COLOURS, HL_DOT, highlights, useHighlights, vkey } from "./highlights";
 import { player, usePlayer } from "./player";
 import { MiniPlayer } from "./MiniPlayer";
 import { ImageViewer } from "./ImageViewer";
@@ -320,10 +321,7 @@ export function Read({
     setNotesOpenRaw(false);
   }, [sel, selTo, loc.book, loc.chapter, prun]);
   // A verse is marked when a bookmark covers it, as on the desktop (a run's bookmark marks each verse).
-  const marked = (v: number) =>
-    bm
-      .list()
-      .some((m) => m.ref && m.ref.book === loc.book && m.ref.chapter === loc.chapter && v >= m.ref.verse && v <= (m.ref.to ?? m.ref.verse));
+  const marked = (v: number) => bm.list().some((m) => covers(syncMark(m), loc.book, loc.chapter, v));
   // A book's paragraph, chosen as a verse is, for its colour, bookmark and journal entries: kept as the
   // desktop keeps them (docref.ts), so they sync both ways.
   const jes = useJournal();
@@ -422,8 +420,8 @@ export function Read({
       if (sc.includes("compare")) setComparing(true);
       // hldemo: John 3:1–8 highlighted in the eight colours, in order (the Simulator's own highlights).
       // hldemo2: the last four colours on verses 1–4, to see them without scrolling.
-      if (sc.includes("hldemo2")) HL_COLORS.slice(4).forEach((c, i) => highlights.set(vkey(43, 3, i + 1), c));
-      else if (sc.includes("hldemo")) HL_COLORS.forEach((c, i) => highlights.set(vkey(43, 3, i + 1), c));
+      if (sc.includes("hldemo2")) HL_COLOURS.slice(4).forEach((c, i) => highlights.set(vkey(43, 3, i + 1), c));
+      else if (sc.includes("hldemo")) HL_COLOURS.forEach((c, i) => highlights.set(vkey(43, 3, i + 1), c));
       // hlopen: the highlighter's colours open.
       if (sc.includes("hlopen")) setTimeout(() => setHlOpen(true), 1500);
       // Debug: Compare's › a few seconds into reading.
@@ -936,7 +934,7 @@ export function Read({
   // (iPad, docked) under the buttons in the study pane.
   const popup = hlOpen ? (
     <div className="hlstrip" role="group" aria-label={`Highlight ${what}`}>
-      {HL_COLORS.map((c) => {
+      {HL_COLOURS.map((c) => {
         const on = hlNow === c;
         return (
           <button
@@ -946,7 +944,7 @@ export function Read({
             aria-label={c}
             aria-pressed={on}
             onClick={() => {
-              for (const k of keys) highlights.set(k, on ? null : c);
+              highlights.set(keys, on ? null : c);
               setHlOpen(false);
             }}
           />
@@ -957,7 +955,7 @@ export function Read({
           className="hlclear"
           aria-label="Remove the highlight"
           onClick={() => {
-            for (const k of keys) highlights.set(k, null);
+            highlights.set(keys, null);
             setHlOpen(false);
           }}
         >

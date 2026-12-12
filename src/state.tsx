@@ -19,6 +19,7 @@ import {
   keepBoth,
   Ledger,
   Items,
+  markKey,
   merge,
   payload as syncPayload,
   Payload,
@@ -50,7 +51,7 @@ const forgetVanished = (l: Ledger, now: Record<string, unknown>) => {
  *  emptied, so nothing is stamped and nothing syncs until it reads again. */
 const journalVanished = (l: Ledger, journal: unknown[]) =>
   journal.length === 0 && Object.entries(l).filter(([k, e]) => k.startsWith("j|") && !e.del).length > MAX_SYNC_DELETES;
-import { fromItems, itemsOf, placesOf, Synced } from "./syncHub";
+import { fromItems, itemsOf, placesOf, Synced, toMark } from "./syncHub";
 import { EMPTY_PRAYER, isPrayerKey, PrayerList, readPrayer } from "./prayer";
 import { api, JournalEntry, LibraryInfo, ModuleInfo } from "./api";
 import { claudeAlias } from "./assistant";
@@ -58,6 +59,7 @@ import { Ref } from "./bible";
 import { Plan, WebDevotional, ymd } from "./plans";
 import { forgetSizes } from "./sizes";
 import type { StudyTab } from "./StudyPane";
+import { HL_COLOURS, toggled, withHighlights, type HlColor } from "./marks";
 
 export type Theme = "auto" | "light" | "dark";
 /** A model id; which CLI answers follows from it (see assistant.ts). */
@@ -231,8 +233,8 @@ interface DocSpot {
   kind?: DocKind;
   para: number;
 }
-export type HlColor = "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "grey";
-export const HL_COLOURS: HlColor[] = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "grey"];
+// The colours and their keys are shared with the phone app (marks.ts).
+export { HL_COLOURS, hlName, vkey, type HlColor } from "./marks";
 /** A theme's journal tag: its name as a tag, "Grace and the cross" → grace-and-the-cross. */
 const themeTag = (name: string) =>
   name
@@ -246,8 +248,6 @@ export const themesOf = (names: Partial<Record<HlColor, string>> | undefined): H
     const name = names?.[colour]?.trim();
     return name ? [{ colour, name, tag: themeTag(name) }] : [];
   });
-/** Highlights saved before there were six colours. */
-export const hlName = (c: string): HlColor => (c === "gold" ? "yellow" : c === "rose" ? "red" : (c as HlColor));
 
 interface ChatMsg {
   role: "user" | "assistant";
@@ -492,7 +492,8 @@ interface Ctx {
   docPara: DocSpot | null;
   clearDocPara: () => void;
   highlights: Record<string, HlColor>;
-  setHighlight: (key: string, c: HlColor | null) => void;
+  /** A key's highlight, or several keys' at once (a run of verses), set to a colour or cleared. */
+  setHighlight: (key: string | string[], c: HlColor | null) => void;
   recent: Recent[];
 
   /** A Quiet time session being stepped through (QuietTime.tsx). */
@@ -670,7 +671,6 @@ export const nowLocal = () => {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${ymd(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-export const vkey = (b: number, c: number, v: number) => `${b}.${c}.${v}`;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [lib, setLib] = useState<LibraryInfo | null>(null);
@@ -1291,32 +1291,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     canBack: hist.current.i > 0,
     canForward: hist.current.i < hist.current.stack.length - 1,
     bookmarks,
+    // Toggled by sync's key, as the phone toggles them (marks.ts).
     toggleBookmark: (ref, bible) =>
-      setBookmarks((bs) => {
-        const same = (b: Bookmark) =>
-          b.ref.book === ref.book &&
-          b.ref.chapter === ref.chapter &&
-          b.ref.verse === ref.verse &&
-          (b.ref.to ?? b.ref.verse) === (ref.to ?? ref.verse);
-        return bs.some(same) ? bs.filter((b) => !same(b)) : [{ id: uid(), ref, bible, created: new Date().toISOString() }, ...bs];
-      }),
+      setBookmarks((bs) => toggled(bs, { id: uid(), ref, bible, created: new Date().toISOString() }, (b) => markKey(toMark(b)))),
     toggleDocBookmark: (spot) =>
-      setBookmarks((bs) => {
-        const same = (b: Bookmark) => b.doc?.module === spot.module && b.doc.title === spot.title && b.doc.para === spot.para;
-        return bs.some(same)
-          ? bs.filter((b) => !same(b))
-          : [{ id: uid(), ref: { book: 0, chapter: 0 }, bible: "", created: new Date().toISOString(), doc: spot }, ...bs];
-      }),
+      setBookmarks((bs) =>
+        toggled(bs, { id: uid(), ref: { book: 0, chapter: 0 }, bible: "", created: new Date().toISOString(), doc: spot }, (b) =>
+          markKey(toMark(b)),
+        ),
+      ),
     docPara,
     clearDocPara: () => setDocPara(null),
     highlights,
     setHighlight: (k, c) => {
-      setHighlights((h) => {
-        const n = { ...h };
-        if (c) n[k] = c;
-        else delete n[k];
-        return n;
-      });
+      setHighlights((h) => withHighlights(h, Array.isArray(k) ? k : [k], c));
       if (c) setSettings((s) => (s.showHighlights === false ? { ...s, showHighlights: true } : s));
     },
     recent: nav.recent,

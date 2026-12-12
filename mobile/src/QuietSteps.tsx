@@ -27,21 +27,14 @@ import {
   todayFor,
   withSteps,
 } from "./plansShared";
+import { HL_DOT } from "../../src/marks";
 import { plansStore } from "./plansStore";
 import { usePrayer } from "./prayerStore";
 import { useOnline, webStore } from "./webStore";
 import { ANDROID, IOS, MUSIC_APP } from "./worshipStore";
 
-/** The verse highlight colours, as the highlight picker shows them (the desktop's ReaderTools.tsx HL_DOT). */
-const DOT = {
-  red: "#e59a92",
-  orange: "#efb97e",
-  yellow: "#e9d271",
-  green: "#a9cf9f",
-  teal: "#8fcfc6",
-  blue: "#9fc0e6",
-  purple: "#c1a9e3",
-};
+/** The verse highlight colours, as the highlight picker shows them. */
+const DOT = HL_DOT;
 const KINDS: Record<StepKind, { name: string; icon: IconName; blurb: string; colour: string; mac?: true }> = {
   prayer: { name: "Prayer", icon: "prayer", blurb: "Pray through your prayer list", colour: DOT.purple },
   worship: { name: "Worship", icon: "music", blurb: "Songs for today's reading", colour: DOT.red, mac: true },

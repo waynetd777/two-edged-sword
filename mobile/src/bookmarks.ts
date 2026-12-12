@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { save, saved } from "./api";
 import { markKey, type Mark as SyncMark } from "../../src/sync";
+import { toggled } from "../../src/marks";
 
 export interface Mark {
   /** A verse (or, from the desktop, verses or a chapter)... */
@@ -68,7 +69,7 @@ export const bookmarks = {
   hasKey: (k: string) => marks.some((x) => markKey(syncMark(x)) === k),
   toggle(m: Omit<Mark, "at">) {
     const full = { ...m, at: new Date().toISOString() };
-    marks = marks.some((x) => same(x, full)) ? marks.filter((x) => !same(x, full)) : [full, ...marks];
+    marks = toggled(marks, full, (x) => markKey(syncMark(x)));
     save("bookmarks", marks);
     changed();
   },

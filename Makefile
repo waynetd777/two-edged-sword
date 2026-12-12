@@ -19,6 +19,7 @@ check:
 	npx tsc --noEmit -p tsconfig.json
 	node --experimental-strip-types tools/sync_test.ts
 	node --experimental-strip-types tools/passage_test.ts
+	node --experimental-strip-types tools/marks_test.ts
 
 test: check
 

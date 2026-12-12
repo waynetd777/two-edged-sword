@@ -4,5 +4,4 @@
 // What md.ts (the journal's Markdown) takes from the desktop's state.tsx: the highlight colours. The
 // rest of state.tsx is the desktop app itself, so it isn't brought in (vite.config.ts SHIMS).
 
-export type HlColor = "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "grey";
-export const HL_COLOURS: HlColor[] = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "grey"];
+export { HL_COLOURS, type HlColor } from "../../../src/marks";

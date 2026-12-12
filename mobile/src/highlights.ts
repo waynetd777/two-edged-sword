@@ -7,32 +7,18 @@
 import { useSyncExternalStore } from "react";
 import { save, saved } from "./api";
 
-export type HlColor = "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "grey";
-export const HL_COLORS: HlColor[] = ["yellow", "green", "teal", "blue", "purple", "red", "orange", "grey"];
-/** Each colour as a dot in the picker (the desktop's HL_DOT). */
-export const HL_DOT: Record<HlColor, string> = {
-  red: "#e59a92",
-  orange: "#efb97e",
-  yellow: "#e9d271",
-  green: "#a9cf9f",
-  teal: "#8fcfc6",
-  blue: "#9fc0e6",
-  purple: "#c1a9e3",
-  grey: "#aab3bf",
-};
+// The colours, their order and dots, and the keys are the desktop's (src/marks.ts).
+export { HL_COLOURS, HL_DOT, vkey, type HlColor } from "../../src/marks";
+import { withHighlights, type HlColor } from "../../src/marks";
 
 let all: Record<string, HlColor> = saved<Record<string, HlColor>>("highlights", {});
 const watchers = new Set<() => void>();
 
-export const vkey = (b: number, c: number, v: number) => `${b}.${c}.${v}`;
-
 export const highlights = {
   get: () => all,
-  set(key: string, c: HlColor | null) {
-    const n = { ...all };
-    if (c) n[key] = c;
-    else delete n[key];
-    highlights.replace(n);
+  /** A key's highlight, or several keys' at once (a run of verses), set to a colour or cleared. */
+  set(key: string | string[], c: HlColor | null) {
+    highlights.replace(withHighlights(all, Array.isArray(key) ? key : [key], c));
   },
   replace(n: Record<string, HlColor>) {
     all = n;
