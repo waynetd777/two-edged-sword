@@ -4,8 +4,8 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
-import { followWord } from "../../src/dom";
-import { docSegments, plainText, renderHtml, titleSkip, wordRangeAt } from "../../src/esword";
+import { useSaidWord } from "./saidWord";
+import { docSegments, plainText, renderHtml, titleSkip } from "../../src/esword";
 import { api, Article } from "./api";
 import { useBookmarks } from "./bookmarks";
 import { Icon } from "./icons";
@@ -34,9 +34,6 @@ export const bookTitles = (module: string) => {
   }
   return p;
 };
-
-/** Whether this web view can colour a stretch of text in place (Android's Chrome, iOS 17.2 on). */
-const marksRanges = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
 
 /** A book's chapter (a devotional's day) as HTML; null when it has none. */
 export const docHtml = (module: string, chapter: string): Promise<string | null> =>
@@ -118,45 +115,16 @@ export function DocView({
     // The title goes with the module, so it doesn't ask again on its own.
   }, [module, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = list.indexOf(chapter);
-  // The word being read: found on the page (wordRangeAt, as the desktop finds it), and marked by a copy of
-  // it laid over it, drawn as the Bible's marked word is (.said), so the two look the same.
+  // The word being read, marked and followed as in a journal entry (saidWord.ts).
   const body = useRef<HTMLDivElement>(null);
-  const [said, setSaid] = useState<{ left: number; top: number; width: number; height: number; text: string; font: string } | null>(null);
-  const [behind, setBehind] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
-  useEffect(() => {
-    const box = body.current;
-    const el = reading ? box?.querySelector(`[data-para="${reading}"] > .dtext`) : null;
-    const r = el && readingAt !== undefined && readingAt >= 0 ? wordRangeAt(el, readingAt) : null;
-    // Kept in view, in a paragraph too long to fit (dom.ts followWord, as the desktop's readers do).
-    followWord(r);
-    // Where it can, the word itself is coloured (CSS highlights): a copy laid over it is drawn in a font
-    // the page works out again, and on Android it came out wider than the word, covering the space after it.
-    // Its rounded background is a box drawn behind the paragraph's text, as the desktop draws it (speakbox).
-    if (marksRanges) {
-      if (r) CSS.highlights.set("said", new Highlight(r));
-      else CSS.highlights.delete("said");
-      const o = el?.getBoundingClientRect();
-      setBehind(
-        r && o
-          ? Array.from(r.getClientRects()).map((c) => ({ left: c.left - o.left, top: c.top - o.top, width: c.width, height: c.height }))
-          : [],
-      );
-      return;
-    }
-    const rect = r?.getClientRects()[0];
-    if (!box || !r || !rect) return setSaid(null);
-    const outer = box.getBoundingClientRect();
-    const cs = getComputedStyle(r.startContainer.parentElement ?? box);
-    setSaid({
-      left: rect.left - outer.left,
-      top: rect.top - outer.top,
-      width: rect.width,
-      height: rect.height,
-      text: r.toString(),
-      font: cs.font,
-    });
-  }, [reading, readingAt, a]);
-  useEffect(() => () => void (marksRanges && CSS.highlights.delete("said")), []);
+  const { said, behind } = useSaidWord(
+    () => {
+      const el = reading ? body.current?.querySelector(`[data-para="${reading}"] > .dtext`) : null;
+      return { el, behindFrom: el, overFrom: body.current };
+    },
+    readingAt,
+    [reading, a],
+  );
   const next = at >= 0 ? list[at + 1] : undefined;
   // Opened from a bookmark on a paragraph: scrolled to it and chosen, once, when the chapter is in.
   const went = useRef(0);

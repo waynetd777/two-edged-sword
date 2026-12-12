@@ -11,8 +11,8 @@ import { mdToHtml } from "../../src/md";
 import { Icon } from "./icons";
 import { Entry, entriesOn, journal, nowLocal, useJournal, useJournalError } from "./journal";
 import { entryMatches, entryParas, entrySpoken, newEntry as blankEntry, toKeep, withLink } from "../../src/entries";
-import { followWord, paintHighlight, scrollToThird, speechBlocks } from "../../src/dom";
-import { wordRangeAt } from "../../src/esword";
+import { scrollToThird, speechBlocks } from "../../src/dom";
+import { Box, useSaidWord } from "./saidWord";
 import { MiniPlayer } from "./MiniPlayer";
 import { player, usePlayer } from "./player";
 
@@ -208,19 +208,24 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
       openEntry(pl.doc.id);
     }
   }, [listening, pl.on, pl.doc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const block = listening && prose.current ? speechBlocks(prose.current)[pl.verse - 1] : undefined;
+  // The paragraph being read: tinted as a book's is, by a box drawn behind the text (the entry's HTML
+  // isn't React's to change), and brought a third of the way down.
+  const read = useRef<HTMLDivElement>(null);
+  const blockAt = () => (listening && prose.current ? speechBlocks(prose.current)[pl.verse - 1] : undefined);
+  const [tint, setTint] = useState<Box | null>(null);
   useEffect(() => {
-    if (!prose.current) return;
-    for (const b of prose.current.querySelectorAll(".speaking")) if (b !== block) b.classList.remove("speaking");
-    block?.classList.add("speaking");
+    const block = blockAt();
+    const o = read.current?.getBoundingClientRect();
+    const b = block?.getBoundingClientRect();
+    setTint(b && o ? { left: b.left - o.left - 6, top: b.top - o.top - 2, width: b.width + 12, height: b.height + 4 } : null);
     if (block && !pl.paused) scrollToThird(block);
-  }, [block, pl.verse]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const r = block && pl.at >= 0 ? wordRangeAt(block, pl.at) : null;
-    paintHighlight("jsaid", r ? [r] : []);
-    if (r && !pl.paused) followWord(r);
-  }, [block, pl.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => paintHighlight("jsaid", []), []);
+  }, [listening, pl.verse]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ...and its word, marked and followed as in a book (saidWord.ts).
+  const { said, behind } = useSaidWord(
+    () => ({ el: blockAt(), behindFrom: read.current, overFrom: read.current }),
+    listening ? pl.at : undefined,
+    [listening, pl.verse],
+  );
 
   return (
     <>
@@ -325,22 +330,38 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
               }}
             />
           ) : (
-            <div
-              ref={prose}
-              className="prose jprose"
-              // The desktop's own Markdown (md.ts): its highlights, headings, quotes and lists, and verse
-              // references as links.
-              dangerouslySetInnerHTML={{ __html: html || "<p class='m'>Nothing written yet.</p>" }}
-              onClick={(e) => {
-                const a = (e.target as HTMLElement).closest("a.ref") as HTMLElement | null;
-                if (!a?.dataset.ref) return;
-                try {
-                  onGo(JSON.parse(a.dataset.ref) as Ref);
-                } catch {
-                  /* not a reference */
-                }
-              }}
-            />
+            <div ref={read} className="jread">
+              {/* Behind the text: the paragraph's tint, then the word's box over it. */}
+              {tint && <span className="jtint" style={tint} aria-hidden="true" />}
+              {behind.map((b, j) => (
+                <span key={j} className="saidbg" style={b} aria-hidden="true" />
+              ))}
+              {said && (
+                <span
+                  className="said saidbox"
+                  aria-hidden="true"
+                  style={{ left: said.left, top: said.top, minWidth: said.width, height: said.height, font: said.font }}
+                >
+                  {said.text}
+                </span>
+              )}
+              <div
+                ref={prose}
+                className="prose jprose"
+                // The desktop's own Markdown (md.ts): its highlights, headings, quotes and lists, and verse
+                // references as links.
+                dangerouslySetInnerHTML={{ __html: html || "<p class='m'>Nothing written yet.</p>" }}
+                onClick={(e) => {
+                  const a = (e.target as HTMLElement).closest("a.ref") as HTMLElement | null;
+                  if (!a?.dataset.ref) return;
+                  try {
+                    onGo(JSON.parse(a.dataset.ref) as Ref);
+                  } catch {
+                    /* not a reference */
+                  }
+                }}
+              />
+            </div>
           )}
           {editing &&
             !isNew.current &&

@@ -1564,10 +1564,18 @@ input[type="range"] {
   color: #ffffff;
   border-radius: 3px;
 }
-/* The word being read in a journal entry (JournalEdit.tsx), marked as the Bible's is. */
-::highlight(jsaid) {
-  background-color: var(--fill);
-  color: #ffffff;
+/* A journal entry read aloud (JournalEdit.tsx): its paragraph's tint and word's box drawn behind its
+   text, as a book's are (.saidbg), in a layer of their own. */
+.jread {
+  position: relative;
+  isolation: isolate;
+}
+.jtint {
+  position: absolute;
+  z-index: -1;
+  background: var(--accentsoft);
+  border-radius: 6px;
+  pointer-events: none;
 }
 
 /* ---------- bookmarks ---------- */
