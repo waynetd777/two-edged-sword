@@ -283,7 +283,13 @@ export function startSync() {
   plansStore.subscribe(changed);
   prayerStore.subscribe(changed);
   webStore.subscribe(changed);
-  journal.subscribe(changed);
+  // The journal being read from its file isn't a change made here: it's noted (above), not synced again.
+  let journalRead = journal.loaded();
+  journal.subscribe(() => {
+    const was = journalRead;
+    journalRead = journal.loaded();
+    if (was) changed();
+  });
   window.addEventListener("tes-docat", changed);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && syncNow().catch(() => {}));
   // While it's open, every five minutes too, for changes made on the computer.
