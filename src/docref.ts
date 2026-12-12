@@ -6,7 +6,7 @@
 // stays readable: "Dispensational Truth (Clarence Larkin) › The Jews ¶4", or "¶4–6", or without a
 // ¶ for the whole chapter.
 
-import { ModuleInfo } from "./api";
+import type { ModuleInfo } from "./api";
 
 interface DocLink {
   book: string;
