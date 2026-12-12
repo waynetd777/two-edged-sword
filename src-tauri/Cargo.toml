@@ -23,7 +23,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rusqlite = { version = "0.41.1", features = ["bundled"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 tauri-plugin-window-state = "2"
 tauri-plugin-dialog = "2"
@@ -35,16 +35,16 @@ tokio = { version = "1", features = ["time"] }
 # Sync with the phone app over the home network (sync.rs): a small HTTP server, its Bonjour
 # announcement, and the pairing codes and tokens.
 tiny_http = "0.12"
-mdns-sd = "0.13"
-getrandom = "0.3"
+mdns-sd = "0.22"
+getrandom = "0.4"
 # Sync's encryption (sync_crypto.rs, shared with the phone app): SPAKE2 pairing with the code, then
 # AES-GCM with a key derived by HKDF.
 spake2 = "0.4"
-aes-gcm = "0.10"
-hkdf = "0.12"
-hmac = "0.12"
-base64 = "0.22"
-sha2 = "0.10"
+aes-gcm = "0.11"
+hkdf = "0.13"
+hmac = "0.13"
+base64 = "0.23"
+sha2 = "0.11"
 # One copy of the app at a time (lib.rs).
 tauri-plugin-single-instance = "2"
 # Ask ends a CLI and everything it started by signalling its process group.
@@ -56,13 +56,13 @@ libc = "0.2"
 # Open at Login (login_win.rs), keeping the display awake, and snap layouts over the window's own
 # maximise button (snap_win.rs).
 [target.'cfg(windows)'.dependencies]
-lofty = "0.25"
-windows = { version = "0.62", features = ["Foundation", "Media", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_WinRT", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+lofty = "0.26"
+windows = { version = "0.101", features = ["Foundation", "Media", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_WinRT", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 # Export as PDF through WebView2's PrintToPdf (pdf.rs), at tauri's own versions; the paper size
 # from the user's locale. One copy per session, settled before the builder (single_instance_win.rs).
 webview2-com = "0.39"
 windows-core = "0.62"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_DataExchange", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_DataExchange", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 # Grammar for the journal, on both (grammar.rs): Harper, which runs on the computer.
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
