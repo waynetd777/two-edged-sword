@@ -14,7 +14,7 @@ Each section below folds open. Tap ☰ at the top left of any screen for the men
 - **Bible**: tap the Bible's name at the top to change it.
 - **Choose verses**: tap a verse to choose it. Tap the verse just after or before to add it, for a run of verses. Tap anywhere else to start again.
 - **Highlight**: tap the highlighter under the text, then a colour. It highlights the verses chosen. Tap the colour again, or ✕, to remove it.
-- **Copy**: tap the highlighter, then the copy button at the end of the colours. The verses go on the clipboard with their reference and Bible, with their numbers unless Settings says otherwise.
+- **Copy**: tap the copy button under the text. The verses go on the clipboard with their reference and Bible, with their numbers unless Settings says otherwise.
 
 ## Study a verse
 

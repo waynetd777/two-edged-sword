@@ -896,7 +896,7 @@ export function Read({
     compare: null, // the view switch at the start of the row is Compare here
     listen: null, // the speaker at the top reads from the verse or paragraph chosen
     ask: null, // Ask runs through AI tools on the Mac (src/assistant.ts); a phone has none
-    copy: onPara ? copyButton : null, // a verse's is in the highlighter's strip: a phone's row has no room
+    copy: copyButton,
   };
   const actions = offered(passage, does).map((a) => <Fragment key={a.id}>{a.it}</Fragment>);
   // What's shown in place of the text: the chapter, Study (a phone; an iPad has it beside the text) or
@@ -952,20 +952,6 @@ export function Read({
           />
         );
       })}
-      {/* Copy, for a verse: here, as the row under the text has no room for it on a phone. A paragraph
-          has its own button in its row. */}
-      {!onPara && (
-        <button
-          className="hlclear hlcopy"
-          aria-label={`Copy ${what}`}
-          onClick={() => {
-            copyPassage();
-            setHlOpen(false);
-          }}
-        >
-          <Icon name="copy" size={15} />
-        </button>
-      )}
       {keys.some((k) => hls[k]) && (
         <button
           className="hlclear"

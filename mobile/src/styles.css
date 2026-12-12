@@ -1259,6 +1259,19 @@ mark {
 .pararow {
   align-items: center;
 }
+/* Five controls in a phone's row (the view switch, highlight, bookmark, note, copy): a little narrower
+   on a narrow screen, so they fit in 360 points. */
+@media (max-width: 400px) {
+  .studyrow {
+    gap: 6px;
+  }
+  .studyrow .round.listen {
+    width: 44px;
+  }
+  .studyrow .viewseg button {
+    width: 40px;
+  }
+}
 .round.listen.copybtn {
   color: var(--muted);
 }
@@ -1946,15 +1959,6 @@ input[type="range"] {
   color: var(--muted);
   background: var(--bar);
   border: 1px solid var(--line);
-}
-
-.hlcopy {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  margin-left: 4px;
 }
 
 /* A text box on its own (Sync's code and address), looking like the filter boxes. */
