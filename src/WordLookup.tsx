@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
 import { useEffect, useRef, useState } from "react";
-import { api, Coverage, TopicHit } from "./api";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { api, Coverage, langOf, TopicHit } from "./api";
 import { fmtRef, Ref } from "./bible";
 import { guessStrongs, headwords, plainText, renderHtml } from "./esword";
-import { Lex, loadLex } from "./lexicon";
+import { t } from "./i18n";
+import { blbUrl, Lex, loadLex } from "./lexicon";
 import { Icon } from "./icons";
 import { WordPick } from "./Read";
 import { useApp } from "./state";
@@ -13,6 +15,7 @@ import { orderModules, rangeLabel, short } from "./StudyPane";
 import { Popover } from "./ui";
 import { useAssistant } from "./assistant";
 import { SayButton } from "./speech";
+import { fmtRefUI } from "./booknames";
 
 function useLexicon(nums: string[]) {
   const app = useApp();
@@ -72,21 +75,61 @@ export function WordLookup({
   const canAsk = useAssistant().available;
   const word = pick.token.text;
   // A word with no Strong's numbers of its own (a Bible without them, a commentary, a book): the
-  // Greek and Hebrew words the KJV+ most often translates with it.
+  // Greek and Hebrew words the KJV+ most often translates with it, or — for a Greek or Hebrew
+  // Bible whose text carries no numbers — the word's own number, read from a Strong's Bible of
+  // that language.
   const [guess, setGuess] = useState<string[]>([]);
+  // Whether the guess is the clicked word's own number rather than the KJV reverse map: the card
+  // then shows the entry as the word's own, without the "KJV translates" preamble.
+  const [guessOwn, setGuessOwn] = useState(false);
   useEffect(() => {
     let dead = false;
     setGuess([]);
-    if (pick.token.strongs.length || !app.strongsBible || word.length < 3) return;
-    // Guessed as the phone guesses (esword.tsx).
-    guessStrongs(word, (h) => api.strongsForWord(app.strongsBible!, h)).then((g) => {
-      if (!dead && g.length) setGuess(g);
-    });
+    setGuessOwn(false);
+    if (pick.token.strongs.length || word.length < 3) return;
+    const src = app.bibles.find((b) => b.id === bible);
+    const lang = src ? langOf(src) : "English";
+    (async () => {
+      if (lang === "English") {
+        // The guess reverse-maps an English word through what KJV+ translates with it; a Chinese
+        // Bible's romanization or a Spanish word only matches English text by accident.
+        if (!app.strongsBible || !/^[a-z'’]+$/i.test(word)) return;
+        const g = await guessStrongs(word, (h) => api.strongsForWord(app.strongsBible!, h));
+        if (!dead && g.length) setGuess(g);
+        return;
+      }
+      const script = lang.startsWith("Greek") ? "Greek" : lang.startsWith("Hebrew") ? "Hebrew" : null;
+      if (!script) return;
+      // The same text family first: "abpgrk" and "greekabp+" share "abp", and the same text gives
+      // the same word forms.
+      const kin = (id: string) => {
+        const a = bible.toLowerCase();
+        for (let n = 6; n >= 3; n--) for (let i = 0; i + n <= a.length; i++) if (id.toLowerCase().includes(a.slice(i, i + n))) return n;
+        return 0;
+      };
+      const cands = app.bibles.filter((b) => b.strongs && langOf(b).startsWith(script)).sort((x, y) => kin(y.id) - kin(x.id));
+      for (const c of cands.slice(0, 4)) {
+        const ns = await api.strongsForOrigWord(c.id, word).catch(() => []);
+        if (ns.length) {
+          if (!dead) {
+            setGuessOwn(true);
+            setGuess(
+              ns
+                .slice()
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 2)
+                .map((n) => n.num),
+            );
+          }
+          return;
+        }
+      }
+    })();
     return () => {
       dead = true;
     };
-  }, [word, pick.token.strongs.length, app.strongsBible]);
-  const guessed = !pick.token.strongs.length && guess.length > 0;
+  }, [word, pick.token.strongs.length, app.strongsBible, bible, app.bibles]);
+  const guessed = !pick.token.strongs.length && guess.length > 0 && !guessOwn;
   const lex = useLexicon(pick.token.strongs.length ? pick.token.strongs : guess);
   const [topics, setTopics] = useState<TopicHit[]>([]);
   const [head, setHead] = useState(word.toLowerCase()); // the form of the word the dictionaries have
@@ -137,10 +180,10 @@ export function WordLookup({
     const l = c.range && vref ? rangeLabel(c.range, vref.chapter) : "";
     return l ? ` ${l}` : "";
   };
-  const lang = (n: string) => (n.startsWith("H") ? "Hebrew" : "Greek");
+  const lang = (n: string) => (n.startsWith("H") ? t("Hebrew") : t("Greek"));
   return (
     <Popover anchor={pick.rect} onClose={onClose} width={420}>
-      <div role="dialog" aria-label={`Look up: ${word}`}>
+      <div role="dialog" aria-label={t("Look up: {word}", { word })}>
         <div
           style={{
             display: "flex",
@@ -151,14 +194,14 @@ export function WordLookup({
           }}
         >
           <span style={{ font: "600 19px/1 var(--serif)" }}>{word}</span>
-          <span className="n">{vref ? `${fmtRef(vref)} · ${app.mod("bible", bible)?.abbrev ?? ""}` : context}</span>
-          <button className="ibtn" type="button" aria-label="Close" style={{ marginLeft: "auto" }} onClick={onClose}>
+          <span className="n">{vref ? `${fmtRefUI(vref)} · ${app.mod("bible", bible)?.abbrev ?? ""}` : context}</span>
+          <button className="ibtn" type="button" aria-label={t("Close")} style={{ marginInlineStart: "auto" }} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
         {guessed && lex.length > 0 && (
           <div className="hint" style={{ padding: "10px 16px 0" }}>
-            The Greek and Hebrew words the KJV most often translates “{word.toLowerCase()}”:
+            {t("The Greek and Hebrew words the KJV most often translates “{word}”:", { word: word.toLowerCase() })}
           </div>
         )}
         {lex.map((l) => (
@@ -173,15 +216,19 @@ export function WordLookup({
               </span>
               {l.word && <SayButton word={l.word} num={l.num} pron={l.pron} />}
               <i style={{ fontFamily: "var(--serif)", fontSize: 15 }}>{l.translit}</i>
-              <a
-                style={{ marginLeft: "auto", fontSize: 12 }}
-                onClick={() => {
-                  app.studyWord(l.num);
-                  onClose();
-                }}
-              >
-                {l.num}
-              </a>
+              <span style={{ marginInlineStart: "auto", display: "flex", alignItems: "baseline", gap: 6, fontSize: 12 }}>
+                <a
+                  onClick={() => {
+                    app.studyWord(l.num);
+                    onClose();
+                  }}
+                >
+                  {l.num}
+                </a>
+                <a title={t("On Blue Letter Bible")} aria-label={t("On Blue Letter Bible")} onClick={() => openUrl(blbUrl(l.num))}>
+                  <Icon name="globe" />
+                </a>
+              </span>
             </div>
             {l.pron && <div className="n">{l.pron}</div>}
             <div className="es" style={{ font: "400 14.5px/1.5 var(--serif)" }}>
@@ -195,7 +242,7 @@ export function WordLookup({
             </div>
             {l.renderings.length > 0 && (
               <div className="n" style={{ fontWeight: 400 }}>
-                KJV translates it{" "}
+                {t("KJV translates it")}{" "}
                 {l.renderings.slice(0, 7).map(([w, n], i) => (
                   <span key={w}>
                     {i > 0 && " · "}
@@ -208,13 +255,13 @@ export function WordLookup({
         ))}
         {!lex.length && pick.token.strongs.length === 0 && !guess.length && app.strongsBible && vref && !context && (
           <div className="hint" style={{ padding: "10px 16px", borderBottom: "1px solid var(--border)" }}>
-            No Greek or Hebrew word found for “{word}”.
+            {t("No Greek or Hebrew word found for “{word}”.", { word })}
           </div>
         )}
         {topics.length > 0 && (
           <div style={{ padding: "10px 8px 6px", borderBottom: "1px solid var(--border)" }}>
             <div className="label" style={{ padding: "0 8px 4px" }}>
-              Dictionaries
+              {t("Dictionaries")}
             </div>
             {topics.map((t) => (
               <button
@@ -234,7 +281,7 @@ export function WordLookup({
           <div
             style={{ padding: "10px 16px 12px", display: "flex", flexDirection: "column", gap: 8, borderBottom: "1px solid var(--border)" }}
           >
-            <div className="label">Commentary on this verse</div>
+            <div className="label">{t("Commentary on this verse")}</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
               {cov.map((c) => (
                 <button key={c.id} type="button" className="rchip" onClick={() => onCommentary?.(c.id)}>
@@ -254,14 +301,14 @@ export function WordLookup({
               background: "transparent",
               cursor: "pointer",
               color: "var(--accent)",
-              borderRight: "1px solid var(--border)",
+              borderInlineEnd: "1px solid var(--border)",
             }}
             onClick={() => {
               app.searchText(word);
               onClose();
             }}
           >
-            Search
+            {t("Search")}
           </button>
           {/* A word with its own Strong's number studies that number; any other word (a commentary's,
               a book's) looks up the Greek and Hebrew words the KJV translates it with. */}
@@ -273,14 +320,14 @@ export function WordLookup({
               background: "transparent",
               cursor: "pointer",
               color: "var(--accent)",
-              borderRight: "1px solid var(--border)",
+              borderInlineEnd: "1px solid var(--border)",
             }}
             onClick={() => {
-              app.studyWord(pick.token.strongs.length && lex.length ? lex[0].num : word.toLowerCase());
+              app.studyWord((pick.token.strongs.length || guessOwn) && lex.length ? lex[0].num : word.toLowerCase());
               onClose();
             }}
           >
-            Word study
+            {t("Word study")}
           </button>
           <button
             type="button"
@@ -290,11 +337,11 @@ export function WordLookup({
               background: "transparent",
               cursor: "pointer",
               color: "var(--accent)",
-              borderRight: canAsk ? "1px solid var(--border)" : 0,
+              borderInlineEnd: canAsk ? "1px solid var(--border)" : 0,
             }}
             onClick={() => onDictionary("", head, true)}
           >
-            Dictionary
+            {t("Dictionary")}
           </button>
           {canAsk && (
             <button
@@ -302,7 +349,7 @@ export function WordLookup({
               style={{ height: 40, border: 0, background: "transparent", cursor: "pointer", color: "var(--accent)" }}
               onClick={() => onAsk(`What does “${word}” mean in ${context ?? (vref ? fmtRef(vref) : "this passage")}?`)}
             >
-              Ask
+              {t("Ask")}
             </button>
           )}
         </div>
@@ -386,7 +433,7 @@ export function StrongsHover() {
               {lex.word}
             </span>
             <i style={{ fontFamily: "var(--serif)", fontSize: 15 }}>{lex.translit}</i>
-            <span className="n" style={{ marginLeft: "auto" }}>
+            <span className="n" style={{ marginInlineStart: "auto" }}>
               {show.num}
             </span>
           </div>
@@ -404,7 +451,7 @@ export function StrongsHover() {
           )}
         </>
       ) : (
-        <div className="n">{show.num}: not in your lexicon.</div>
+        <div className="n">{t("{num}: not in your lexicon.", { num: show.num })}</div>
       )}
     </div>
   );

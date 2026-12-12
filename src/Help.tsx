@@ -12,6 +12,7 @@ import { parseRef } from "./bible";
 import { helpFor, helpHtml, HelpSection, searchHelp, sectionAt, TOPICS, Walkthrough, WALKTHROUGHS } from "./guides";
 import { useAssistant } from "./assistant";
 import { Icon } from "./icons";
+import { getLang, pn, t } from "./i18n";
 import { isMac } from "./keys";
 import { Screen, useApp } from "./state";
 import { ClearButton, Popover, SearchList } from "./ui";
@@ -97,13 +98,17 @@ function runAction(app: ReturnType<typeof useApp>, action: string) {
   } else if (what === "rescan")
     app
       .rescan()
-      .then(() => app.toast("Library rescanned"))
-      .catch((e) => app.toast(`Couldn't rescan the library: ${e}`));
+      .then(() => app.toast(t("Library rescanned")))
+      .catch((e) => app.toast(t("Couldn't rescan the library: {error}", { error: String(e) })));
 }
 
 function HelpText({ md, topic }: { md: string; topic: string }) {
   const app = useApp();
-  const html = useMemo(() => helpHtml(md), [md]);
+  // The tooltips helpHtml builds are translated as it runs: rebuild it when the language changes.
+  // (helpHtml reads the language through t(), so `lang` is a real dependency it can't see.)
+  const lang = getLang();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const html = useMemo(() => helpHtml(md), [md, lang]);
   return (
     <div
       className="help-text"
@@ -158,24 +163,24 @@ function GuideList() {
   const app = useApp();
   return (
     <section className="help-block">
-      <span className="lab">Getting started</span>
+      <span className="lab">{t("Getting started")}</span>
       <div className="help-guides">
         {WALKTHROUGHS.map((g) => (
           <button
             key={g.id}
             type="button"
             className="help-guide"
-            title={`Walk through “${g.title}”, a step at a time`}
+            title={t("Walk through “{title}”, a step at a time", { title: g.title })}
             onClick={() => openHelp({ guide: g.id, step: 0 })}
           >
             <span className="help-guide-t">{g.title}</span>
             {app.settings.guidesDone[g.id] ? (
               <span className="help-done">
                 <Icon name="check" size={12} />
-                Done
+                {t("Done")}
               </span>
             ) : (
-              <span className="n">{g.steps.length} steps</span>
+              <span className="n">{pn(g.steps.length, "{n} step", "{n} steps")}</span>
             )}
           </button>
         ))}
@@ -194,16 +199,14 @@ function GuideSteps({ g, step }: { g: Walkthrough; step: number }) {
   return (
     <div className="help-guidebox">
       {at === 0 && g.summary && <HelpText md={g.summary} topic="getting-started" />}
-      <span className="n">
-        Step {at + 1} of {n}
-      </span>
+      <span className="n">{t("Step {step} of {n}", { step: at + 1, n })}</span>
       <h3 className="help-steptitle">{s.title}</h3>
       <HelpText md={s.body} topic="getting-started" />
       <div className="help-steps">
         {/* A disabled button shows no tooltip, so the span carries it. */}
-        <span title={at === 0 ? "This is the first step" : "Go back a step"}>
+        <span title={at === 0 ? t("This is the first step") : t("Go back a step")}>
           <button type="button" className="btn" disabled={at === 0} onClick={() => openHelp({ guide: g.id, step: at - 1 })}>
-            Back
+            {t("Back")}
           </button>
         </span>
         <span className="help-dots" aria-hidden="true">
@@ -214,14 +217,14 @@ function GuideSteps({ g, step }: { g: Walkthrough; step: number }) {
         <button
           type="button"
           className="btn primary"
-          title={last ? "Finish this walk-through and mark it done" : "Go to the next step"}
+          title={last ? t("Finish this walk-through and mark it done") : t("Go to the next step")}
           onClick={() => {
             if (!last) return openHelp({ guide: g.id, step: at + 1 });
             app.set({ guidesDone: { ...app.settings.guidesDone, [g.id]: true } });
             openHelp({ topic: "getting-started" });
           }}
         >
-          {last ? "Done" : "Next"}
+          {last ? t("Done") : t("Next")}
         </button>
       </div>
     </div>
@@ -230,7 +233,7 @@ function GuideSteps({ g, step }: { g: Walkthrough; step: number }) {
 
 function Results({ q }: { q: string }) {
   const hits = searchHelp(q).slice(0, 30);
-  if (!hits.length) return <p className="help-none">Nothing in the help matches “{q}”. Ask can look further.</p>;
+  if (!hits.length) return <p className="help-none">{t("Nothing in the help matches “{q}”. Ask can look further.", { q })}</p>;
   return (
     <>
       {hits.map((h) => (
@@ -238,7 +241,7 @@ function Results({ q }: { q: string }) {
           <button
             type="button"
             className="help-hit-topic"
-            title={`Open ${h.topic.title} at this section`}
+            title={t("Open {title} at this section", { title: h.topic.title })}
             onClick={() => openHelp({ topic: h.topic.id, section: h.section.title })}
           >
             {h.topic.title}
@@ -317,54 +320,54 @@ export function HelpDrawer() {
     );
 
   return (
-    <aside className="help-drawer" role="complementary" aria-label="Help">
+    <aside className="help-drawer" role="complementary" aria-label={t("Help")}>
       <div className="help-head">
-        <span title={canBack(v) ? "Back to the help page you were on" : "Nothing to go back to"}>
-          <button type="button" className="ibtn" aria-label="Back" disabled={!canBack(v)} onClick={helpBack}>
+        <span title={canBack(v) ? t("Back to the help page you were on") : t("Nothing to go back to")}>
+          <button type="button" className="ibtn" aria-label={t("Back")} disabled={!canBack(v)} onClick={helpBack}>
             <Icon name="back" />
           </button>
         </span>
-        <span title={future.length ? "Forward to the help page you went back from" : "Nothing to go forward to"}>
-          <button type="button" className="ibtn" aria-label="Forward" disabled={!future.length} onClick={helpForward}>
+        <span title={future.length ? t("Forward to the help page you went back from") : t("Nothing to go forward to")}>
+          <button type="button" className="ibtn" aria-label={t("Forward")} disabled={!future.length} onClick={helpForward}>
             <Icon name="fwd" />
           </button>
         </span>
         <h2>
           {guide ? guide.title : topic.title}
-          <span className="help-sub"> — {guide ? "getting started" : "help"}</span>
+          <span className="help-sub"> — {guide ? t("getting started") : t("help")}</span>
         </h2>
-        <button type="button" className="ibtn" aria-label="Close help" title="Close help (Esc)" onClick={() => setView(null)}>
+        <button type="button" className="ibtn" aria-label={t("Close help")} title={t("Close help (Esc)")} onClick={() => setView(null)}>
           <Icon name="x" />
         </button>
       </div>
       <label className="field">
         <Icon name="search" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the help" aria-label="Search the help" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search the help")} aria-label={t("Search the help")} />
         <ClearButton show={!!q} onClear={() => setQ("")} />
       </label>
       <div className="help-nav">
         <button
           type="button"
           className="btn small"
-          title="Step-by-step walk-throughs of everything the app does"
+          title={t("Step-by-step walk-throughs of everything the app does")}
           onClick={() => openHelp({ topic: "getting-started" })}
         >
-          Getting started
+          {t("Getting started")}
         </button>
         <button
           type="button"
           className="btn small"
-          title="Choose a guide to read"
+          title={t("Choose a guide to read")}
           onClick={(e) => setTopics(e.currentTarget.getBoundingClientRect())}
         >
-          All topics
+          {t("All topics")}
           <Icon name="down" size={12} />
         </button>
       </div>
       {topics && (
         <Popover anchor={topics} onClose={() => setTopics(null)} width={280} style={{ padding: 0, overflow: "hidden" }}>
           <SearchList
-            placeholder="Find a topic"
+            placeholder={t("Find a topic")}
             current={guide ? "getting-started" : topic.id}
             onClose={() => setTopics(null)}
             onPick={(id) => {
@@ -381,16 +384,17 @@ export function HelpDrawer() {
           <button
             type="button"
             className="btn"
-            title="Ask the assistant how something in Two-edged Sword works"
+            title={t("Ask the assistant how something in Two-edged Sword works")}
             onClick={() => {
               if (app.doc) app.closeDoc();
               if (app.screen !== "read") app.go("read");
+              // The question goes to the assistant: it stays in English.
               app.setPending({ ask: query ? `How do I ${query} in Two-edged Sword?` : "How do I " });
               setView(null);
             }}
           >
             <Icon name="chat" />
-            Ask about Two-edged Sword
+            {t("Ask about Two-edged Sword")}
           </button>
         </div>
       )}
@@ -402,7 +406,13 @@ export function HelpDrawer() {
 export function HelpButton() {
   const open = useView();
   return (
-    <button type="button" className={`ibtn${open ? " on" : ""}`} aria-label="Help" title="Help for this screen (?)" onClick={toggleHelp}>
+    <button
+      type="button"
+      className={`ibtn${open ? " on" : ""}`}
+      aria-label={t("Help")}
+      title={t("Help for this screen (?)")}
+      onClick={toggleHelp}
+    >
       <Icon name="help" />
     </button>
   );

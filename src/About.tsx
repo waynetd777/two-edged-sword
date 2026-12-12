@@ -3,6 +3,7 @@
 import { CSSProperties, useState } from "react";
 import { LibrarySource, ModuleInfo } from "./api";
 import { isLicensed } from "./Ask";
+import { t } from "./i18n";
 import { ImageViewer } from "./ImageViewer";
 
 /** A module's terms, as its About text gives them: copyrighted ones are for personal use; one under a
@@ -31,8 +32,8 @@ export function Cover({ src, title, width = 84 }: { src: string; title: string; 
     <>
       <img
         src={src}
-        alt={`The cover of ${title}`}
-        title="Click to enlarge"
+        alt={t("The cover of {title}", { title })}
+        title={t("Click to enlarge")}
         className="zoomable"
         onClick={() => setBig(true)}
         style={{

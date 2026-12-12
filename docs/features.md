@@ -91,6 +91,8 @@ It works the same on Windows, except:
 
 - **Back and forward** (top left) remember screens, passages, words and searches.
 - The **sidebar** lists your bookmarks and recent chapters. Hover over one for a preview; × removes it.
+  A recent chapter keeps the language and Bible it was read in: its name shows in that language, and
+  clicking it switches back to both.
 - Hover over any control to see what it does.
 - The **Help** menu has this help (⌘?) and **Two-edged Sword Website**. **About Two-edged Sword**, in the
   app menu, shows the version, with the website under it.
@@ -101,9 +103,21 @@ It works the same on Windows, except:
 
 <a href="images/index.md#features"><picture><source media="(prefers-color-scheme: dark)" srcset="images/help-dark.png"><img alt="The help beside Read, open at the Read section of the Reading guide" src="images/help-light.png"></picture></a>
 
+## Languages
+
+- **Language**, in [Settings](app:settings#appearance), switches the interface between English and fifty-five other
+  languages — every language a Bible in your library is written in. Each is listed in its own script — Español, 简体中文, العربية, עברית — so you always find yours.
+- All of them are fully translated.
+- Book names in the sidebar, the reader and the pickers show in the interface language: 創世記 in Japanese, Бытие in Russian.
+- Changing language also switches the default translation to that language's most-used Bible, when your library has one.
+- العربية (Arabic), עברית (Hebrew) and ܣܘܪܝܝܐ (Syriac) read right to left: the whole layout mirrors, while each Bible keeps its own direction.
+- Beyond the default Bible the interface language changes nothing else. Bibles, commentaries and journals show in their own languages whatever
+  the interface speaks, and your writing is never translated.
+- The help guides, the Mac's app menu and the phone app are English for now.
+
 ## Settings
 
-- **[Appearance](app:settings#appearance)**: theme, font and size, words of Jesus in red, verse or paragraph layout.
+- **[Appearance](app:settings#appearance)**: theme, [language](#languages), font and size, words of Jesus in red, verse or paragraph layout.
 - **[Bibles](app:settings#bibles)**: the default translation, up to three favourites, and the [Compare](app:compare) columns.
 - **[Highlights](app:settings#highlights)**: a name for each of the eight colours, such as the theme you mark with it ("Promises").
 - **[Listening](app:settings#listening)**: voices, speed, whether to highlight each word as it's read and carry on into the next

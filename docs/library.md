@@ -23,6 +23,10 @@ The app reads Bibles and books from three places, and never changes them:
 - It lists every module, with its size and features. The ⓘ beside one shows its description and
   which folder it came from. The modules the app builds also have a short history of the work.
 - **In picker** chooses which Bibles appear in the Bible menu.
+- The Bible menu groups Bibles by language: English first, then other languages, then the original
+  languages. A Bible's language is read from its script — Chinese, the languages of India, Hebrew &
+  Aramaic, Greek, Syriac, Arabic, Thai, Japanese, Korean and more; a Bible in Latin script is
+  grouped as English unless the app knows otherwise.
 - Set the default Bible, and the order of [commentaries](app:library#commentaries) and [dictionaries](app:library#dictionaries).
 - **Rescan** picks up modules added since the app started.
 - **Show in <!-- mac -->Finder<!-- /mac --><!-- github --> (Mac) or <!-- /github --><!-- windows -->File Explorer<!-- /windows --><!-- github --> (Windows)<!-- /github -->** opens your modules folder.

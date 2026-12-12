@@ -7,11 +7,13 @@
 compile_error!("Two-edged Sword runs on macOS and Windows.");
 
 mod assistant;
+mod blue;
 mod books;
 mod content;
 #[cfg(any(windows, target_os = "macos"))]
 mod grammar;
 mod help;
+mod i18n;
 mod index;
 mod journal;
 mod kjv_words;
@@ -31,9 +33,11 @@ mod media;
 mod music;
 #[cfg(windows)]
 mod music_files;
+mod neural;
 mod pdf;
 #[cfg(target_os = "macos")]
 mod platform;
+mod pocket;
 mod process;
 #[cfg(target_os = "macos")]
 mod screenshot;
@@ -219,6 +223,11 @@ fn strongs_for_word(st: State<AppState>, bible: String, word: String) -> Result<
 }
 
 #[tauri::command(async)]
+fn strongs_for_orig_word(st: State<AppState>, bible: String, word: String) -> Result<Vec<content::WordNumber>, String> {
+    content::strongs_for_orig_word(&st.lib(), &bible, &word)
+}
+
+#[tauri::command(async)]
 fn translit_search(st: State<AppState>, lexicon: String, query: String, limit: usize) -> Result<Vec<content::TranslitHit>, String> {
     content::translit_search(&st.lib(), &lexicon, &query, limit)
 }
@@ -248,6 +257,13 @@ fn index_progress(st: State<AppState>) -> index::Progress {
 
 /// Hides the mouse pointer until it next moves, as video players do. macOS keeps it hidden through
 /// the page scrolling or changing under it, which a CSS cursor and the window's own setting don't.
+/// Remembers the interface language for the strings Rust shows itself (src-tauri/src/i18n.rs):
+/// the page sends it whenever the Language setting changes, as src/i18n.ts switches.
+#[tauri::command]
+fn set_language(lang: String) {
+    i18n::set_lang(&lang);
+}
+
 #[tauri::command]
 fn hide_pointer(app: AppHandle) {
     #[cfg(target_os = "macos")]
@@ -993,6 +1009,7 @@ pub fn run() {
             list_topics,
             reference_titles,
             strongs_for_word,
+            strongs_for_orig_word,
             translit_search,
             doc_export,
             study_export,
@@ -1006,6 +1023,7 @@ pub fn run() {
             index_progress,
             store_read,
             hide_pointer,
+            set_language,
             variances_read,
             store_write,
             journal_default_dir,
@@ -1052,6 +1070,15 @@ pub fn run() {
             tts::tts_speak,
             tts::tts_stop,
             tts::tts_pause,
+            neural::neural_models,
+            neural::neural_voices,
+            neural::neural_download,
+            neural::neural_remove,
+            neural::neural_speak,
+            neural::neural_prepare,
+            neural::neural_stop,
+            neural::neural_pause,
+            neural::neural_export,
             tray::set_tray,
             tray::tray_info,
             tray::tray_do,

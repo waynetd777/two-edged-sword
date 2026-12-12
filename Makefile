@@ -15,9 +15,10 @@ export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 
 ## cargo test + TypeScript type-check.
 check:
-	cd src-tauri && cargo test --lib
+	cd src-tauri && TES_TEST_MANIFEST=1 cargo test --lib
 	npx tsc --noEmit -p tsconfig.json
 	node --experimental-strip-types tools/sync_test.ts
+	python3 tools/i18ncheck.py
 	node --experimental-strip-types tools/passage_test.ts
 	node --experimental-strip-types tools/marks_test.ts
 	node --experimental-strip-types tools/entries_test.ts

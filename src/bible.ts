@@ -327,10 +327,18 @@ export const mentionsPassage = (e: { verses: string[] }, at: Ref) =>
 /** A label with the Psalms said one at a time: "Psalms 23" → "Psalm 23". */
 export const psalmLabel = (label: string) => label.replace(/^Psalms\b/, "Psalm");
 
-export function fmtRef(r: Ref, style: "long" | "short" | "esword" = "long"): string {
+/** `nameOf` overrides the long-style book name (bookName for the interface language); saved,
+ *  copied and AI-bound references leave it out and stay English. */
+export function fmtRef(r: Ref, style: "long" | "short" | "esword" = "long", nameOf?: (n: number) => string): string {
   const b = book(r.book);
   const name =
-    style === "long" ? b.name : style === "short" ? (b.n > 66 ? APO_DATA.find((x) => x[0] === b.n)![3] : SHORT[b.n - 1]) : b.abbr;
+    style === "long"
+      ? (nameOf?.(r.book) ?? b.name)
+      : style === "short"
+        ? b.n > 66
+          ? APO_DATA.find((x) => x[0] === b.n)![3]
+          : SHORT[b.n - 1]
+        : b.abbr;
   if (!r.verse) return `${name} ${r.chapter}`;
   let s = `${name} ${r.chapter}:${r.verse}`;
   if (r.toChapter && r.toChapter !== r.chapter) s += `–${r.toChapter}:${r.to}`;

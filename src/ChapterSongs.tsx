@@ -9,9 +9,12 @@
 import { useState } from "react";
 import { Working } from "./Ask";
 import { api } from "./api";
+import { t } from "./i18n";
 import { Icon, Play } from "./icons";
+import { ourPlaylist } from "./music";
 import { usePlayer } from "./speech";
 import { useApp } from "./state";
+import { SongsBrowser } from "./SongsBrowser";
 import { PickedSongs } from "./PickedSongs";
 import { Popover } from "./ui";
 import { Picked, pickChapterSongs, setChapterPlaying } from "./worship";
@@ -33,6 +36,8 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
   const cur = got?.about === about ? got : null;
   // After Choose again, different songs rather than the ones kept.
   const [again, setAgain] = useState(false);
+  // The whole library, for choosing a song yourself instead of asking the assistant.
+  const [browse, setBrowse] = useState(false);
   const choose = () => {
     lastCount = n;
     setGot({ about, picked: null });
@@ -40,11 +45,12 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
       .catch((e): Picked => ({ songs: [], note: e instanceof Error ? e.message : String(e) }))
       .then((picked) => setGot((g) => (g?.about === about ? { about, picked } : g)));
   };
-  const play = (p: Picked) =>
+  const play = (p: Picked) => {
+    ourPlaylist(true); // the top bar now watches Music, for the way back to pause it
     api
       .musicPlay(p.songs.map((x) => x.id))
       .then((found) => {
-        if (!found) return app.toast(isMac ? "Couldn't find the songs in Music" : "Couldn't find the songs in your Music folder");
+        if (!found) return app.toast(isMac ? t("Couldn't find the songs in Music") : t("Couldn't find the songs in your Music folder"));
         setChapterPlaying(p.songs);
         playingOurs(true);
         // The songs, not the chapter read aloud: its player stops and closes.
@@ -53,14 +59,15 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
         app.openLyrics();
       })
       .catch((e) => app.toast(String(e)));
+  };
   const p = cur?.picked;
   return (
     <>
       <button
         className="ibtn"
         type="button"
-        aria-label="Songs for this chapter"
-        title="Songs for this chapter: worship songs from Music that relate to it"
+        aria-label={t("Songs for this chapter")}
+        title={t("Songs for this chapter: worship songs from Music that relate to it")}
         onClick={(e) => setA(e.currentTarget.getBoundingClientRect())}
       >
         <Icon name="music" />
@@ -68,11 +75,11 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
       {a && (
         <Popover anchor={a} onClose={() => setA(null)} width={460}>
           <div style={{ padding: "14px 16px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
-            <span className="label">Songs for {label ?? about}</span>
+            <span className="label">{t("Songs for {what}", { what: label ?? about })}</span>
             {!cur ? (
               <>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span className="n">How many</span>
+                  <span className="n">{t("How many")}</span>
                   <div className="seg">
                     {COUNTS.map((k) => (
                       <button key={k} type="button" className={k === n ? "on" : ""} onClick={() => setN(k)}>
@@ -80,16 +87,16 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
                       </button>
                     ))}
                   </div>
-                  <button className="btn primary small" type="button" style={{ marginLeft: "auto" }} onClick={choose}>
-                    Choose songs
+                  <button className="btn primary small" type="button" style={{ marginInlineStart: "auto" }} onClick={choose}>
+                    {t("Choose songs")}
                   </button>
                 </div>
                 <div className="hint" style={{ fontSize: 12.5 }}>
-                  The AI assistant picks them from the worship songs in your Music library.
+                  {t("The AI assistant picks them from the worship songs in your Music library.")}
                 </div>
               </>
             ) : !p ? (
-              <Working text="Choosing songs" />
+              <Working text={t("Choosing songs")} />
             ) : (
               <>
                 <PickedSongs intro={p.intro} note={p.note} songs={p.songs} />
@@ -98,11 +105,11 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
                     <button
                       className="btn primary"
                       type="button"
-                      title={isMac ? "Play these songs in Music" : "Play these songs"}
+                      title={isMac ? t("Play these songs in Music") : t("Play these songs")}
                       onClick={() => play(p)}
                     >
                       <Play size={12} />
-                      Play songs
+                      {t("Play songs")}
                     </button>
                   )}
                   <button
@@ -113,14 +120,27 @@ export function SongsButton({ about, label, text }: { about: string; label?: str
                       setAgain(true);
                     }}
                   >
-                    Choose again
+                    {t("Choose again")}
                   </button>
                 </div>
               </>
             )}
+            <button
+              className="bm"
+              type="button"
+              style={{ width: "auto", alignSelf: "flex-start" }}
+              onClick={() => {
+                setA(null);
+                setBrowse(true);
+              }}
+            >
+              <Icon name="list" size={12} />
+              {t("Browse all songs")}
+            </button>
           </div>
         </Popover>
       )}
+      {browse && <SongsBrowser onClose={() => setBrowse(false)} />}
     </>
   );
 }

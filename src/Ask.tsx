@@ -9,10 +9,12 @@ import { plainText } from "./esword";
 import { Icon } from "./icons";
 import { mdToHtml } from "./md";
 import { modelGroups, modelName, pickModel, providerOf, PROVIDER_NAME, useAssistant } from "./assistant";
+import { intlLocale, t } from "./i18n";
 import { Chat, Model, nowLocal, Opened, Place, HlTheme, themesOf, uid, useApp } from "./state";
 import { useRefPreview } from "./StudyPane";
 import { ClearButton, confirmDelete, copyText, Popover } from "./ui";
 import { cmdKey, MACHINE, shortcut } from "./keys";
+import { fmtRefUI } from "./booknames";
 
 /** A module whose description carries a copyright notice is licensed, not public domain. */
 const PUBLIC_DOMAIN = /^(KJV\+?|KJVA|ASV|YLT|WEB|DRB|DRA|Darby|BBE|RV|ERV|Webster|Geneva|GNV|Bishops|Tyndale|Wycliffe|LXX|TR|WH|Byz)$/i;
@@ -483,7 +485,7 @@ export function AskPanel(p: AskProps) {
     try {
       await journalAnswer(c, i);
     } catch (e) {
-      app.toast(`Couldn't add it to your journal: ${e}`);
+      app.toast(t("Couldn't add it to your journal: {error}", { error: String(e) }));
     }
   };
   const journalAnswer = async (c: Chat, i: number) => {
@@ -501,7 +503,7 @@ export function AskPanel(p: AskProps) {
       body: `**Asked:** ${qm}\n\n${a}\n\n*Answer from ${modelName(c.model)}.*`,
     });
     update(c.id, (x) => ({ ...x, journaled: true }));
-    app.toast("Added to your journal");
+    app.toast(t("Added to your journal"));
   };
 
   const { onRefHover, preview, hide } = useRefPreview(app.settings.bible);
@@ -517,22 +519,22 @@ export function AskPanel(p: AskProps) {
           <span style={{ color: "var(--accent)", display: "inline-flex" }}>
             <Icon name="chat" />
           </span>
-          <b style={{ whiteSpace: "nowrap" }}>Ask</b>
+          <b style={{ whiteSpace: "nowrap" }}>{t("Ask")}</b>
           <span className="n" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>
-            about {about}
+            {t("about {about}", { about })}
           </span>
         </>
       )}
       <button
         className={`btn small ${recent ? "on" : ""}`}
         type="button"
-        title="Recent chats"
-        aria-label="Recent chats"
-        style={{ marginLeft: "auto" }}
+        title={t("Recent chats")}
+        aria-label={t("Recent chats")}
+        style={{ marginInlineStart: "auto" }}
         onClick={(e) => setRecent(e.currentTarget.getBoundingClientRect())}
       >
         <Icon name="clock" size={13} />
-        {p.full && "Recent"}
+        {p.full && t("Recent")}
       </button>
       <button
         className="btn small"
@@ -543,7 +545,7 @@ export function AskPanel(p: AskProps) {
         }}
       >
         <Icon name="plus" size={13} />
-        New chat
+        {t("New chat")}
       </button>
     </div>
   );
@@ -553,7 +555,11 @@ export function AskPanel(p: AskProps) {
   const offered =
     suggestions.length || !p.full
       ? suggestions
-      : ["What is the main point here?", "What background helps me understand this?", "Where else does the Bible say something like this?"];
+      : [
+          t("What is the main point here?"),
+          t("What background helps me understand this?"),
+          t("Where else does the Bible say something like this?"),
+        ];
   const messages = chat?.messages ?? [];
   // With the box empty, the go button asks the first suggestion, which the box shows as its hint,
   // so what you see is what gets asked. Not in a chat already under way.
@@ -568,11 +574,11 @@ export function AskPanel(p: AskProps) {
           type="button"
           className="rchip"
           style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 5 }}
-          title="Reopen what this chat was started from"
+          title={t("Reopen what this chat was started from")}
           onClick={() => reopenChat(app, chat)}
         >
           <Icon name="link" size={12} />
-          Started in {chat.source}: {chat.about}
+          {t("Started in {source}: {about}", { source: chat.source, about: chat.about })}
         </button>
       )}
       {messages.map((m, i) =>
@@ -604,7 +610,7 @@ export function AskPanel(p: AskProps) {
             ) : m.text ? (
               <Answer text={splitThemes(m.text, themes).body} onRef={openRef} onRefHover={onRefHover} />
             ) : (
-              <Working text={busy && status && i === messages.length - 1 ? status : "Thinking"} />
+              <Working text={busy && status && i === messages.length - 1 ? status : t("Thinking")} />
             )}
             {busy && status && m.text && i === messages.length - 1 && <Working text={status} />}
             {!m.error && m.text && !(busy && i === messages.length - 1) && (
@@ -619,18 +625,18 @@ export function AskPanel(p: AskProps) {
                     }}
                   >
                     <Icon name="plus" size={13} />
-                    Insert into entry
+                    {t("Insert into entry")}
                   </button>
                 )}
                 <button className={`btn small ${p.onInsert ? "" : "primary"}`} type="button" onClick={() => addToJournal(chat!, i)}>
                   <Icon name="journal" size={13} />
-                  {p.onInsert ? "New entry" : "Add to journal"}
+                  {p.onInsert ? t("New entry") : t("Add to journal")}
                 </button>
                 <button
                   className="ibtn"
                   type="button"
-                  aria-label="Copy"
-                  onClick={() => copyText(splitThemes(m.text, themes).body, "Copied", app.toast)}
+                  aria-label={t("Copy")}
+                  onClick={() => copyText(splitThemes(m.text, themes).body, t("Copied"), app.toast)}
                 >
                   <Icon name="copy" />
                 </button>
@@ -638,8 +644,8 @@ export function AskPanel(p: AskProps) {
                   <button
                     className="ibtn"
                     type="button"
-                    aria-label="Ask again"
-                    title="Ask again"
+                    aria-label={t("Ask again")}
+                    title={t("Ask again")}
                     onClick={() => {
                       const qm = messages[i - 1]?.text;
                       if (qm) send(qm, true);
@@ -663,7 +669,7 @@ export function AskPanel(p: AskProps) {
           }}
         >
           <Icon name="stop" size={12} />
-          Stop
+          {t("Stop")}
         </button>
       )}
       <div ref={endRef} />
@@ -686,8 +692,11 @@ export function AskPanel(p: AskProps) {
       <textarea
         rows={2}
         value={q}
-        placeholder={defaultQ ?? (hint ? `${hint}   → to use it` : messages.length ? "Ask a follow-up…" : `Ask about ${about}…`)}
-        aria-label="Question"
+        placeholder={
+          defaultQ ??
+          (hint ? t("{hint}   → to use it", { hint }) : messages.length ? t("Ask a follow-up…") : t("Ask about {about}…", { about }))
+        }
+        aria-label={t("Question")}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           // → (or Tab) in an empty box types the suggested next question, to edit or send.
@@ -723,12 +732,12 @@ export function AskPanel(p: AskProps) {
         </button>
         <button
           type="button"
-          aria-label="Send"
-          title={q.trim() || !defaultQ ? "Send" : `Ask “${defaultQ}”`}
+          aria-label={t("Send")}
+          title={q.trim() || !defaultQ ? t("Send") : t("Ask “{q}”", { q: defaultQ })}
           disabled={busy || !toSend.trim()}
           onClick={() => send(toSend)}
           style={{
-            marginLeft: "auto",
+            marginInlineStart: "auto",
             width: 30,
             height: 30,
             borderRadius: 8,
@@ -782,27 +791,32 @@ export function AskPanel(p: AskProps) {
     return (
       <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderBottom: "1px solid var(--border)" }}>
-          <span className="n">About</span>
+          <span className="n">{t("About")}</span>
           {p.passage?.verse ? (
             <div className="seg">
               <button type="button" className={scope === "passage" ? "on" : ""} disabled={!!chat} onClick={() => setScope("passage")}>
-                {fmtRef(p.passage)}
+                {fmtRefUI(p.passage)}
               </button>
               <button type="button" className={scope === "chapter" ? "on" : ""} disabled={!!chat} onClick={() => setScope("chapter")}>
-                Whole chapter
+                {t("Whole chapter")}
               </button>
             </div>
           ) : (
             <b>{about}</b>
           )}
-          <div style={{ marginLeft: "auto" }}>{header}</div>
+          <div style={{ marginInlineStart: "auto" }}>{header}</div>
         </div>
         <div className="scroll" style={{ flexGrow: 1, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 14 }}>
           {messages.length === 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div className="hint">
                 {p.hint ??
-                  `Ask anything about ${about}. The passage goes with the question${withLibrary ? ", and it can search your commentaries, lexicons and dictionaries when the question needs them" : ""}.`}
+                  (withLibrary
+                    ? t(
+                        "Ask anything about {about}. The passage goes with the question, and it can search your commentaries, lexicons and dictionaries when the question needs them.",
+                        { about },
+                      )
+                    : t("Ask anything about {about}. The passage goes with the question.", { about }))}
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {offered.map((s) => (
@@ -829,9 +843,9 @@ export function AskPanel(p: AskProps) {
           {input}
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "var(--muted)" }}>
             <Icon name="check" size={13} style={{ color: "var(--good)" }} />
-            Runs {PROVIDER_NAME[providerOf(model)]} on this {MACHINE}
-            <span style={{ marginLeft: "auto" }}>
-              <span className="kbd">{shortcut("⏎")}</span> send · <span className="kbd">{shortcut("⇧⏎")}</span> new line
+            {t("Runs {provider} on this {machine}", { provider: PROVIDER_NAME[providerOf(model)], machine: MACHINE })}
+            <span style={{ marginInlineStart: "auto" }}>
+              <span className="kbd">{shortcut("⏎")}</span> {t("send")} · <span className="kbd">{shortcut("⇧⏎")}</span> {t("new line")}
             </span>
           </div>
         </div>
@@ -841,7 +855,7 @@ export function AskPanel(p: AskProps) {
   }
   return (
     <section
-      aria-label="Ask"
+      aria-label={t("Ask")}
       className="card"
       style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10, ...p.style }}
     >
@@ -961,11 +975,11 @@ function RecentChats({
   const rest = list.filter((c) => c.about !== about).slice(0, 30);
   const when = (iso: string) => {
     const d = new Date(iso);
-    const t = new Date();
-    t.setHours(0, 0, 0, 0);
-    return d >= t
-      ? `today, ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-      : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    return d >= midnight
+      ? t("today, {time}", { time: d.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" }) })
+      : d.toLocaleDateString(intlLocale(), { weekday: "short", day: "numeric", month: "short" });
   };
   const item = (c: Chat) => (
     <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -996,17 +1010,17 @@ function RecentChats({
         </b>
         <span className="n t" style={{ maxWidth: "100%" }}>
           {c.source} · {c.about} · {when(c.updated)}
-          {c.journaled ? " · added to journal" : ""}
+          {c.journaled ? ` · ${t("added to journal")}` : ""}
         </span>
       </button>
       <button
         className="ibtn"
         type="button"
         style={{ flexShrink: 0 }}
-        aria-label="Delete chat"
-        title="Delete chat"
+        aria-label={t("Delete chat")}
+        title={t("Delete chat")}
         onClick={async () => {
-          if (await confirmDelete(`the chat “${c.title}”`)) app.setChats((cs) => cs.filter((x) => x.id !== c.id));
+          if (await confirmDelete(t("the chat “{title}”", { title: c.title }))) app.setChats((cs) => cs.filter((x) => x.id !== c.id));
         }}
       >
         <Icon name="trash" size={13} />
@@ -1018,13 +1032,19 @@ function RecentChats({
       <div style={{ padding: 6, display: "flex", flexDirection: "column" }}>
         <label className="field" style={{ margin: "2px 4px 6px" }}>
           <Icon name="search" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" aria-label="Search chats" autoFocus />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("Search chats")}
+            aria-label={t("Search chats")}
+            autoFocus
+          />
           <ClearButton show={!!q} onClear={() => setQ("")} />
         </label>
         {here.length > 0 && (
           <>
             <div className="label" style={{ padding: "4px 10px" }}>
-              About {about}
+              {t("About {about}", { about })}
             </div>
             {here.map(item)}
           </>
@@ -1032,18 +1052,18 @@ function RecentChats({
         {rest.length > 0 && (
           <>
             <div className="label" style={{ padding: "8px 10px 4px" }}>
-              Earlier
+              {t("Earlier")}
             </div>
             {rest.map(item)}
           </>
         )}
         {!list.length && (
           <div className="n" style={{ padding: 10 }}>
-            No chats yet.
+            {t("No chats yet.")}
           </div>
         )}
         <div className="hint" style={{ padding: "8px 10px 4px", borderTop: "1px solid var(--border)", marginTop: 4 }}>
-          Kept on this {MACHINE}
+          {t("Kept on this {machine}", { machine: MACHINE })}
         </div>
       </div>
     </Popover>

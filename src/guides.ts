@@ -6,6 +6,7 @@
 // breadcrumbs are left out, and their links become links within the help.
 
 import { escHtml as esc } from "./dom";
+import { t } from "./i18n";
 import { isMac, shortcut } from "./keys";
 import type { Screen } from "./state";
 
@@ -173,7 +174,7 @@ function helpTip(href: string): string {
   const topic = m?.[1] ? TOPICS.find((t) => t.id === m[1]) : undefined;
   const section = m?.[2] && m[1] ? sectionAt(m[1], m[2])?.title : undefined;
   const where = [topic?.title, section].filter(Boolean).join(" › ");
-  return where ? `Read “${esc(where)}” in the help` : "Read about this in the help";
+  return where ? t("Read “{where}” in the help", { where: esc(where) }) : t("Read about this in the help");
 }
 
 /** An app: link labelled with just a screen's name has "Open <name>" for its tooltip; others say what they do. */
@@ -189,7 +190,7 @@ function autoLink(html: string): string {
         ? part
         : part.replace(PLACES, (m: string, section?: string) => {
             const href = section ? `app:settings#${slug(section)}` : `app:${SCREEN_OF[m]}`;
-            return `<a href="#" class="help-place" data-href="${href}" title="Open ${m}">${m}</a>`;
+            return `<a href="#" class="help-place" data-href="${href}" title="${t("Open {name}", { name: m })}">${m}</a>`;
           }),
     )
     .join("");
@@ -198,33 +199,34 @@ function autoLink(html: string): string {
 /** A guide button's tooltip: what it will do, as the rest of the app's buttons say. */
 function actionTip(action: string, label: string): string {
   const [what] = action.split(/[/#]/);
-  if (what === "palette") return shortcut("Open the ⌘K box: go to a passage, a word or a command");
-  if (what === "modules") return "Show your modules folder";
-  if (what === "rescan") return "Look for modules added to the folders since the app started";
-  if (what === "open") return `${label} in Read`;
-  return action.includes("#") ? `${label}: show it on the screen` : `${label} (the help stays open)`;
+  if (what === "palette") return shortcut(t("Open the ⌘K box: go to a passage, a word or a command"));
+  if (what === "modules") return t("Show your modules folder");
+  if (what === "rescan") return t("Look for modules added to the folders since the app started");
+  if (what === "open") return t("{label} in Read", { label });
+  return action.includes("#") ? t("{label}: show it on the screen", { label }) : t("{label} (the help stays open)", { label });
 }
 
 /** Bold, italic, `code` and links. A link keeps its target in data-href, for the drawer to follow;
  *  an `app:` one (app:library, app:open/john-3) does it in the app (Help.tsx runAction) and has a ↗. */
 function inline(text: string, auto = true): string {
   const codes: string[] = [];
-  let t = text.replace(/`([^`]+)`/g, (_, c: string) => `\u0000${codes.push(c) - 1}\u0000`);
-  t = esc(t)
+  // `h` rather than `t`: the translation function is `t`, and this is the text being marked up.
+  let h = text.replace(/`([^`]+)`/g, (_, c: string) => `\u0000${codes.push(c) - 1}\u0000`);
+  h = esc(h)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, href: string) =>
       href.startsWith("images/")
         ? label
         : href.startsWith("app:")
-          ? `<a href="#" class="help-place" data-href="${href}" title="${PLACE_NAMES.has(label) ? `Open ${label}` : actionTip(href.slice(4), label)}">${label}</a>`
+          ? `<a href="#" class="help-place" data-href="${href}" title="${PLACE_NAMES.has(label) ? t("Open {name}", { name: label }) : actionTip(href.slice(4), label)}">${label}</a>`
           : /^https?:/.test(href)
-            ? `<a href="#" class="help-out" data-href="${href}" title="Open ${esc(href)} in your browser">${label}</a>`
+            ? `<a href="#" class="help-out" data-href="${href}" title="${t("Open {url} in your browser", { url: esc(href) })}">${label}</a>`
             : `<a href="#" data-href="${href}" title="${helpTip(href)}">${label}</a>`,
     )
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^\w*])[*_](\S(?:.*?\S)?)[*_](?![\w*])/g, "$1<em>$2</em>");
-  if (auto) t = autoLink(t);
+  if (auto) h = autoLink(h);
   // eslint-disable-next-line no-control-regex
-  return t.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${esc(codes[Number(i)])}</code>`);
+  return h.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${esc(codes[Number(i)])}</code>`);
 }
 
 const cells = (row: string) =>

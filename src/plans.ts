@@ -6,8 +6,10 @@
 // follows the date, while the Psalm and the other chapter move on each time a day is read.
 
 import { book, BOOKS, isApocrypha, psalmLabel, Ref } from "./bible";
-import type { HlColor } from "./marks";
+import { bookName } from "./booknames";
 import { uid } from "./entries";
+import { intlLocale, t } from "./i18n";
+import type { HlColor } from "./marks";
 
 /** One passage: whole chapters (c..c2), or a verse range when v is set. */
 export interface Part {
@@ -253,8 +255,8 @@ export const today = (at = Date.now()) => {
   return d;
 };
 export const fmtDay = (d: Date, opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) =>
-  d.toLocaleDateString("en-GB", opts);
-export const fmtLong = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  d.toLocaleDateString(intlLocale(), opts);
+export const fmtLong = (d: Date) => d.toLocaleDateString(intlLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /** The calendar date of plan day i. */
 export function dateOf(p: SequencePlan, i: number): Date {
@@ -310,7 +312,7 @@ export function partRef(x: Part): Ref {
 }
 
 export function partLabel(x: Part): string {
-  const b = book(x.b).name;
+  const b = bookName(x.b);
   if (x.v) {
     if (x.c2 && x.c2 !== x.c) return `${b} ${x.c}:${x.v}–${x.c2}:${x.v2}`;
     return `${b} ${x.c}:${x.v}${x.v2 && x.v2 !== x.v ? "–" + x.v2 : ""}`;
@@ -674,7 +676,7 @@ export function todayFor(p: Plan): Today {
     }
     return {
       label: parts.map((x) => psalmLabel(partLabel(x))).join(" · "),
-      progress: done ? "read today" : `day ${p.doneDates.length + 1}`,
+      progress: done ? t("read today") : t("day {n}", { n: p.doneDates.length + 1 }),
       pct: Math.round((pos / total) * 100),
       parts,
     };
@@ -683,8 +685,8 @@ export function todayFor(p: Plan): Today {
   const idx = i < 0 ? p.days.length - 1 : i;
   const parts = p.days[idx] ?? [];
   return {
-    label: i < 0 ? "Finished" : dayLabel(parts),
-    progress: `day ${idx + 1} of ${p.days.length}`,
+    label: i < 0 ? t("Finished") : dayLabel(parts),
+    progress: t("day {n} of {total}", { n: idx + 1, total: p.days.length }),
     pct: Math.round((p.done.length / p.days.length) * 100),
     parts,
   };

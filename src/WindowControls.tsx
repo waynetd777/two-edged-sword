@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
+import { t } from "./i18n";
 import { isMac } from "./keys";
 
 const Glyph = ({ d }: { d: string }) => (
@@ -59,8 +60,8 @@ export function WindowControls() {
   if (isMac) return null;
   const w = () => getCurrentWindow();
   return (
-    <div className="winctl" role="group" aria-label="Window">
-      <button type="button" tabIndex={-1} title="Minimise" aria-label="Minimise" onClick={() => void w().minimize()}>
+    <div className="winctl" role="group" aria-label={t("Window")}>
+      <button type="button" tabIndex={-1} title={t("Minimise")} aria-label={t("Minimise")} onClick={() => void w().minimize()}>
         <Glyph d="M0 5.5h10" />
       </button>
       <button
@@ -68,13 +69,13 @@ export function WindowControls() {
         type="button"
         tabIndex={-1}
         className={hover ? "hover" : undefined}
-        title={maximised ? "Restore" : "Maximise"}
-        aria-label={maximised ? "Restore" : "Maximise"}
+        title={maximised ? t("Restore") : t("Maximise")}
+        aria-label={maximised ? t("Restore") : t("Maximise")}
         onClick={() => void w().toggleMaximize()}
       >
         {maximised ? <Glyph d="M0.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2" /> : <Glyph d="M0.5 0.5h9v9h-9z" />}
       </button>
-      <button type="button" tabIndex={-1} className="close" title="Close" aria-label="Close" onClick={() => void w().close()}>
+      <button type="button" tabIndex={-1} className="close" title={t("Close")} aria-label={t("Close")} onClick={() => void w().close()}>
         <Glyph d="M0 0l10 10M10 0L0 10" />
       </button>
     </div>

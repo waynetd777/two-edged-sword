@@ -94,7 +94,11 @@ Music. Otherwise they start by themselves after a countdown, which leaves time t
   quieter), or either. The library doesn't say which a song is, so the assistant judges from what
   it knows of each song; for one it doesn't know, it guesses from the title.
 - Each Worship step plays different songs.
+- To choose a song yourself instead, use **Browse all songs** under the ♫ button in the reader:
+  it lists the whole library, sorted and filtered by name, year or type, and plays what you click.
 - A song Quiet time has played isn't chosen again for 14 days.
+- While a song plays, its name and a pause button sit in the top bar on every screen: the way back
+  to pause it, or to its words, after you've clicked away.
 - A phone or tablet synced with this computer plays the same songs in its own Quiet time, once they've
   been chosen here (a little after the app opens, and at 4am when a new day starts) and synced. An iPhone or iPad plays them in Music,
   from its library or from Apple Music; an Android device plays them in Apple Music. The words and

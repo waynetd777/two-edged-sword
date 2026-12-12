@@ -43,6 +43,25 @@ function ask(): Promise<MusicState | null> {
 /** Asks Music now rather than at the next second: the answer, or null if it couldn't be had. */
 export const checkMusic = () => ask();
 
+/** Whether the app's own playlist might be playing: armed when musicPlay queues one, cleared when
+ *  the top bar sees it stopped. Asking Music costs an osascript on macOS, so nothing polls unless
+ *  this is armed. (The keep-awake watch below is its own, timed, thing.) */
+let barOn = false;
+const barSubs = new Set<(v: boolean) => void>();
+export const ourPlaylist = (v: boolean) => {
+  if (barOn === v) return;
+  barOn = v;
+  barSubs.forEach((f) => f(v));
+};
+export function useOurPlaylist(): boolean {
+  const [v, setV] = useState(barOn);
+  useEffect(() => {
+    barSubs.add(setV);
+    return () => void barSubs.delete(setV);
+  }, []);
+  return v;
+}
+
 /** What Music is playing, asked every second while `on`. */
 export function useMusicState(on = true): Heard {
   const [h, setH] = useState<Heard>(heard);

@@ -1,0 +1,68 @@
+# Keys translated at runtime through a variable — t(langOf(b)) and the like — so no t("…")
+# literal names them and the dead-key warning would list them forever. One key per line.
+English
+Latin
+Mizo
+Greek
+Syriac
+Hebrew & Aramaic
+Chinese
+Japanese
+Korean
+Arabic
+Hindi
+Bengali
+Punjabi
+Gujarati
+Odia
+Tamil
+Telugu
+Kannada
+Malayalam
+Thai
+Burmese
+Khmer
+Georgian
+Armenian
+Ethiopic
+Cherokee
+Spanish
+Portuguese
+French
+German
+Dutch
+Afrikaans
+Swedish
+Danish
+Norwegian
+Icelandic
+Finnish
+Estonian
+Italian
+Czech
+Slovak
+Slovenian
+Croatian
+Polish
+Hungarian
+Romanian
+Albanian
+Indonesian
+Turkish
+Vietnamese
+Tagalog
+Swahili
+Haitian
+Russian
+Bulgarian
+Serbian
+Ukrainian
+Belarusian
+Macedonian
+# Library.tsx: t(SOURCE[...]) and t(licenceOf(m)) — the words come from About.tsx, not a literal.
+your modules folder
+built in
+Personal use
+Non-commercial
+Open licence
+Public domain

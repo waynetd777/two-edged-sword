@@ -20,6 +20,8 @@ pub struct Track {
     pub name: String,
     pub artist: String,
     pub genre: String,
+    /// Year of the recording, 0 when the library doesn't say.
+    pub year: i64,
 }
 
 #[derive(Serialize)]
@@ -65,17 +67,17 @@ fn jxa(script: &str, arg: &str, limit: Duration) -> Result<String, String> {
 pub fn tracks() -> Result<Vec<Track>, String> {
     let js = r#"function run(argv) {
         const t = Application("Music").libraryPlaylists[0].tracks;
-        const [ids, names, artists, genres, kinds, on] = [t.persistentID(), t.name(), t.artist(), t.genre(), t.mediaKind(), t.enabled()];
+        const [ids, names, artists, genres, years, kinds, on] = [t.persistentID(), t.name(), t.artist(), t.genre(), t.year(), t.mediaKind(), t.enabled()];
         let cloud = [];
         try { cloud = t.cloudStatus(); } catch (e) {}
         const gone = (c) => c === "no longer available" || c === "removed";
         const out = [];
         for (let i = 0; i < ids.length; i++)
-            if (kinds[i] === "song" && on[i] && !gone(cloud[i])) out.push([ids[i], names[i], artists[i] || "", genres[i] || ""]);
+            if (kinds[i] === "song" && on[i] && !gone(cloud[i])) out.push([ids[i], names[i], artists[i] || "", genres[i] || "", years[i] || 0]);
         return JSON.stringify(out);
     }"#;
-    let rows: Vec<(String, String, String, String)> = serde_json::from_str(&jxa(js, "", SLOW)?).map_err(|e| e.to_string())?;
-    Ok(rows.into_iter().map(|(id, name, artist, genre)| Track { id, name, artist, genre }).collect())
+    let rows: Vec<(String, String, String, String, i64)> = serde_json::from_str(&jxa(js, "", SLOW)?).map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().map(|(id, name, artist, genre, year)| Track { id, name, artist, genre, year }).collect())
 }
 
 /// Makes the app's playlist of these songs, in this order, and plays it. Returns how many it found.

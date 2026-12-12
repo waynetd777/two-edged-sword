@@ -36,6 +36,9 @@ export interface ModuleInfo {
   strongs: boolean;
   /** Bibles only: the text reads right to left (Hebrew, Arabic, …). */
   rtl: boolean;
+  /** Bibles only: the language its script or its words give it ("Chinese", "Hebrew & Aramaic",
+   *  "Spanish", …), or null when neither says — which the app groups as English. */
+  lang: string | null;
   /** Bibles: what it has beyond plain text ("Strong's numbers", "Glosses", "Notes", …). Reference books: "Maps" for maps or timelines. */
   features: string[];
   /** The file's size in bytes. */
@@ -45,6 +48,12 @@ export interface ModuleInfo {
   /** Every folder that has it, in reading order: two when e-Sword X has one of the app's modules. */
   copies: LibrarySource[];
 }
+
+/** Built-in Bibles in Latin script that are not English: the script cannot tell Latin-script
+ *  languages apart, so these are named here. Everything else Latin script groups as English. */
+export const LATIN_LANGS: Record<string, string> = { clementine: "Latin", "clementine+": "Latin", mizo: "Mizo" };
+/** The language a Bible is written in: what its script shows, the exceptions above, else English. */
+export const langOf = (b: ModuleInfo) => LATIN_LANGS[b.id] ?? b.lang ?? "English";
 
 export type LibrarySource = "app" | "esword" | "bundled";
 
@@ -183,6 +192,8 @@ export interface MusicTrack {
   name: string;
   artist: string;
   genre: string;
+  /** Year of the recording; 0 when the library doesn't say. */
+  year: number;
 }
 export interface MusicState {
   state: string;
@@ -254,6 +265,9 @@ export const api = {
   /** The Strong's numbers an English word translates in a Strong's Bible, with the forms used. */
   strongsForWord: (bible: string, word: string) =>
     invoke<{ num: string; count: number; forms: [string, number][] }[]>("strongs_for_word", { bible, word }),
+  /** The Strong's numbers a Greek or Hebrew word carries in a Strong's Bible of that language. */
+  strongsForOrigWord: (bible: string, word: string) =>
+    invoke<{ num: string; count: number; forms: [string, number][] }[]>("strongs_for_orig_word", { bible, word }),
   /** Lexicon entries whose transliteration matches, accents ignored ("agape" → agapē). */
   translitSearch: (lexicon: string, query: string, limit = 12) =>
     invoke<{ num: string; word: string; translit: string }[]>("translit_search", { lexicon, query, limit }),
@@ -361,13 +375,36 @@ export const api = {
   pdfPaperSize: () => invoke<[number, number]>("pdf_paper_size"),
   /** The screenshot scene the app was launched with (TES_SCENE), as JSON, or null. */
   scene: () => invoke<string | null>("scene"),
-  // Reading aloud: macOS's synthesiser (tts.rs), or the web view's speech on Windows (webSpeech.ts).
+  // Reading aloud: macOS's synthesiser (tts.rs), the web view's speech on Windows (webSpeech.ts),
+  // or an offline neural voice (neural.rs) when the chosen voice is one ("neural:<model>:<id>").
   ttsVoices: () => (isMac ? invoke<Voice[]>("tts_voices") : webVoices()),
   ttsSpeak: async (id: number, text: string, voice: string | undefined, rate: number) =>
-    isMac ? invoke<void>("tts_speak", { id, text, voice: voice ?? null, rate }) : webSpeak(id, text, voice, rate),
-  ttsStop: async () => (isMac ? invoke<void>("tts_stop") : webStop()),
+    voice?.startsWith("neural:")
+      ? invoke<void>("neural_speak", { id, text, voice, rate })
+      : isMac
+        ? invoke<void>("tts_speak", { id, text, voice: voice ?? null, rate })
+        : webSpeak(id, text, voice, rate),
+  /** Make the audio for a coming verse now, while the current one plays, so a neural voice needs
+   *  no pause between verses (neural.rs). Does nothing for the other voices. */
+  ttsPrepare: (text: string, voice: string | undefined, rate: number) =>
+    voice?.startsWith("neural:") ? invoke<void>("neural_prepare", { text, voice, rate }) : Promise.resolve(),
+  ttsStop: async () => {
+    void invoke<void>("neural_stop").catch(() => {});
+    return isMac ? invoke<void>("tts_stop") : webStop();
+  },
   /** Pauses (true) the utterance being spoken, or carries on with it (false). */
-  ttsPause: async (on: boolean) => (isMac ? invoke<void>("tts_pause", { on }) : webPause(on)),
+  ttsPause: async (on: boolean) => {
+    void invoke<void>("neural_pause", { on }).catch(() => {});
+    return isMac ? invoke<void>("tts_pause", { on }) : webPause(on);
+  },
+  // Offline neural voices (neural.rs): the models you have downloaded, and their download.
+  neuralModels: () => invoke<{ id: string; name: string; size_mb: number; installed: boolean; downloading: boolean }[]>("neural_models"),
+  neuralVoices: () => invoke<Voice[]>("neural_voices"),
+  neuralDownload: (id: string) => invoke<void>("neural_download", { id }),
+  neuralRemove: (id: string) => invoke<void>("neural_remove", { id }),
+  /** Speak `text` in the neural `voice` and write it to a WAV file the user chooses; `name` is
+   *  the suggested file name. Rejects when the save box is closed. */
+  neuralExport: (text: string, voice: string, rate: number, name: string) => invoke<void>("neural_export", { text, voice, rate, name }),
   mediaState: (title: string | null, playing: boolean) => invoke<void>("media_state", { title, playing }),
   /** What the menu-bar menu shows and when the daily reminder fires; the menu's clicks come back as "tray" events. */
   setTray: (state: TrayState) => invoke<void>("set_tray", { state }),

@@ -11,18 +11,18 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { HL, HL_DOT, hlLabel, VoiceSelect } from "./Read";
 import { BibleSelect, Topbar } from "./Shell";
 import { modelGroups, PROVIDER_NAME, pickModel, refreshAssistant, useAssistant } from "./assistant";
+import { LANGS, Lang, pn, t } from "./i18n";
 import { READ_FONTS, READ_SIZE, ReadFont, useApp } from "./state";
 import { confirmDelete, Popover, SearchList, Seg, Switch } from "./ui";
 import { WEBSITE } from "./website";
-import { slug } from "./guides";
 import { isMac, MACHINE, OS, shortcut } from "./keys";
 import { deviceLevel, deviceLine } from "./syncStatus";
 import { takeOpenAtPhones, useSyncDevices } from "./syncDevices";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id: string; children: ReactNode }) {
   return (
-    <div data-help={slug(title)} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span className="label" style={{ paddingLeft: 4 }}>
+    <div data-help={id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <span className="label" style={{ paddingInlineStart: 4 }}>
         {title}
       </span>
       <div className="card" style={{ overflow: "hidden" }}>
@@ -53,6 +53,75 @@ function Row({ label, hint, children }: { label: string; hint?: ReactNode; child
   );
 }
 
+/** The downloadable neural voices (neural.rs): one line per model, with its download. */
+function NeuralVoices() {
+  const [models, setModels] = useState<{ id: string; name: string; size_mb: number; installed: boolean; downloading: boolean }[]>([]);
+  const [pct, setPct] = useState<Record<string, number>>({});
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .neuralModels()
+      .then(setModels)
+      .catch(() => {});
+    const un = listen<{ model: string; done: number; total: number; error: string | null }>("neural", ({ payload: e }) => {
+      if (e.error) {
+        setError(e.error);
+        setPct((p) => ({ ...p, [e.model]: 0 }));
+        api
+          .neuralModels()
+          .then(setModels)
+          .catch(() => {});
+      } else if (e.done > 0 && e.total > 0) {
+        setPct((p) => ({ ...p, [e.model]: Math.round((100 * e.done) / e.total) }));
+      } else {
+        setPct((p) => ({ ...p, [e.model]: 0 }));
+        api
+          .neuralModels()
+          .then(setModels)
+          .catch(() => {});
+      }
+    });
+    return () => void un.then((f) => f());
+  }, []);
+  if (!models.length) return null;
+  const reload = () =>
+    api
+      .neuralModels()
+      .then(setModels)
+      .catch(() => {});
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {models.map((m) => (
+        <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {m.name} · {m.size_mb} MB
+          </span>
+          {pct[m.id] ? (
+            <span className="hint">{t("Downloading… {pct}%", { pct: String(pct[m.id]) })}</span>
+          ) : m.downloading ? (
+            <span className="hint">{t("Downloading…")}</span>
+          ) : m.installed ? (
+            <button className="btn" onClick={() => void api.neuralRemove(m.id).then(reload)}>
+              {t("Remove")}
+            </button>
+          ) : (
+            <button
+              className="btn"
+              onClick={() => {
+                setError(null);
+                void api.neuralDownload(m.id);
+              }}
+            >
+              {t("Download")}
+            </button>
+          )}
+        </div>
+      ))}
+      {error && <span className="hint">{error}</span>}
+    </div>
+  );
+}
+
 export function SettingsScreen() {
   const app = useApp();
   const s = app.settings;
@@ -71,27 +140,43 @@ export function SettingsScreen() {
       <Topbar />
       <div className="scroll" style={{ flexGrow: 1 }}>
         <div style={{ maxWidth: 820, margin: "0 auto", padding: "20px 28px 60px", display: "flex", flexDirection: "column", gap: 18 }}>
-          <h1 style={{ margin: 0, font: "500 30px/1 var(--display)" }}>Settings</h1>
-          <Section title="Appearance">
-            <Row label="Theme">
+          <h1 style={{ margin: 0, font: "500 30px/1 var(--display)" }}>{t("Settings")}</h1>
+          <Section id="appearance" title={t("Appearance")}>
+            <Row label={t("Theme")}>
               <Seg
                 value={(s.theme as string) === "midnight" ? "dark" : s.theme}
                 options={[
-                  ["auto", `Match ${OS}`],
-                  ["light", "Light"],
-                  ["dark", "Dark"],
+                  ["auto", t("Match {os}", { os: OS })],
+                  ["light", t("Light")],
+                  ["dark", t("Dark")],
                 ]}
                 onChange={(v) => app.set({ theme: v })}
               />
             </Row>
-            <Row label="Reading font">
+            <Row label={t("Language")} hint={t("The interface language; Arabic and Hebrew read right to left.")}>
+              <select
+                className="btn"
+                style={{ maxWidth: "min(360px, 100%)" }}
+                value={s.language}
+                onChange={(e) => app.set({ language: e.target.value as Lang })}
+              >
+                {LANGS.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {/* the endonym first, so a lost user still finds their own language; the English
+                        name after it, so everyone else can tell עברית from Ελληνικά */}
+                    {l.id === "en" ? l.label : `${l.label} · ${new Intl.DisplayNames(["en"], { type: "language" }).of(l.id)}`}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label={t("Reading font")}>
               <Seg
                 value={s.readFont}
                 options={Object.entries(READ_FONTS).map(([k, f]) => [k as ReadFont, f.label])}
                 onChange={(v) => app.set({ readFont: v })}
               />
             </Row>
-            <Row label="Reading text size">
+            <Row label={t("Reading text size")}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <span style={{ fontSize: 12 }}>A</span>
                 <input
@@ -100,7 +185,7 @@ export function SettingsScreen() {
                   max={READ_SIZE.max}
                   value={s.readSize}
                   onChange={(e) => app.set({ readSize: +e.target.value })}
-                  aria-label="Reading text size"
+                  aria-label={t("Reading text size")}
                   style={{ width: 200 }}
                 />
                 <span style={{ fontSize: 18 }}>A</span>
@@ -110,47 +195,49 @@ export function SettingsScreen() {
                 <span className={s.redLetters ? "red" : undefined}>For God so loved the world…</span>
               </div>
             </Row>
-            <Row label="Words of Jesus in red">
+            <Row label={t("Words of Jesus in red")}>
               <Switch on={s.redLetters} onChange={(v) => app.set({ redLetters: v })} />
             </Row>
             <Row
-              label="Greek and Hebrew Bibles"
-              hint="For those with Strong's numbers but no English of their own, such as Hebrew OT+ and Greek NT BYZ+: each word's commonest rendering in the KJV, from your concordance."
+              label={t("Greek and Hebrew Bibles")}
+              hint={t(
+                "For those with Strong's numbers but no English of their own, such as Hebrew OT+ and Greek NT BYZ+: each word's commonest rendering in the KJV, from your concordance.",
+              )}
             >
               <Switch on={s.kjvGlosses} onChange={(v) => app.set({ kjvGlosses: v })}>
-                English under each word
+                {t("English under each word")}
               </Switch>
             </Row>
             <Row
-              label="Copying verses"
-              hint={shortcut("⌘C or Copy on the verse toolbar. The reference and translation always go on the last line.")}
+              label={t("Copying verses")}
+              hint={shortcut(t("⌘C or Copy on the verse toolbar. The reference and translation always go on the last line."))}
             >
               <Switch on={s.copyNumbers} onChange={(v) => app.set({ copyNumbers: v })}>
-                Include verse numbers
+                {t("Include verse numbers")}
               </Switch>
             </Row>
-            <Row label="Show verses as">
+            <Row label={t("Show verses as")}>
               <Seg
                 value={s.layout}
                 options={[
-                  ["verse", "One per line"],
-                  ["paragraph", "Paragraphs"],
+                  ["verse", t("One per line")],
+                  ["paragraph", t("Paragraphs")],
                 ]}
                 onChange={(v) => app.set({ layout: v })}
               />
             </Row>
           </Section>
-          <Section title="Bibles">
-            <Row label="Default translation">
+          <Section id="bibles" title={t("Bibles")}>
+            <Row label={t("Default translation")}>
               <BibleSelect titled all value={app.defaultBible} onChange={app.setDefaultBible} style={{ maxWidth: "min(360px, 100%)" }} />
             </Row>
             <Row
-              label="Favourite translations"
-              hint="Up to three. Buttons to the left of Paragraph and Verse in the reader switch to them."
+              label={t("Favourite translations")}
+              hint={t("Up to three. Buttons to the left of Paragraph and Verse in the reader switch to them.")}
             >
               <FavBibles />
             </Row>
-            <Row label="Compare starts with" hint="Change them on the Compare screen.">
+            <Row label={t("Compare starts with")} hint={t("Change them on the Compare screen.")}>
               <div style={{ display: "flex", gap: 5 }}>
                 {s.compare.map((c) => (
                   <span key={c} className="chip" style={{ cursor: "default" }}>
@@ -159,28 +246,30 @@ export function SettingsScreen() {
                 ))}
               </div>
             </Row>
-            <Row label="Library" hint="Checked for new modules each time the app opens, or press Rescan on the Library screen.">
+            <Row label={t("Library")} hint={t("Checked for new modules each time the app opens, or press Rescan on the Library screen.")}>
               <span style={{ fontSize: 12.5 }}>
                 {isMac ? "e-Sword X · " : ""}
-                {app.lib?.modules.length} modules · read-only
+                {pn(app.lib?.modules.length ?? 0, "{n} module · read-only", "{n} modules · read-only")}
               </span>
             </Row>
           </Section>
-          <Section title="Highlights">
+          <Section id="highlights" title={t("Highlights")}>
             <Row
-              label="Colour names"
-              hint="What each colour stands for, such as a theme. The highlight pickers show the names; leave one blank to keep the colour's own name."
+              label={t("Colour names")}
+              hint={t(
+                "What each colour stands for, such as a theme. The highlight pickers show the names; leave one blank to keep the colour's own name.",
+              )}
             >
               <HlNames />
             </Row>
           </Section>
-          <Section title="Listening">
+          <Section id="listening" title={t("Listening")}>
             <Row
-              label="Voice"
+              label={t("Voice")}
               hint={
                 isMac
-                  ? "More voices: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices."
-                  : "More voices: Windows Settings › Time & language › Speech › Add voices."
+                  ? t("More voices: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices.")
+                  : t("More voices: Windows Settings › Time & language › Speech › Add voices.")
               }
             >
               <div style={{ width: 320 }}>
@@ -188,30 +277,61 @@ export function SettingsScreen() {
               </div>
             </Row>
             <Row
-              label="Hebrew voice"
-              hint={`For the Hebrew Bibles and the Targums. ${isMac ? "macOS's Hebrew voices (Carmit) speak" : "Windows' Hebrew voice (Asaf) speaks"} the modern pronunciation.`}
+              label={t("Natural offline voices")}
+              hint={t(
+                "Kokoro speaks English, Chinese, Spanish, French, Italian, Japanese, Portuguese and Hindi without the internet. Downloaded once; then choose a voice above.",
+              )}
+            >
+              <NeuralVoices />
+            </Row>
+            <Row
+              label={t("Hebrew voice")}
+              hint={
+                isMac
+                  ? t("For the Hebrew Bibles and the Targums. macOS's Hebrew voices (Carmit) speak the modern pronunciation.")
+                  : t("For the Hebrew Bibles and the Targums. Windows' Hebrew voice (Asaf) speaks the modern pronunciation.")
+              }
             >
               <div style={{ width: 320 }}>
                 <VoiceSelect lang="he" />
               </div>
             </Row>
             <Row
-              label="Greek voice"
-              hint={`For the Greek Bibles. ${isMac ? "macOS's Greek voices (Melina) speak" : "Windows' Greek voice (Stefanos) speaks"} the modern pronunciation.`}
+              label={t("Greek voice")}
+              hint={
+                isMac
+                  ? t("For the Greek Bibles. macOS's Greek voices (Melina) speak the modern pronunciation.")
+                  : t("For the Greek Bibles. Windows' Greek voice (Stefanos) speaks the modern pronunciation.")
+              }
             >
               <div style={{ width: 320 }}>
                 <VoiceSelect lang="el" />
               </div>
             </Row>
             <Row
-              label="Latin voice"
-              hint={`For the Latin Vulgates. An Italian voice (${isMac ? "Alice, Luca, Federica" : "Elsa, Cosimo"}) says Church Latin the way it is said.`}
+              label={t("Latin voice")}
+              hint={t("For the Latin Vulgates. An Italian voice ({names}) says Church Latin the way it is said.", {
+                names: isMac ? "Alice, Luca, Federica" : "Elsa, Cosimo",
+              })}
             >
               <div style={{ width: 320 }}>
                 <VoiceSelect lang="la" />
               </div>
             </Row>
-            <Row label="Speed">
+            <Row
+              label={t("Pronunciations")}
+              hint={t("Words the voices say wrong, written the way they say them right — one “word = how to say it” per line.")}
+            >
+              <textarea
+                rows={3}
+                value={s.pronunciations}
+                onChange={(e) => app.set({ pronunciations: e.target.value })}
+                placeholder={"Sanhedrin = san-HED-rin\nBeelzebub = bee-EL-zee-ub"}
+                aria-label={t("Pronunciations")}
+                style={{ width: 320, fontFamily: "inherit", resize: "vertical" }}
+              />
+            </Row>
+            <Row label={t("Speed")}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <input
                   type="range"
@@ -220,36 +340,36 @@ export function SettingsScreen() {
                   step={0.05}
                   value={s.rate}
                   onChange={(e) => app.set({ rate: Math.round(+e.target.value * 100) / 100 })}
-                  aria-label="Speed"
+                  aria-label={t("Speed")}
                   style={{ width: 200 }}
                 />
                 <b>{s.rate}×</b>
               </div>
             </Row>
-            <Row label="While reading aloud">
+            <Row label={t("While reading aloud")}>
               <Switch on={s.highlightWords} onChange={(v) => app.set({ highlightWords: v })}>
-                Highlight each word
+                {t("Highlight each word")}
               </Switch>
               <Switch on={s.continueChapter} onChange={(v) => app.set({ continueChapter: v })}>
-                Continue into the next chapter
+                {t("Continue into the next chapter")}
               </Switch>
               <Switch on={s.continueEntry} onChange={(v) => app.set({ continueEntry: v })}>
-                Continue into the next journal entry
+                {t("Continue into the next journal entry")}
               </Switch>
               <Switch on={s.readNumbers} onChange={(v) => app.set({ readNumbers: v })}>
-                Read verse numbers
+                {t("Read verse numbers")}
               </Switch>
             </Row>
-            <Row label="While a song plays" hint="Behind the words on the Lyrics page, in the artwork's colours.">
+            <Row label={t("While a song plays")} hint={t("Behind the words on the Lyrics page, in the artwork's colours.")}>
               <Switch on={s.songVisions} onChange={(v) => app.set({ songVisions: v })}>
-                Show pictures: a cross, a dove, stars and more
+                {t("Show pictures: a cross, a dove, stars and more")}
               </Switch>
               <Switch on={s.songVerses} onChange={(v) => app.set({ songVerses: v })}>
-                Show a verse beneath each picture
+                {t("Show a verse beneath each picture")}
               </Switch>
             </Row>
             {s.songVisions && s.songVerses && (
-              <Row label="Verses from" hint="A picture whose verse isn't in this Bible is shown without one.">
+              <Row label={t("Verses from")} hint={t("A picture whose verse isn't in this Bible is shown without one.")}>
                 <BibleSelect
                   titled
                   value={s.songVerseBible || app.defaultBible}
@@ -259,60 +379,67 @@ export function SettingsScreen() {
               </Row>
             )}
           </Section>
-          <Section title="Journal">
+          <Section id="journal" title={t("Journal")}>
             <Row
-              label="Save journal to"
-              hint="One Markdown file per month, e.g. 2026-09.md. Choose a folder your Markdown notes app (such as Brainstead) uses, and the entries show there too."
+              label={t("Save journal to")}
+              hint={t(
+                "One Markdown file per month, e.g. 2026-09.md. Choose a folder your Markdown notes app (such as Brainstead) uses, and the entries show there too.",
+              )}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <code style={{ fontSize: 12 }}>{app.journalDir.replace(/^\/Users\/[^/]+/, "~")}</code>
                 <button className="btn small" type="button" onClick={chooseDir}>
-                  Change…
+                  {t("Change…")}
                 </button>
                 {s.journalDir && (
                   <button className="btn small" type="button" onClick={() => app.set({ journalDir: "" })}>
-                    Use default
+                    {t("Use default")}
                   </button>
                 )}
               </div>
             </Row>
-            <Row label="Show notes beside verses">
+            <Row label={t("Show notes beside verses")}>
               <Switch on={s.showNotes} onChange={(v) => app.set({ showNotes: v })} />
             </Row>
             <Row
-              label="Check grammar"
-              hint={`With spelling, by ${isMac ? "macOS" : "Harper, on this PC"}: a blue underline, and a click explains it.`}
+              label={t("Check grammar")}
+              hint={
+                isMac
+                  ? t("With spelling, by macOS: a blue underline, and a click explains it.")
+                  : t("With spelling, by Harper, on this PC: a blue underline, and a click explains it.")
+              }
             >
               <Switch on={s.journalGrammar ?? true} onChange={(v) => app.set({ journalGrammar: v })} />
             </Row>
           </Section>
-          <Section title="AI assistant">
+          <Section id="ai-assistant" title={t("AI assistant")}>
             {(["claude", "codex", "antigravity", "copilot"] as const).map((k) => {
               const c = asst.status?.[k];
               return (
                 <Row key={k} label={PROVIDER_NAME[k]}>
                   {!c ? (
-                    <span className="n">Checking…</span>
+                    <span className="n">{t("Checking…")}</span>
                   ) : c.path ? (
                     <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
                       <Icon name="check" style={{ color: "var(--good)" }} />
-                      Found · {c.version ?? "version unknown"}
-                      {k !== "claude" && !c.models.length ? " · no models: run it once in Terminal to sign in" : ""}
+                      {t("Found · {version}", { version: c.version ?? t("version unknown") })}
+                      {k !== "claude" && !c.models.length ? t(" · no models: run it once in Terminal to sign in") : ""}
                     </span>
                   ) : (
-                    <span className="n">Not installed</span>
+                    <span className="n">{t("Not installed")}</span>
                   )}
                 </Row>
               );
             })}
             {asst.status && !asst.available && (
               <div className="hint">
-                Install Claude Code, Codex, Antigravity or GitHub Copilot and sign in, and Ask appears throughout the app. Until then it
-                stays hidden.
+                {t(
+                  "Install Claude Code, Codex, Antigravity or GitHub Copilot and sign in, and Ask appears throughout the app. Until then it stays hidden.",
+                )}
               </div>
             )}
             {asst.models.length > 0 && (
-              <Row label="Default model">
+              <Row label={t("Default model")}>
                 <select
                   className="btn"
                   style={{ maxWidth: "min(360px, 100%)" }}
@@ -332,58 +459,75 @@ export function SettingsScreen() {
               </Row>
             )}
             <Row
-              label="Search my library"
-              hint="In a chat about a passage, the assistant can search every commentary on it, the lexicon entries for its words, your dictionaries and your other Bibles, and does when the question calls for them."
+              label={t("Search my library")}
+              hint={t(
+                "In a chat about a passage, the assistant can search every commentary on it, the lexicon entries for its words, your dictionaries and your other Bibles, and does when the question calls for them.",
+              )}
             >
               <Switch on={s.includeCommentaries} onChange={(v) => app.set({ includeCommentaries: v })} />
             </Row>
             <Row
-              label="Include my journal"
-              hint="With Search my library on, a chat about a passage can also draw on your journal entries linked to it: your prayers, notes and sermons. They go to the AI (Anthropic, OpenAI or Google) with your questions."
+              label={t("Include my journal")}
+              hint={t(
+                "With Search my library on, a chat about a passage can also draw on your journal entries linked to it: your prayers, notes and sermons. They go to the AI (Anthropic, OpenAI or Google) with your questions.",
+              )}
             >
               <Switch on={s.askJournal} onChange={(v) => app.set({ askJournal: v })} />
             </Row>
             <Row
-              label="Suggest a next question"
-              hint="After each answer, the assistant reads the last few questions and answers and offers a follow-up in the empty box; → or Tab types it in. It's one more call to the assistant per answer."
+              label={t("Suggest a next question")}
+              hint={t(
+                "After each answer, the assistant reads the last few questions and answers and offers a follow-up in the empty box; → or Tab types it in. It's one more call to the assistant per answer.",
+              )}
             >
               <Switch on={s.askSuggest} onChange={(v) => app.set({ askSuggest: v })} />
             </Row>
             <Row
-              label="Licensed text"
-              hint="When off, no copyrighted module's text is sent: questions about the NIV, ESV and other licensed Bibles send public-domain text instead, and licensed commentaries, lexicons, dictionaries and books are left out."
+              label={t("Licensed text")}
+              hint={t(
+                "When off, no copyrighted module's text is sent: questions about the NIV, ESV and other licensed Bibles send public-domain text instead, and licensed commentaries, lexicons, dictionaries and books are left out.",
+              )}
             >
               <Switch on={s.allowLicensed} onChange={(v) => app.set({ allowLicensed: v })}>
-                Allow their text to be sent
+                {t("Allow their text to be sent")}
               </Switch>
             </Row>
-            <Row label="Chats" hint={`Kept on this ${MACHINE}. Delete one from the Recent menu on any Ask card.`}>
+            <Row
+              label={t("Chats")}
+              hint={t("Kept on this {machine}. Delete one from the Recent menu on any Ask card.", { machine: MACHINE })}
+            >
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ fontSize: 12.5 }}>
-                  {app.chats.length} chat{app.chats.length === 1 ? "" : "s"}
-                </span>
+                <span style={{ fontSize: 12.5 }}>{pn(app.chats.length, "{n} chat", "{n} chats")}</span>
                 <button
                   className="btn small"
                   type="button"
                   disabled={!app.chats.length}
                   onClick={async () => {
-                    if (await confirmDelete(`all ${app.chats.length} chats`)) app.setChats(() => []);
+                    if (await confirmDelete(pn(app.chats.length, "all {n} chat", "all {n} chats"))) app.setChats(() => []);
                   }}
                 >
                   <Icon name="trash" size={13} />
-                  Delete all chats
+                  {t("Delete all chats")}
                 </button>
               </div>
             </Row>
           </Section>
-          <Section title="Quiet time">
+          <Section id="quiet-time" title={t("Quiet time")}>
             <Row
-              label="Daily reminder"
-              hint={`A notification at this time if today's reading isn't done. The app keeps running in the ${isMac ? "menu bar" : "notification area"} after its window is closed; it can't remind you once you quit it.`}
+              label={t("Daily reminder")}
+              hint={
+                isMac
+                  ? t(
+                      "A notification at this time if today's reading isn't done. The app keeps running in the menu bar after its window is closed; it can't remind you once you quit it.",
+                    )
+                  : t(
+                      "A notification at this time if today's reading isn't done. The app keeps running in the notification area after its window is closed; it can't remind you once you quit it.",
+                    )
+              }
             >
               <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                 <Switch on={s.reminder} onChange={(v) => app.set({ reminder: v })}>
-                  Remind me
+                  {t("Remind me")}
                 </Switch>
                 <input
                   className="btn"
@@ -394,16 +538,16 @@ export function SettingsScreen() {
                 />
               </div>
             </Row>
-            <Row label="When I fall behind">
+            <Row label={t("When I fall behind")}>
               <select
                 className="btn"
                 style={{ maxWidth: "min(360px, 100%)" }}
                 value={s.whenBehind}
                 onChange={(e) => app.set({ whenBehind: e.target.value as typeof s.whenBehind })}
               >
-                <option value="ask">Ask me each time</option>
-                <option value="move">Move the rest later</option>
-                <option value="skip">Skip the missed readings</option>
+                <option value="ask">{t("Ask me each time")}</option>
+                <option value="move">{t("Move the rest later")}</option>
+                <option value="skip">{t("Skip the missed readings")}</option>
               </select>
             </Row>
           </Section>
@@ -437,7 +581,7 @@ function Phones() {
     // Five wrong tries: the code stops working.
     const gone = listen("sync-code", () => {
       setCode(null);
-      setNote("That code was entered wrongly too many times, so it no longer works. Show a new one to try again.");
+      setNote(t("That code was entered wrongly too many times, so it no longer works. Show a new one to try again."));
     });
     return () => {
       un.then((u) => u());
@@ -450,14 +594,14 @@ function Phones() {
   // It works for two minutes.
   useEffect(() => {
     if (!code) return;
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setCode(null);
-      setNote("The pairing code has run out. Show a new one to pair.");
+      setNote(t("The pairing code has run out. Show a new one to pair."));
     }, 120_000);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [code]);
   return (
-    <Section title="Phones and tablets">
+    <Section id="phones-and-tablets" title={t("Phones and tablets")}>
       {devices.map((d) => (
         <Row key={d.id} label={d.name} hint={<span className={`syncline sync-${deviceLevel(d, now)}`}>{deviceLine(d, now)}</span>}>
           <button
@@ -468,22 +612,25 @@ function Phones() {
                 .catch(() => {})
             }
           >
-            Forget
+            {t("Forget")}
           </button>
         </Row>
       ))}
       <Row
-        label={devices.length ? "Pair another" : "Pair a phone or tablet"}
-        hint="Bookmarks, highlights, reading plans, Recent and your place in each book sync with the phone app whenever it's on the same Wi-Fi as this computer."
+        label={devices.length ? t("Pair another") : t("Pair a phone or tablet")}
+        hint={t(
+          "Bookmarks, highlights, reading plans, Recent and your place in each book sync with the phone app whenever it's on the same Wi-Fi as this computer.",
+        )}
       >
         {code ? (
           <span style={{ fontSize: 13 }}>
-            In the phone app, go to More › Settings › Sync and enter <b style={{ fontSize: 18, letterSpacing: "0.12em" }}>{code.code}</b>{" "}
-            (for “{code.name}”). It works for 2 minutes, while this is open.
+            {t("In the phone app, go to More › Settings › Sync and enter")}{" "}
+            <b style={{ fontSize: 18, letterSpacing: "0.12em" }}>{code.code}</b>{" "}
+            {t("(for “{name}”). It works for 2 minutes, while this is open.", { name: code.name })}
             {code.at && (
               <>
                 {" "}
-                If the phone doesn't find this computer, enter its address: <b>{code.at}</b>
+                {t("If the phone doesn't find this computer, enter its address:")} <b>{code.at}</b>
               </>
             )}
           </span>
@@ -501,7 +648,7 @@ function Phones() {
                   .catch((e) => setNote(String(e).replace(/^Error: /, "")))
               }
             >
-              Show a pairing code
+              {t("Show a pairing code")}
             </button>
           </span>
         )}
@@ -524,8 +671,9 @@ function HlNames() {
             className="btn"
             style={{ flexGrow: 1, minWidth: 0 }}
             value={names[c] ?? ""}
-            placeholder={c[0].toUpperCase() + c.slice(1)}
-            aria-label={`Name for ${c}`}
+            // the colour's own name, as the pickers show it (ReaderTools.tsx translates these)
+            placeholder={hlLabel(c, {})}
+            aria-label={t("Name for {colour}", { colour: c })}
             onChange={(e) => app.set({ hlNames: { ...names, [c]: e.target.value } })}
           />
         </label>
@@ -546,16 +694,14 @@ function AppVersion() {
   if (!v) return null;
   return (
     <div className="hint" style={{ textAlign: "center", userSelect: "text", display: "flex", flexDirection: "column", gap: 2 }}>
-      <span>
-        Two-edged Sword {v[0]} (build {v[1]})
-      </span>
-      <span>Free software under the GNU General Public License, version 3 or later</span>
+      <span>{t("Two-edged Sword {version} (build {build})", { version: v[0], build: v[1] })}</span>
+      <span>{t("Free software under the GNU General Public License, version 3 or later")}</span>
       <span style={{ marginTop: 6 }}>
-        <button className="btn" title="Open the Two-edged Sword website" onClick={() => void openUrl(WEBSITE)}>
-          <Icon name="globe" size={14} /> Website
+        <button className="btn" title={t("Open the Two-edged Sword website")} onClick={() => void openUrl(WEBSITE)}>
+          <Icon name="globe" size={14} /> {t("Website")}
         </button>
-        <button className="btn" style={{ marginLeft: 6 }} onClick={() => void api.checkForUpdates()}>
-          <Icon name="refresh" size={14} /> Check for Updates…
+        <button className="btn" style={{ marginInlineStart: 6 }} onClick={() => void api.checkForUpdates()}>
+          <Icon name="refresh" size={14} /> {t("Check for Updates…")}
         </button>
       </span>
     </div>
@@ -575,8 +721,8 @@ function FavBibles() {
           <button
             className="ibtn"
             type="button"
-            aria-label={`Remove ${app.mod("bible", id)?.abbrev ?? id}`}
-            title="Remove"
+            aria-label={t("Remove {name}", { name: app.mod("bible", id)?.abbrev ?? id })}
+            title={t("Remove")}
             style={{ width: 16, height: 16 }}
             onClick={() => set(favs.filter((x) => x !== id))}
           >
@@ -587,14 +733,14 @@ function FavBibles() {
       {favs.length < 3 && (
         <button className="btn small" type="button" onClick={(e) => setA(e.currentTarget.getBoundingClientRect())}>
           <Icon name="plus" />
-          Add
+          {t("Add")}
         </button>
       )}
-      {!favs.length && <span className="n">None yet</span>}
+      {!favs.length && <span className="n">{t("None yet")}</span>}
       {a && (
         <Popover anchor={a} onClose={() => setA(null)} width={380} style={{ padding: 0, overflow: "hidden" }}>
           <SearchList
-            placeholder="Find a Bible"
+            placeholder={t("Find a Bible")}
             onClose={() => setA(null)}
             onPick={(id) => {
               setA(null);

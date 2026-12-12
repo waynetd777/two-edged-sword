@@ -255,6 +255,30 @@
     ]
   },
   {
+    "name": "read-arabic",
+    "loc": {
+      "book": 1,
+      "chapter": 1
+    },
+    "settings": {
+      "bible": "kjv",
+      "studyPane": true,
+      "studyTab": "commentary",
+      "language": "ar"
+    }
+  },
+  {
+    "name": "settings-language",
+    "screen": "settings",
+    "scrollTo": "[data-help=\"appearance\"]",
+    "crop": [
+      400,
+      0,
+      790,
+      620
+    ]
+  },
+  {
     "name": "journal",
     "screen": "journal",
     "journal": "demo-shepherd",

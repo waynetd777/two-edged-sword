@@ -9,6 +9,7 @@
 import { JournalEntry } from "./api";
 import { book, BOOKS, fmtRef, parseRef, Ref } from "./bible";
 import { escHtml } from "./dom";
+import { intlLocale } from "./i18n";
 import { mdPlain, mdToHtml } from "./md";
 
 export type Quote = { ref: string; verses: { v: number; text: string }[] };
@@ -37,7 +38,7 @@ export const PRINT_MAX = 50;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-export const dayDate = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+export const dayDate = (s: string) => new Date(s).toLocaleDateString(intlLocale(), { day: "numeric", month: "long", year: "numeric" });
 export const entryRefs = (e: JournalEntry) => e.verses.map((v) => parseRef(v)).filter((r): r is Ref => !!r);
 /** "Psalms 75:3" → "75:3". */
 const inBook = (r: Ref) => fmtRef(r).slice(book(r.book).name.length + 1);
@@ -313,7 +314,7 @@ export function printHtml(d: PrintDoc): string {
   // Cover.
   const facts: [string | number, string][] = [
     [es.length, "entries"],
-    [ins.words.toLocaleString("en-GB"), "words written"],
+    [ins.words.toLocaleString(intlLocale()), "words written"],
   ];
   if (books.length) facts.push([books.length, books.length === 1 ? "book of the Bible" : "books of the Bible"]);
   facts.push([days, days === 1 ? "day" : "days, first to last"]);

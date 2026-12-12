@@ -6,12 +6,15 @@ import { api, TopicHit, VerseHit } from "./api";
 import { AskPanel } from "./Ask";
 import { BOOKS, fmtRef, Ref, SHORT } from "./bible";
 import { headwords, plainText, renderHtml, tokenize } from "./esword";
-import { Lex, lexEntry, loadLex } from "./lexicon";
+import { t } from "./i18n";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { blbUrl, Lex, lexEntry, loadLex } from "./lexicon";
 import { Icon } from "./icons";
 import { Topbar } from "./Shell";
 import { useApp } from "./state";
 import { orderModules, useRefPreview } from "./StudyPane";
 import { SayButton } from "./speech";
+import { bookName } from "./booknames";
 
 type Entry = Omit<Lex, "renderings">;
 
@@ -79,14 +82,14 @@ export function WordStudyScreen() {
     app.studyWord(next);
   };
   const lookSeq = useRef(0);
-  const lookUp = async (t: string) => {
+  const lookUp = async (term: string) => {
     const n = ++lookSeq.current;
-    setQ(t);
+    setQ(term);
     setFinding(true);
     try {
       const [words, translit] = await Promise.all([
-        sb ? api.strongsForWord(sb, t) : Promise.resolve([]),
-        app.lexicon ? api.translitSearch(app.lexicon, t) : Promise.resolve([]),
+        sb ? api.strongsForWord(sb, term) : Promise.resolve([]),
+        app.lexicon ? api.translitSearch(app.lexicon, term) : Promise.resolve([]),
       ]);
       // Name each number by its Greek or Hebrew word.
       const named = await Promise.all(
@@ -96,10 +99,10 @@ export function WordStudyScreen() {
         }),
       );
       if (n !== lookSeq.current) return;
-      setLookup({ q: t, words: named, translit: translit.filter((x) => !named.some((w) => w.num === x.num)) });
+      setLookup({ q: term, words: named, translit: translit.filter((x) => !named.some((w) => w.num === x.num)) });
       setShowing(true);
     } catch (e) {
-      if (n === lookSeq.current) app.toast(`Couldn't look that up: ${e}`);
+      if (n === lookSeq.current) app.toast(t("Couldn't look that up: {error}", { error: String(e) }));
     } finally {
       if (n === lookSeq.current) setFinding(false);
     }
@@ -228,7 +231,7 @@ export function WordStudyScreen() {
             ev.preventDefault();
             find(q);
           }}
-          style={{ marginLeft: 16, width: 340 }}
+          style={{ marginInlineStart: 16, width: 340 }}
         >
           <label className="field">
             <Icon name="word" />
@@ -241,18 +244,18 @@ export function WordStudyScreen() {
                   clear();
                 }
               }}
-              placeholder="A word like love, agape, or a number like G25"
-              aria-label="Word or Strong's number"
+              placeholder={t("A word like love, agape, or a number like G25")}
+              aria-label={t("Word or Strong's number")}
             />
             {finding ? (
-              <span className="n">Finding…</span>
+              <span className="n">{t("Finding…")}</span>
             ) : (
               q && (
                 <button
                   type="button"
                   className="ibtn"
-                  aria-label="Clear"
-                  title="Clear (esc)"
+                  aria-label={t("Clear")}
+                  title={t("Clear (esc)")}
                   onClick={clear}
                   style={{ width: 20, height: 20, flexShrink: 0 }}
                 >
@@ -265,21 +268,21 @@ export function WordStudyScreen() {
         {lookup && !showing && (
           <button className="btn small" type="button" onClick={() => app.studyWord(lookup.q)}>
             <Icon name="back" size={13} />
-            Words for “{lookup.q}”
+            {t("Words for “{q}”", { q: lookup.q })}
           </button>
         )}
       </Topbar>
       {showing && lookup ? (
         <LookupList lookup={lookup} onChoose={choose} />
       ) : !app.lexicon ? (
-        <div className="empty">Word study needs a Strong's lexicon in your library.</div>
+        <div className="empty">{t("Word study needs a Strong's lexicon in your library.")}</div>
       ) : !e ? (
-        <div className="empty">No entry for {num}.</div>
+        <div className="empty">{t("No entry for {num}.", { num })}</div>
       ) : (
         <div
           style={{ flexGrow: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,1fr) 380px", gap: 20, padding: "22px 28px" }}
         >
-          <div className="scroll" style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0, paddingRight: 4 }}>
+          <div className="scroll" style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0, paddingInlineEnd: 4 }}>
             <div style={{ display: "flex", alignItems: "flex-end", gap: 22, flexWrap: "wrap" }}>
               <div style={{ font: "400 72px/0.95 var(--orig)", letterSpacing: "-0.01em" }} lang={greek ? "grc" : "he"}>
                 {e.word}
@@ -293,25 +296,41 @@ export function WordStudyScreen() {
                 <div style={{ font: "italic 400 22px/1.2 var(--serif)" }}>{e.translit}</div>
                 <div style={{ color: "var(--muted)" }}>{e.pron}</div>
               </div>
-              <div style={{ marginLeft: "auto", display: "flex", gap: 6, paddingBottom: 8 }}>
-                <span className="chip">{greek ? "Greek" : "Hebrew"}</span>
-                <span className="chip">Strong's {num}</span>
+              <div style={{ marginInlineStart: "auto", display: "flex", gap: 6, paddingBottom: 8 }}>
+                <span className="chip">{greek ? t("Greek") : t("Hebrew")}</span>
+                <span className="chip">{t("Strong's {num}", { num })}</span>
+                <a
+                  className="chip"
+                  title={t("On Blue Letter Bible")}
+                  aria-label={t("On Blue Letter Bible")}
+                  onClick={() => openUrl(blbUrl(num))}
+                >
+                  <Icon name="globe" />
+                </a>
               </div>
             </div>
             <div className="card" style={{ padding: "16px 20px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 200px", gap: 24 }}>
               <div className="es selectable" style={{ font: "400 17px/1.6 var(--serif)" }}>
                 {renderHtml(e.rest, { onStrongs: app.studyWord, inlineNums: true })}
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, borderLeft: "1px solid var(--border)", paddingLeft: 20 }}>
-                <div className="label">In the KJV</div>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  borderInlineStart: "1px solid var(--border)",
+                  paddingInlineStart: 20,
+                }}
+              >
+                <div className="label">{t("In the KJV")}</div>
                 {kjvTotal ? (
                   <div>
-                    <b style={{ fontSize: 20 }}>{kjvTotal}</b> <span style={{ color: "var(--muted)" }}>times</span>
+                    <b style={{ fontSize: 20 }}>{kjvTotal}</b> <span style={{ color: "var(--muted)" }}>{t("times")}</span>
                   </div>
                 ) : null}
                 {sb && (
                   <div>
-                    <b style={{ fontSize: 20 }}>{verseTotal}</b> <span style={{ color: "var(--muted)" }}>verses</span>
+                    <b style={{ fontSize: 20 }}>{verseTotal}</b> <span style={{ color: "var(--muted)" }}>{t("verses")}</span>
                   </div>
                 )}
                 {renderings.length > 0 && (
@@ -331,16 +350,18 @@ export function WordStudyScreen() {
             {sb && (
               <div className="card" style={{ padding: "6px 20px 10px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 0 4px" }}>
-                  <div className="label">In context</div>
+                  <div className="label">{t("In context")}</div>
                   {onlyBook && (
                     <button type="button" className="chip on" onClick={() => setOnlyBook(null)}>
-                      {BOOKS[onlyBook - 1].name}
+                      {bookName(onlyBook)}
                       <Icon name="x" size={12} />
                     </button>
                   )}
-                  <span className="n" style={{ marginLeft: "auto" }}>
-                    {verses.length}
-                    {verses.length >= 300 ? "+" : ""} verses · {app.mod("bible", sb)?.abbrev}
+                  <span className="n" style={{ marginInlineStart: "auto" }}>
+                    {t("{count} verses · {bible}", {
+                      count: `${verses.length}${verses.length >= 300 ? "+" : ""}`,
+                      bible: app.mod("bible", sb)?.abbrev ?? "",
+                    })}
                   </span>
                 </div>
                 {verses.map((v) => {
@@ -372,7 +393,7 @@ export function WordStudyScreen() {
             {related.length > 0 && (
               <div className="card" style={{ padding: "6px 18px 8px" }}>
                 <div className="label" style={{ padding: "10px 0 2px" }}>
-                  Related words
+                  {t("Related words")}
                 </div>
                 {related.map((r, i) => (
                   <button
@@ -414,7 +435,7 @@ export function WordStudyScreen() {
             {topics.length > 0 && (
               <div className="card" style={{ padding: "6px 18px 14px" }}>
                 <div className="label" style={{ padding: "10px 0 8px" }}>
-                  In your library
+                  {t("In your library")}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {topics.map((t) => (
@@ -422,7 +443,7 @@ export function WordStudyScreen() {
                       key={t.module + t.topic}
                       type="button"
                       className="rchip"
-                      style={{ justifyContent: "space-between", gap: 10, minHeight: 30, whiteSpace: "normal", textAlign: "left" }}
+                      style={{ justifyContent: "space-between", gap: 10, minHeight: 30, whiteSpace: "normal", textAlign: "start" }}
                       onClick={() => app.setPending({ article: { module: t.module, topic: t.topic } })}
                     >
                       <span style={{ flexShrink: 0 }}>{t.topic}</span>
@@ -435,7 +456,7 @@ export function WordStudyScreen() {
               </div>
             )}
             <AskPanel
-              source="Word study"
+              source={t("Word study")}
               about={`${num} ${e.translit}`}
               context={context}
               suggestions={[
@@ -495,7 +516,7 @@ function OtherLexicon({
       </div>
       {long && (
         <button type="button" className="btn small" onClick={() => setOpen(!open)}>
-          {open ? "Show less" : "Show all"}
+          {open ? t("Show less") : t("Show all")}
         </button>
       )}
     </div>
@@ -520,8 +541,10 @@ function BookChart({
   return (
     <div className="card" style={{ padding: "16px 20px 12px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-        <div className="label">Verses with {num}, by book</div>
-        <div className="n">{greek ? "New" : "Old"} Testament · click a bar to list its verses</div>
+        <div className="label">{t("Verses with {num}, by book", { num })}</div>
+        <div className="n">
+          {greek ? t("New Testament · click a bar to list its verses") : t("Old Testament · click a bar to list its verses")}
+        </div>
       </div>
       <div
         style={{
@@ -540,7 +563,7 @@ function BookChart({
             <button
               key={b.n}
               type="button"
-              title={`${b.name}: ${n}`}
+              title={t("{book}: {n}", { book: bookName(b.n), n })}
               disabled={!n}
               onClick={() => setOnlyBook(on ? null : b.n)}
               style={{
@@ -625,15 +648,15 @@ function LookupList({ lookup, onChoose }: { lookup: Lookup; onChoose: (num: stri
     <div className="scroll" style={{ flexGrow: 1, padding: "22px 28px 40px" }}>
       <div style={{ maxWidth: 860, display: "flex", flexDirection: "column", gap: 22 }}>
         <div>
-          <h1 style={{ margin: 0, font: "500 30px/1.15 var(--display)" }}>“{lookup.q}” in the original languages</h1>
+          <h1 style={{ margin: 0, font: "500 30px/1.15 var(--display)" }}>{t("“{q}” in the original languages", { q: lookup.q })}</h1>
           <div className="hint" style={{ marginTop: 6 }}>
-            Choose a word to study it.
+            {t("Choose a word to study it.")}
           </div>
         </div>
         {lookup.words.length > 0 && (
           <section className="card" style={{ padding: "10px 8px" }}>
             <div className="label" style={{ padding: "4px 12px 8px" }}>
-              Translated “{lookup.q}” in the KJV · {total.toLocaleString()} times
+              {t("Translated “{q}” in the KJV · {total} times", { q: lookup.q, total: total.toLocaleString() })}
             </div>
             {lookup.words.map((w) =>
               row(
@@ -652,7 +675,7 @@ function LookupList({ lookup, onChoose }: { lookup: Lookup; onChoose: (num: stri
                       }}
                     />
                   </span>
-                  <b style={{ fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" }}>{w.count}</b>
+                  <b style={{ fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "end" }}>{w.count}</b>
                   <span className="n" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {w.forms
                       .slice(0, 4)
@@ -667,13 +690,13 @@ function LookupList({ lookup, onChoose }: { lookup: Lookup; onChoose: (num: stri
         {lookup.translit.length > 0 && (
           <section className="card" style={{ padding: "10px 8px" }}>
             <div className="label" style={{ padding: "4px 12px 8px" }}>
-              Sounds like “{lookup.q}”
+              {t("Sounds like “{q}”", { q: lookup.q })}
             </div>
             {lookup.translit.map((t) => row(t.num, t.word, t.translit, null))}
           </section>
         )}
         {!lookup.words.length && !lookup.translit.length && (
-          <div className="empty">Nothing in the KJV or the lexicon matches “{lookup.q}”.</div>
+          <div className="empty">{t("Nothing in the KJV or the lexicon matches “{q}”.", { q: lookup.q })}</div>
         )}
       </div>
     </div>

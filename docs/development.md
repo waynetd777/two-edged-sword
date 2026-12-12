@@ -218,6 +218,43 @@ Ask gets the same guides. `src-tauri/src/help.rs` builds them into the app and, 
 question, writes them to `help/` in the chat's folder. The assistant searches them there when a
 question is about the app.
 
+## Translations
+
+The interface language is a setting (Settings › Appearance › Language, `settings.language`);
+`src/i18n.ts` holds the machinery and `src/lang/` the dictionaries.
+
+- Strings are looked up by their English source text: `t("New entry")`, `t("Delete {what}?", { what })`.
+  Anything missing from a dictionary shows in English, never as a broken key.
+- Counts go through `pn(n, "{n} day behind", "{n} days behind")`; every form must contain `{n}`.
+  Dictionaries store plurals as `{ one, two?, few?, many?, other }` keyed by the English singular,
+  filled per the language's `Intl.PluralRules` categories (Arabic six, Slovenian four, Chinese one).
+- `src/lang/en/` (the per-cluster fragments, gathered by `en.ts`) is the source of truth: every
+  `t()`/`pn()` literal lives in a fragment, and `tools/i18ncheck.py` fails on a literal missing
+  from the fragments or a dictionary key that isn't one. Generate the other dictionaries from the
+  fragments, never the reverse.
+- Call `t()`/`pn()` while rendering, never at module top level: a module constant built with
+  `t()` freezes English. Module-level tables of strings (the `NAV` array, the tray's status
+  lines) are functions called at render time instead.
+- Arabic and Hebrew set `dir="rtl"` on the page. Stylesheets use logical properties
+  (`margin-inline-start`, `inset-inline-end`, `text-align: start`); `tools/i18ncheck.py` fails
+  new physical `left`/`right` declarations. Keep `dir="ltr"` islands where content is
+  inherently left-to-right (the verse toolbar, shortcut chips, Bible references).
+- `tools/i18ncheck.py` (part of `make check`) enforces all of this; after an extraction pass run
+  `python3 tools/i18ncheck.py --rebaseline` to shrink the baseline, never to hide a new violation.
+- `tools/dictcheck.py` builds and checks the dictionaries: `validate` fails on a translation that
+  dropped a `{placeholder}` or a plural form's `{n}` (which tsc can't see), `assemble <locale> <json>`
+  writes one from a `{key: translation}` map (English for any key it omits), and `wire` regenerates
+  `src/lang/index.ts` from the dictionaries that pass. Run prettier after `wire`.
+- Reference examples inside strings (`rom 8 28`, `Phil 4:6`, `Psalm 23`) are literal parser input —
+  `refs.ts`/`findBook` only read English book names — so keep them English in every language and
+  translate only the words around them. (A verse *citation* shown to the reader, like
+  "Psalm 46:10" under a quotation, is prose: translate it.)
+- `tools/screenshots.py` scenes take `{"settings": {"language": "ar"}}` to shoot a translated screen.
+- Not translated: the help guides' text (`docs/*.md` is English), the phone app (`mobile/`),
+  the macOS native menu items, and speech voices other than English, Hebrew, Greek and Latin.
+- Rust-owned strings the app shows (tray reminders, update notices) go through
+  `src-tauri/src/i18n.rs`'s `tr()`; JS tells Rust the language with the `set_language` command.
+
 ## Writing the docs
 
 Every new or changed feature updates its guide in `docs/` in the same change, which updates the

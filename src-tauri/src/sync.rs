@@ -14,6 +14,7 @@
 //! in sync-devices.json, and every request and reply after that is encrypted with it. Forgetting a
 //! device drops its key. Devices paired before sync was encrypted have none, and must pair again.
 
+use crate::i18n::tr;
 use crate::sync_crypto as crypto;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -246,7 +247,7 @@ impl Sync {
         *self.code.lock().unwrap() = Some(Code { code: code.clone(), until, tries: 0, sessions: HashMap::new() });
         self.update();
         if self.port() == 0 {
-            return Err("The computer couldn't start listening for the phone on this network.".into());
+            return Err(tr("The computer couldn't start listening for the phone on this network.", &[]));
         }
         // Gone when it runs out, and the server with it if nothing is paired.
         let me = self.clone();

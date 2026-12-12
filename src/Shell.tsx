@@ -1,10 +1,14 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { ReactNode, useState } from "react";
-import { fmtRef, isApocrypha } from "./bible";
+import { ReactNode, useEffect, useState } from "react";
+import { api, langOf } from "./api";
+import { isApocrypha } from "./bible";
+import { rankIn } from "./biblepref";
 import { HelpButton } from "./Help";
-import { Icon, Wordmark } from "./icons";
+import { Icon, Pause, Play, Wordmark } from "./icons";
+import { ourPlaylist, useMusicState, useOurPlaylist } from "./music";
+import { getLang, intlLocale, t } from "./i18n";
 import { Screen, useApp } from "./state";
 import { todayReading } from "./plans";
 import { useRefPreview } from "./StudyPane";
@@ -12,35 +16,44 @@ import { confirmDelete, Popover, SearchList } from "./ui";
 import { shortcut } from "./keys";
 import { deviceLevel, deviceLine, worst } from "./syncStatus";
 import { openAtPhones, useSyncDevices } from "./syncDevices";
+import { fmtRefUI } from "./booknames";
 
-const NAV: { s: Screen; label: string; icon: string; key: string; tip: string }[] = [
-  { s: "read", label: "Read", icon: "read", key: "1", tip: "Read the Bible beside the study pane" },
-  { s: "compare", label: "Compare", icon: "compare", key: "2", tip: "Translations side by side" },
-  { s: "search", label: "Search", icon: "search", key: "3", tip: "Search the Bible, commentaries, dictionaries and journal" },
-  { s: "word", label: "Word Study", icon: "word", key: "4", tip: "A Greek or Hebrew word: its meaning and every use" },
-  { s: "journal", label: "Journal", icon: "journal", key: "5", tip: "Your journal, linked to the verses" },
-  { s: "plans", label: "Quiet time", icon: "plans", key: "6", tip: "Reading plans and devotionals for today" },
-  { s: "prayer", label: "Prayer", icon: "prayer", key: "7", tip: "Your prayer list, in categories of your own" },
-  { s: "library", label: "Library", icon: "library", key: "8", tip: "Your modules and their order" },
+export const SCREEN_KEYS: Screen[] = ["read", "compare", "search", "word", "journal", "plans", "prayer", "library", "history"];
+
+/** Built while rendering: a module-level list calling t() would freeze English at startup. */
+const navItems = (): { s: Screen; label: string; icon: string; key: string; tip: string }[] => [
+  { s: "read", label: t("Read"), icon: "read", key: "1", tip: t("Read the Bible beside the study pane") },
+  { s: "compare", label: t("Compare"), icon: "compare", key: "2", tip: t("Translations side by side") },
+  {
+    s: "search",
+    label: t("Search"),
+    icon: "search",
+    key: "3",
+    tip: t("Search the Bible, commentaries, dictionaries and journal"),
+  },
+  { s: "word", label: t("Word Study"), icon: "word", key: "4", tip: t("A Greek or Hebrew word: its meaning and every use") },
+  { s: "journal", label: t("Journal"), icon: "journal", key: "5", tip: t("Your journal, linked to the verses") },
+  { s: "plans", label: t("Quiet time"), icon: "plans", key: "6", tip: t("Reading plans and devotionals for today") },
+  { s: "prayer", label: t("Prayer"), icon: "prayer", key: "7", tip: t("Your prayer list, in categories of your own") },
+  { s: "library", label: t("Library"), icon: "library", key: "8", tip: t("Your modules and their order") },
   {
     s: "history",
-    label: "KJV History",
+    label: t("KJV History"),
     icon: "lineage",
     key: "9",
-    tip: "Where the King James Version came from, and which of its sources you have",
+    tip: t("Where the King James Version came from, and which of its sources you have"),
   },
 ];
-export const SCREEN_KEYS = NAV.map((n) => n.s);
 
 /** How long ago, in calendar days: something read late yesterday was "1d" this morning. */
 function ago(iso: string) {
   const d = new Date(iso);
   const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((midnight(new Date()) - midnight(d)) / 86400000);
-  if (days <= 0) return "today";
+  if (days <= 0) return t("today");
   if (days === 1) return "1d";
   if (days < 30) return `${days}d`;
-  return d.toLocaleDateString(undefined, { month: "short" });
+  return d.toLocaleDateString(intlLocale(), { month: "short" });
 }
 
 /** A dot on Settings when sync with a phone isn't right (syncStatus.ts), with each device's state as its
@@ -90,7 +103,7 @@ export function Sidebar() {
   const more = (n: number, open: boolean, toggle: () => void) =>
     n > SHOWN && (
       <button type="button" className="bm more" onClick={toggle}>
-        {open ? "Show fewer" : `Show all (${n})`}
+        {open ? t("Show fewer") : t("Show all ({n})", { n })}
       </button>
     );
   return (
@@ -98,8 +111,8 @@ export function Sidebar() {
       <div className="brand">
         <Wordmark />
       </div>
-      <nav style={{ display: "flex", flexDirection: "column", gap: 2 }} aria-label="Screens">
-        {NAV.map((n) => (
+      <nav style={{ display: "flex", flexDirection: "column", gap: 2 }} aria-label={t("Screens")}>
+        {navItems().map((n) => (
           <button key={n.s} type="button" className={`nav ${app.screen === n.s ? "on" : ""}`} title={n.tip} onClick={() => app.go(n.s)}>
             <Icon name={n.icon} />
             {n.label}
@@ -110,7 +123,7 @@ export function Sidebar() {
       {app.bookmarks.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <div className="lab" style={{ paddingBottom: 2 }}>
-            Bookmarks
+            {t("Bookmarks")}
           </div>
           {app.bookmarks.slice(0, allBookmarks ? undefined : SHOWN).map((b) =>
             b.doc ? (
@@ -132,7 +145,7 @@ export function Sidebar() {
                 <span className="t">{b.doc.title}</span>
                 {/* A whole chapter is paragraph 0. */}
                 {b.doc.para > 0 && <span className="r">¶{b.doc.para}</span>}
-                {remove("Remove bookmark", () => app.removeBookmark(b.id))}
+                {remove(t("Remove bookmark"), () => app.removeBookmark(b.id))}
               </button>
             ) : (
               <button
@@ -147,9 +160,9 @@ export function Sidebar() {
                 }}
               >
                 <Icon name="bookmark" style={{ color: "var(--accent)" }} />
-                <span className="t">{fmtRef(b.ref)}</span>
+                <span className="t">{fmtRefUI(b.ref)}</span>
                 <span className="r">{app.mod("bible", b.bible)?.abbrev ?? ""}</span>
-                {remove("Remove bookmark", () => app.removeBookmark(b.id))}
+                {remove(t("Remove bookmark"), () => app.removeBookmark(b.id))}
               </button>
             ),
           )}
@@ -159,16 +172,16 @@ export function Sidebar() {
       {app.recent.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <div className="lab" style={{ paddingBottom: 2, display: "flex", alignItems: "center" }}>
-            Recent
+            {t("Recent")}
             <button
               type="button"
               className="labbtn"
-              title="Clear the Recent list"
+              title={t("Clear the Recent list")}
               onClick={async () => {
-                if (await confirmDelete("the Recent list", "Your bookmarks and reading aren't affected.")) app.clearRecent();
+                if (await confirmDelete(t("the Recent list"), t("Your bookmarks and reading aren't affected."))) app.clearRecent();
               }}
             >
-              Clear
+              {t("Clear")}
             </button>
           </div>
           {app.recent.slice(0, allRecent ? undefined : SHOWN).map((r) =>
@@ -190,7 +203,7 @@ export function Sidebar() {
                 <Icon name="library" size={13} style={{ color: "var(--muted)", flexShrink: 0 }} />
                 <span className="t">{r.doc.title}</span>
                 <span className="r">{ago(r.at)}</span>
-                {remove("Remove from Recent", () => app.removeRecent(r))}
+                {remove(t("Remove from Recent"), () => app.removeRecent(r))}
               </button>
             ) : (
               <button
@@ -201,13 +214,13 @@ export function Sidebar() {
                 onMouseLeave={leave}
                 onClick={() => {
                   hide();
-                  app.open({ book: r.book, chapter: r.chapter, verse: r.verse, to: r.to }, "read");
+                  app.openRecent(r);
                 }}
               >
                 <Icon name="bible" size={13} style={{ color: "var(--muted)", flexShrink: 0 }} />
-                <span className="t">{fmtRef(r)}</span>
+                <span className="t">{fmtRefUI(r, r.lang)}</span>
                 <span className="r">{ago(r.at)}</span>
-                {remove("Remove from Recent", () => app.removeRecent(r))}
+                {remove(t("Remove from Recent"), () => app.removeRecent(r))}
               </button>
             ),
           )}
@@ -216,10 +229,10 @@ export function Sidebar() {
       )}
       <div style={{ marginTop: "auto" }}>
         {today ? (
-          <button type="button" className="today" title="Today's readings in Quiet time" onClick={() => app.go("plans")}>
+          <button type="button" className="today" title={t("Today's readings in Quiet time")} onClick={() => app.go("plans")}>
             <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", width: "100%" }}>
               <span className="lab" style={{ padding: 0 }}>
-                Today
+                {t("Today")}
               </span>
               <span className="n">{today.progress}</span>
             </span>
@@ -229,18 +242,20 @@ export function Sidebar() {
             </span>
           </button>
         ) : (
-          <button type="button" className="today" title="Today's readings in Quiet time" onClick={() => app.go("plans")}>
+          <button type="button" className="today" title={t("Today's readings in Quiet time")} onClick={() => app.go("plans")}>
             <span className="lab" style={{ padding: 0 }}>
-              Quiet time
+              {t("Quiet time")}
             </span>
-            <span style={{ fontSize: 12 }}>Choose a plan…</span>
+            <span style={{ fontSize: 12 }}>{t("Choose a plan…")}</span>
           </button>
         )}
         <button
           type="button"
           className={`nav ${app.screen === "settings" ? "on" : ""}`}
           style={{ marginTop: 8 }}
-          title={syncDot ? `Sync with phones and tablets:\n${syncDot.tip}` : "Theme, reading, voice and the AI assistant"}
+          title={
+            syncDot ? t("Sync with phones and tablets:\n{tip}", { tip: syncDot.tip }) : t("Theme, reading, voice and the AI assistant")
+          }
           onClick={() => {
             if (syncDot) openAtPhones();
             app.go("settings");
@@ -251,15 +266,56 @@ export function Sidebar() {
             {syncDot && (
               <span
                 className={`syncdot sync-${syncDot.level}`}
-                aria-label={syncDot.level === "red" ? "Sync needs you" : "Sync isn't working"}
+                aria-label={syncDot.level === "red" ? t("Sync needs you") : t("Sync isn't working")}
               />
             )}
           </span>
-          Settings<span className="k">{shortcut("⌘,")}</span>
+          {t("Settings")}
+          <span className="k">{shortcut("⌘,")}</span>
         </button>
       </div>
       {preview}
     </aside>
+  );
+}
+
+/** The way back to a song the app started — for the chapter, or Quiet time: pause or resume it, and
+ *  a jump to its words. Shown on every screen while the app's playlist plays; the Lyrics page has
+ *  the full controls, so it doesn't need this too. */
+function NowPlaying() {
+  const app = useApp();
+  const ours = useOurPlaylist();
+  const { now } = useMusicState(ours);
+  // The playlist has ended: let the bar settle, then stop watching Music until the next one starts.
+  useEffect(() => {
+    if (!ours || (now?.state ?? "stopped") !== "stopped") return;
+    const t = window.setTimeout(() => ourPlaylist(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [ours, now]);
+  if (!ours || !now?.ours || now.state === "stopped" || app.doc?.view === "lyrics") return null;
+  const playing = now.state === "playing";
+  return (
+    <>
+      <button
+        className="ibtn"
+        type="button"
+        aria-label={playing ? t("Pause") : t("Play")}
+        title={playing ? t("Pause") : t("Play")}
+        onClick={() => api.musicControl(playing ? "pause" : "play").catch((e) => app.toast(String(e)))}
+      >
+        {playing ? <Pause size={12} /> : <Play size={12} />}
+      </button>
+      <button
+        className="btn small"
+        type="button"
+        title={t("Show the words in the reading column")}
+        onClick={() => app.openLyrics()}
+        style={{ minWidth: 0, maxWidth: 240 }}
+      >
+        <Icon name="quote" size={12} />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{now.name}</span>
+      </button>
+    </>
   );
 }
 
@@ -268,14 +324,21 @@ export function Topbar({ children, right }: { children?: ReactNode; right?: Reac
   const app = useApp();
   return (
     <header className="topbar drag">
-      <button className="ibtn" type="button" aria-label="Back" title={shortcut("Back (⌘[)")} disabled={!app.canBack} onClick={app.back}>
+      <button
+        className="ibtn"
+        type="button"
+        aria-label={t("Back")}
+        title={shortcut(t("Back (⌘[)"))}
+        disabled={!app.canBack}
+        onClick={app.back}
+      >
         <Icon name="back" />
       </button>
       <button
         className="ibtn"
         type="button"
-        aria-label="Forward"
-        title={shortcut("Forward (⌘])")}
+        aria-label={t("Forward")}
+        title={shortcut(t("Forward (⌘])"))}
         disabled={!app.canForward}
         onClick={app.forward}
       >
@@ -283,6 +346,7 @@ export function Topbar({ children, right }: { children?: ReactNode; right?: Reac
       </button>
       {children}
       <div className="spacer" />
+      <NowPlaying />
       {right}
       <HelpButton />
     </header>
@@ -298,17 +362,22 @@ export function RefButton({ onClick }: { onClick: () => void }) {
       className={`btn ${apo ? "apo" : ""}`}
       type="button"
       style={{ fontWeight: 600 }}
-      title={apo ? "Apocrypha · Go to a book, chapter or verse" : "Go to a book, chapter or verse"}
+      title={apo ? t("Apocrypha · Go to a book, chapter or verse") : t("Go to a book, chapter or verse")}
       onClick={onClick}
     >
-      {fmtRef(r)}
+      {fmtRefUI(r)}
       <Icon name="down" className="sm" style={{ color: "var(--muted)" }} />
     </button>
   );
 }
 
-/** The Bible picker: a button that opens a searchable list. `titled` shows the Bible's title rather
- *  than its abbreviation; `all` lists the Bibles hidden from the picker too (for settings). */
+/** The original languages, shown last in the Bible list, in this order. */
+const ORIGINALS = ["Hebrew & Aramaic", "Greek", "Syriac", "Latin"];
+const groupRank = (g: string) => (g === "English" ? 0 : ORIGINALS.includes(g) ? 2 : 1);
+
+/** The Bible picker: a button that opens a searchable list, grouped by language — English, then
+ *  other languages, then the originals. `titled` shows the Bible's title rather than its
+ *  abbreviation; `all` lists the Bibles hidden from the picker too (for settings). */
 export function BibleSelect({
   value,
   onChange,
@@ -324,14 +393,22 @@ export function BibleSelect({
 }) {
   const app = useApp();
   const [a, setA] = useState<DOMRect | null>(null);
-  const list = app.bibles.filter((b) => all || !app.settings.hiddenBibles.includes(b.id) || b.id === value);
+  const list = app.bibles
+    .filter((b) => all || !app.settings.hiddenBibles.includes(b.id) || b.id === value)
+    .sort(
+      (x, y) =>
+        groupRank(langOf(x)) - groupRank(langOf(y)) ||
+        langOf(x).localeCompare(langOf(y)) ||
+        rankIn(x, getLang()) - rankIn(y, getLang()) ||
+        x.abbrev.localeCompare(y.abbrev, undefined, { numeric: true }),
+    );
   const m = app.mod("bible", value);
   return (
     <>
       <button
         className="btn"
         type="button"
-        aria-label="Bible"
+        aria-label={t("Bible")}
         style={style}
         title={app.mod("bible", value)?.title}
         onClick={(e) => setA(e.currentTarget.getBoundingClientRect())}
@@ -347,14 +424,14 @@ export function BibleSelect({
       {a && (
         <Popover anchor={a} onClose={() => setA(null)} width={380} style={{ padding: 0, overflow: "hidden" }}>
           <SearchList
-            placeholder="Find a Bible"
+            placeholder={t("Find a Bible")}
             current={value}
             onClose={() => setA(null)}
             onPick={(id) => {
               setA(null);
               onChange(id);
             }}
-            items={list.map((b) => ({ key: b.id, label: b.abbrev, sub: b.title, title: b.title, terms: b.id }))}
+            items={list.map((b) => ({ key: b.id, label: b.abbrev, sub: b.title, title: b.title, terms: b.id, group: t(langOf(b)) }))}
           />
         </Popover>
       )}
@@ -367,11 +444,11 @@ export function SearchField({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       className="field"
-      style={{ marginLeft: 16, flexGrow: 1, maxWidth: 420, cursor: "text", textAlign: "left" }}
+      style={{ marginInlineStart: 16, flexGrow: 1, maxWidth: 420, cursor: "text", textAlign: "start" }}
       onClick={onOpen}
     >
       <Icon name="search" />
-      <span style={{ flexGrow: 1, color: "var(--muted)" }}>Search, or type a reference like rom 8 28</span>
+      <span style={{ flexGrow: 1, color: "var(--muted)" }}>{t("Search, or type a reference like rom 8 28")}</span>
       <span className="kbd">{shortcut("⌘K")}</span>
     </button>
   );

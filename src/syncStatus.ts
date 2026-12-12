@@ -5,20 +5,29 @@
 // paired (sync.rs keeps how each one's last sync went; syncDevices.ts reads them), and on the phone for its
 // computer (phoneSync.ts). Only reports: nothing here changes what syncs.
 
+import { intlLocale, pn, t } from "./i18n";
+
 /** Nothing to show; worth a look (syncs failing for a while); or needs the user (pair again, a file
  *  that can't be saved or read). */
 export type Level = "ok" | "amber" | "red";
 
 export const DAY = 86_400_000;
 
-/** When, in words: "just now", "5 min ago", "3 h ago", "4 days ago", or the date. */
-export function ago(t: number, now = Date.now()): string {
-  const m = Math.round((now - t) / 60_000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
-  if (m < 7 * 24 * 60) return `${Math.round(m / (24 * 60))} days ago`;
-  return new Date(t).toLocaleDateString(undefined, { dateStyle: "medium" });
+/** When, in words: "just now", "5 min ago", "3 h ago", "4 days ago", or the date.
+ *  (`at`, not `t`: the i18n function is t.) */
+export function ago(at: number, now = Date.now()): string {
+  const m = Math.round((now - at) / 60_000);
+  if (m < 1) return t("just now");
+  if (m < 60) return pn(m, "{n} min ago", "{n} min ago");
+  if (m < 24 * 60) {
+    const h = Math.round(m / 60);
+    return pn(h, "{n} h ago", "{n} h ago");
+  }
+  if (m < 7 * 24 * 60) {
+    const d = Math.round(m / (24 * 60));
+    return pn(d, "{n} day ago", "{n} days ago");
+  }
+  return new Date(at).toLocaleDateString(intlLocale(), { dateStyle: "medium" });
 }
 
 /** How the last sync went, from one side: when one last worked and what it changed each way, and the
@@ -36,9 +45,9 @@ export const failing = (l: Last) => !!l.err && l.errAt >= l.ok;
 
 /** The last sync as a line: "Synced 2 min ago · 3 sent, 1 received", or "Failed 5 min ago: …". */
 export function lastLine(l: Last, now = Date.now()): string {
-  if (failing(l)) return `Failed ${ago(l.errAt, now)}: ${l.err}`;
-  if (l.ok) return `Synced ${ago(l.ok, now)} · ${l.sent} sent, ${l.received} received`;
-  return "Not synced yet";
+  if (failing(l)) return t("Failed {when}: {error}", { when: ago(l.errAt, now), error: l.err });
+  if (l.ok) return t("Synced {when} · {sent} sent, {received} received", { when: ago(l.ok, now), sent: l.sent, received: l.received });
+  return t("Not synced yet");
 }
 
 /** A device paired with this computer, as sync.rs answers sync_devices. */
@@ -60,7 +69,9 @@ export function deviceLevel(d: Device, now = Date.now()): Level {
 export function deviceLine(d: Device, now = Date.now()): string {
   if (!failing(d) && deviceLevel(d, now) === "amber") {
     const last = Math.max(d.ok, d.seen);
-    return last ? `Not synced for ${Math.round((now - last) / DAY)} days` : `Not synced since it was paired ${ago(d.paired, now)}`;
+    if (!last) return t("Not synced since it was paired {when}", { when: ago(d.paired, now) });
+    const days = Math.round((now - last) / DAY);
+    return pn(days, "Not synced for {n} day", "Not synced for {n} days");
   }
   return lastLine(d, now);
 }

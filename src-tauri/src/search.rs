@@ -84,9 +84,36 @@ const MAX_VERSES: usize = 500;
 const MAX_COMMENT_HITS: usize = 50;
 const MAX_TOPICS: usize = 60;
 
+/// Some modules (the Greek and Hebrew Strong's Bibles among them) store their markup escaped:
+/// `&lt;num&gt;G1722&lt;/num&gt;`. Unmask escaped tags so `plain` can skip them, as the frontend's
+/// `unmaskTags` does — only where `&lt;` opens something tag-shaped, so a `&lt;` in prose stays text.
+fn unmask_escaped(html: &str) -> Option<String> {
+    if !html.contains("&lt;") && !html.contains("&gt;") {
+        return None;
+    }
+    let mut out = String::with_capacity(html.len());
+    let mut i = 0;
+    while i < html.len() {
+        if html[i..].starts_with("&lt;") && html[i + 4..].starts_with(|c: char| c.is_alphabetic() || c == '/') {
+            out.push('<');
+            i += 4;
+        } else if html[i..].starts_with("&gt;") {
+            out.push('>');
+            i += 4;
+        } else {
+            let c = html[i..].chars().next().unwrap();
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    Some(out)
+}
+
 /// Plain text: tags removed, Strong's numbers and note markers dropped, common entities decoded. Case is kept;
 /// matching lower-cases with `lower`.
 pub fn plain(html: &str) -> String {
+    let unmasked = unmask_escaped(html);
+    let html = unmasked.as_deref().unwrap_or(html);
     let mut out = String::with_capacity(html.len());
     let mut chars = html.char_indices().peekable();
     while let Some((i, ch)) = chars.next() {
@@ -309,8 +336,8 @@ pub fn run(lib: &Library, index: Option<&crate::index::Index>, q: &Query) -> Res
         let bible = q.strongs_bible.clone().unwrap_or_else(|| q.bible.clone());
         let m = lib.module(Kind::Bible, &bible)?.clone();
         let hits = lib.with(Kind::Bible, &bible, |c| {
-            let mut st = c.prepare("SELECT Book, Chapter, Verse, Scripture FROM Bible WHERE Scripture LIKE ?1 AND Book BETWEEN ?2 AND ?3 ORDER BY Book, Chapter, Verse")?;
-            let rows = st.query_map(rusqlite::params![crate::content::num_like(&num), q.book_from, q.book_to], |r| Ok(VerseMatch { book: r.get(0)?, chapter: r.get(1)?, verse: r.get(2)?, text: r.get(3)? }))?;
+            let mut st = c.prepare("SELECT Book, Chapter, Verse, Scripture FROM Bible WHERE (Scripture LIKE ?1 OR Scripture LIKE ?2) AND Book BETWEEN ?3 AND ?4 ORDER BY Book, Chapter, Verse")?;
+            let rows = st.query_map(rusqlite::params![crate::content::num_like(&num), crate::content::num_like_escaped(&num), q.book_from, q.book_to], |r| Ok(VerseMatch { book: r.get(0)?, chapter: r.get(1)?, verse: r.get(2)?, text: r.get(3)? }))?;
             rows.collect::<rusqlite::Result<Vec<_>>>()
         })?;
         let count = hits.len();
@@ -576,6 +603,14 @@ mod tests {
     fn plain_drops_note_markers() {
         assert_eq!(plain("For <not>R8</not>God so loved the world,<not>N1</not> that"), "For God so loved the world, that");
         assert_eq!(crate::content::drop_note_marks("<red>For <not>R8</not>God</red><not>N1</not>"), "<red>For God</red>");
+    }
+
+    #[test]
+    fn plain_unmasks_escaped_markup() {
+        // The Greek and Hebrew Strong's Bibles escape their tags; the numbers go like plain ones.
+        assert_eq!(plain("<p>&lt;grk&gt;εν&lt;num&gt;G1722&lt;/num&gt; αρχη&lt;/grk&gt;</p>"), " εν αρχη ");
+        // A &lt; that opens no tag stays text.
+        assert_eq!(plain("gates &lt;10"), "gates <10");
     }
 
     #[test]

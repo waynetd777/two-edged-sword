@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 use tauri::menu::{MenuItem, MenuItemKind};
 use tauri::{AppHandle, Emitter, Manager};
@@ -260,11 +261,11 @@ async fn check(app: &AppHandle, asked: bool) {
             if asked {
                 // The release has no package for this system (Windows, until one is published).
                 let why = if e.to_string().contains("platform") {
-                    "Updates for this system aren't published yet.".to_string()
+                    tr("Updates for this system aren't published yet.", &[])
                 } else {
                     e.to_string()
                 };
-                tell(app, "Couldn't check for updates", &why).await;
+                tell(app, &tr("Couldn't check for updates", &[]), &why).await;
             }
         }
     }
@@ -309,22 +310,27 @@ async fn offer(app: &AppHandle, update: Update) {
 }
 
 async fn ask_natively(app: &AppHandle, shown: &Offer) -> Answer {
-    let mut text = format!("{} {} is available. You have {}.", shown.name, shown.version, shown.current);
+    let mut text = tr(
+        "{name} {version} is available. You have {current}.",
+        &[("name", shown.name.as_str()), ("version", shown.version.as_str()), ("current", shown.current.as_str())],
+    );
     if let Some(notes) = &shown.notes {
         text.push_str("\n\n");
         text.push_str(notes);
     }
+    // The buttons come back as their labels, so the answers are matched against the same words.
+    let (install, later, skip) = (tr(INSTALL, &[]), tr(LATER, &[]), tr(SKIP, &[]));
     let dialog = app
         .dialog()
         .message(text)
-        .title(format!("A new version of {} is available", shown.name))
-        .buttons(MessageDialogButtons::YesNoCancelCustom(INSTALL.into(), LATER.into(), SKIP.into()));
+        .title(tr("A new version of {name} is available", &[("name", shown.name.as_str())]))
+        .buttons(MessageDialogButtons::YesNoCancelCustom(install.clone(), later, skip.clone()));
     let choice =
         tauri::async_runtime::spawn_blocking(move || dialog.blocking_show_with_result()).await.unwrap_or(MessageDialogResult::Cancel);
     // Custom buttons come back as their labels; anything else (Esc, closed) is Later.
     match choice {
-        MessageDialogResult::Custom(c) if c == INSTALL => Answer::Install,
-        MessageDialogResult::Custom(c) if c == SKIP => Answer::Skip,
+        MessageDialogResult::Custom(c) if c == install => Answer::Install,
+        MessageDialogResult::Custom(c) if c == skip => Answer::Skip,
         _ => Answer::Later,
     }
 }
@@ -363,7 +369,13 @@ async fn answered(app: &AppHandle, update: Update, answer: Answer) {
 async fn install(app: &AppHandle, update: Update) {
     let state = app.state::<Updates>();
     if let Some(why) = (state.busy)(app) {
-        tell(app, "The update will wait", &format!("{why} {} will offer it again later.", app_name(app))).await;
+        let name = app_name(app);
+        tell(
+            app,
+            &tr("The update will wait", &[]),
+            &tr("{why} {app} will offer it again later.", &[("why", why.as_str()), ("app", name.as_str())]),
+        )
+        .await;
         return;
     }
     // Saves the page is holding back are written now (src/state.tsx), and again once the update is
@@ -408,7 +420,7 @@ async fn install(app: &AppHandle, update: Update) {
             crate::before_quit(app);
             app.restart()
         }
-        Err(e) => tell(app, "The update didn't install", &e.to_string()).await,
+        Err(e) => tell(app, &tr("The update didn't install", &[]), &e.to_string()).await,
     }
 }
 

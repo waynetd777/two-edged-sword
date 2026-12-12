@@ -11,6 +11,7 @@
 import { api, MusicTrack } from "./api";
 import { askOnce } from "./Ask";
 import { assistantModels, assistantReady, pickModel } from "./assistant";
+import { t } from "./i18n";
 import { today, ymd } from "./plans";
 import { isMac } from "./keys";
 
@@ -206,7 +207,11 @@ async function choose(
 ): Promise<Picked> {
   const library = (await worshipSongs()).filter((t) => !avoid.has(t.id));
   if (!library.length)
-    throw new Error(`No worship songs in your Music ${isMac ? "library" : "folder"} (Christian, gospel or worship genres).`);
+    throw new Error(
+      isMac
+        ? t("No worship songs in your Music library (Christian, gospel or worship genres).")
+        : t("No worship songs in your Music folder (Christian, gospel or worship genres)."),
+    );
   // Leaving out what was played lately, unless that leaves too few.
   const recent = rest ? await recentlyPlayed() : chapterPicked;
   const rested = library.filter((t) => !recent.has(t.id) && !recent.has(songKey(t)));
@@ -215,7 +220,7 @@ async function choose(
   const random = (note: string): Picked => ({ songs: take(shuffled(all)), note });
   await assistantReady();
   const models = assistantModels();
-  if (!models.length) return random("Chosen at random: no AI assistant is set up.");
+  if (!models.length) return random(t("Chosen at random: no AI assistant is set up."));
   // In a new order each time: an assistant favours what comes first in a list, so a library in a
   // fixed order would have it choosing the same songs again and again.
   const order = shuffled(all);
@@ -238,10 +243,10 @@ ${list}`;
         const { id, name, artist } = order[k - 1];
         return { id, name, artist, why };
       });
-    if (!songs.length) return random("Chosen at random: the assistant's answer couldn't be read.");
+    if (!songs.length) return random(t("Chosen at random: the assistant's answer couldn't be read."));
     return { songs, intro: r.intro };
   } catch (e) {
-    return random(`Chosen at random: ${e instanceof Error ? e.message : e}`);
+    return random(t("Chosen at random: {reason}", { reason: e instanceof Error ? e.message : String(e) }));
   }
 }
 

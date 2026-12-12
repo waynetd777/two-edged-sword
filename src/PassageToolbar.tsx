@@ -4,6 +4,7 @@
 // The toolbar over the verses or a book's paragraphs chosen (Read, DocReader): the actions of
 // passage.ts, in its order, each as this reader does it.
 
+import { t } from "./i18n";
 import { ActionsFor, offered, Passage } from "./passage";
 import { HighlightDots } from "./ReaderTools";
 import { HlColor, useApp } from "./state";
@@ -39,7 +40,7 @@ export function PassageToolbar({
       className={`vtool ${verse ? "fold-bible" : "fold-doc"}`}
       dir={verse ? "ltr" : undefined}
       role="toolbar"
-      aria-label={verse ? "Verse actions" : "Paragraph actions"}
+      aria-label={verse ? t("Verse actions") : t("Paragraph actions")}
       style={{ top: -44, left: 44 }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -55,21 +56,30 @@ export function PassageToolbar({
             return button(
               id,
               "bookmark",
-              bookmarked ? "Remove the bookmark" : verse ? "Bookmark these verses" : "Bookmark this paragraph",
+              bookmarked ? t("Remove the bookmark") : verse ? t("Bookmark these verses") : t("Bookmark this paragraph"),
               it,
-              bookmarked ? "Bookmarked" : "Bookmark",
+              bookmarked ? t("Bookmarked") : t("Bookmark"),
               bookmarked ? "currentColor" : "none",
             );
           case "note":
             return verse
-              ? button(id, "note", "Note: a journal entry on these verses (N)", it, <>Note{keyHint("N")}</>)
-              : button(id, "note", "Note: a journal entry quoting this, linked to it", it, "Note");
+              ? button(
+                  id,
+                  "note",
+                  t("Note: a journal entry on these verses (N)"),
+                  it,
+                  <>
+                    {t("Note")}
+                    {keyHint("N")}
+                  </>,
+                )
+              : button(id, "note", t("Note: a journal entry quoting this, linked to it"), it, t("Note"));
           case "compare":
-            return button(id, "compare", "Compare these verses in other translations", it, "Compare");
+            return button(id, "compare", t("Compare these verses in other translations"), it, t("Compare"));
           case "listen":
-            return button(id, "speaker", "Listen from here", it, "Listen from here");
+            return button(id, "speaker", t("Listen from here"), it, t("Listen from here"));
           case "ask":
-            return button(id, "chat", verse ? "Ask about these verses" : "Ask about this", it, "Ask");
+            return button(id, "chat", verse ? t("Ask about these verses") : t("Ask about this"), it, t("Ask"));
           case "copy": {
             const copy = button(
               id,
@@ -77,12 +87,15 @@ export function PassageToolbar({
               shortcut(
                 verse
                   ? settings.copyNumbers
-                    ? "Copy with verse numbers (⌘C)"
-                    : "Copy without verse numbers (⌘C)"
-                  : "Copy, with where it's from (⌘C)",
+                    ? t("Copy with verse numbers (⌘C)")
+                    : t("Copy without verse numbers (⌘C)")
+                  : t("Copy, with where it's from (⌘C)"),
               ),
               it,
-              <>Copy{keyHint(shortcut("⌘C"))}</>,
+              <>
+                {t("Copy")}
+                {keyHint(shortcut("⌘C"))}
+              </>,
             );
             if (!verse) return copy;
             // Whether verses are copied with their numbers: a setting, turned on and off here.
@@ -93,7 +106,7 @@ export function PassageToolbar({
                 type="button"
                 className="tb"
                 aria-pressed={settings.copyNumbers}
-                title="Include verse numbers when copying"
+                title={t("Include verse numbers when copying")}
                 onClick={() => app.set({ copyNumbers: !settings.copyNumbers })}
                 style={{
                   padding: "0 7px",

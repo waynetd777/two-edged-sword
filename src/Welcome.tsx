@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { isReadOnly } from "./api";
 import { openHelp } from "./Help";
 import { Sword } from "./icons";
+import { t } from "./i18n";
 import { useApp } from "./state";
 import { Dialog } from "./ui";
 
@@ -31,29 +32,29 @@ export function WelcomeDialog() {
     if (open) openHelp({ guide: "start-here", step: 0 });
   };
   return (
-    <Dialog onClose={() => close(false)} width={480} label="Welcome to Two-edged Sword">
+    <Dialog onClose={() => close(false)} width={480} label={t("Welcome to Two-edged Sword")}>
       <div className="update-head">
         <Sword size={56} />
         <div>
-          <div style={{ font: "500 24px/1.2 var(--display)" }}>Welcome to Two-edged Sword</div>
+          <div style={{ font: "500 24px/1.2 var(--display)" }}>{t("Welcome to Two-edged Sword")}</div>
           <div style={{ color: "var(--muted)", marginTop: 2 }}>
-            Getting started walks you through the app a step at a time, beginning with how to find your way around.
+            {t("Getting started walks you through the app a step at a time, beginning with how to find your way around.")}
           </div>
           <div style={{ color: "var(--muted)", marginTop: 8, fontSize: 13 }}>
-            To come back to it, open the help (press ? or click ? at the top right) and click Getting started at the top.
+            {t("To come back to it, open the help (press ? or click ? at the top right) and click Getting started at the top.")}
           </div>
         </div>
       </div>
       <div className="foot">
         <label className="opt" style={{ fontSize: 13 }}>
           <input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} />
-          Don't ask me again
+          {t("Don't ask me again")}
         </label>
-        <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={() => close(false)}>
-          Not now
+        <button className="btn" type="button" style={{ marginInlineStart: "auto" }} onClick={() => close(false)}>
+          {t("Not now")}
         </button>
         <button className="btn primary" type="button" autoFocus onClick={() => close(true)}>
-          Open Getting started
+          {t("Open Getting started")}
         </button>
       </div>
     </Dialog>

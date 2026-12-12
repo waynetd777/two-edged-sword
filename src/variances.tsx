@@ -3,12 +3,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api, Verse } from "./api";
-import { fmtRef, Ref } from "./bible";
+import { Ref } from "./bible";
 import { plainText } from "./esword";
 import { findRefs } from "./md";
 import { useApp } from "./state";
 import { useRefPreview } from "./StudyPane";
 import { Popover } from "./ui";
+import { fmtRefUI } from "./booknames";
 
 /** Where a translation's reading differs in meaning from a base Bible's (the KJV), from
  * `variances-<module>.json`: the one tools/variances/ built in the app's data folder, else the app's own. */
@@ -149,7 +150,7 @@ export function VariancePopover({
       <Popover anchor={anchor} onClose={onClose} width={420}>
         <div style={{ padding: "12px 14px" }} onClick={(e) => e.stopPropagation()}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
-            <strong style={{ font: "600 14px var(--ui)" }}>{fmtRef({ book: v.book, chapter: v.chapter, verse: v.verse })}</strong>
+            <strong style={{ font: "600 14px var(--ui)" }}>{fmtRefUI({ book: v.book, chapter: v.chapter, verse: v.verse })}</strong>
             <span style={{ font: "500 12px var(--ui)", color: v.weight === "major" ? "var(--accent)" : "var(--muted)" }}>
               {KIND[v.kind] ?? v.kind} · {v.weight}
             </span>

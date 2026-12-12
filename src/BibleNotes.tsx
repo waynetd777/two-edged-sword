@@ -6,11 +6,13 @@
 
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { book as bookOf, fmtRef, Ref } from "./bible";
+import { book as bookOf, Ref } from "./bible";
 import { renderHtml } from "./esword";
+import { t } from "./i18n";
 import { useApp } from "./state";
 import { useRefPreview } from "./StudyPane";
 import { Popover } from "./ui";
+import { fmtRefUI } from "./booknames";
 
 /** The chapter's notes by verse, then by marker id; empty for a Bible without notes. */
 export function useBibleNotes(bible: string, has: boolean, book: number, chapter: number) {
@@ -88,7 +90,9 @@ export function linkNoteRefs(html: string, b: number, chapter: number): string {
 
 /** "[alternative]" → "Alternative"; a cross-reference has none. */
 const kindOf = (id: string, html: string) =>
-  /^R/i.test(id) ? "Cross-references" : (html.match(/^(?:<p>)?\s*\[([a-z-]+)\]/i)?.[1].replace(/^./, (c) => c.toUpperCase()) ?? "Footnote");
+  /^R/i.test(id)
+    ? t("Cross-references")
+    : (html.match(/^(?:<p>)?\s*\[([a-z-]+)\]/i)?.[1].replace(/^./, (c) => c.toUpperCase()) ?? t("Footnote"));
 
 export function BibleNotePopover({
   book,
@@ -129,7 +133,7 @@ export function BibleNotePopover({
       <Popover anchor={anchor} onClose={onClose} width={360}>
         <div style={{ padding: "10px 14px 12px" }} onClick={(e) => e.stopPropagation()}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-            <strong style={{ font: "600 13px var(--ui)" }}>{fmtRef({ book, chapter, verse })}</strong>
+            <strong style={{ font: "600 13px var(--ui)" }}>{fmtRefUI({ book, chapter, verse })}</strong>
             <span style={{ font: "500 12px var(--ui)", color: "var(--muted)" }}>{kindOf(id, html)}</span>
           </div>
           <div className="bnote">{renderHtml(linkNoteRefs(html, book, chapter), { onRef: open, onRefHover })}</div>
