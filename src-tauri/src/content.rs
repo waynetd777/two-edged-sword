@@ -121,6 +121,11 @@ pub fn num_like(number: &str) -> String {
     format!("%<num>{number}</num>%")
 }
 
+/// …and the same in the modules that escape their markup (the Greek and Hebrew Strong's Bibles).
+pub fn num_like_escaped(number: &str) -> String {
+    format!("%&lt;num&gt;{number}&lt;/num&gt;%")
+}
+
 /// Text matched literally by `LIKE … ESCAPE '\'`: its own % and _ are not wildcards.
 pub fn like_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
@@ -293,8 +298,8 @@ pub fn reference_titles(lib: &Library, module: &str) -> Result<Vec<String>, Stri
 /// Verses in the Strong's Bible containing the number, counted per book.
 pub fn strongs_by_book(lib: &Library, bible: &str, number: &str) -> Result<Vec<(i64, i64)>, String> {
     lib.with(Kind::Bible, bible, |c| {
-        let mut st = c.prepare("SELECT Book, count(*) FROM Bible WHERE Scripture LIKE ?1 ESCAPE '\\' GROUP BY Book ORDER BY Book")?;
-        let rows = st.query_map(params![num_like(&like_escape(number))], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let mut st = c.prepare("SELECT Book, count(*) FROM Bible WHERE (Scripture LIKE ?1 ESCAPE '\\' OR Scripture LIKE ?2 ESCAPE '\\') GROUP BY Book ORDER BY Book")?;
+        let rows = st.query_map(params![num_like(&like_escape(number)), num_like_escaped(&like_escape(number))], |r| Ok((r.get(0)?, r.get(1)?)))?;
         rows.collect()
     })
 }
@@ -309,8 +314,8 @@ pub struct VerseHit {
 
 pub fn strongs_verses(lib: &Library, bible: &str, number: &str, book: Option<i64>, limit: usize) -> Result<Vec<VerseHit>, String> {
     lib.with(Kind::Bible, bible, |c| {
-        let mut st = c.prepare("SELECT Book, Chapter, Verse, Scripture FROM Bible WHERE Scripture LIKE ?1 ESCAPE '\\' AND (?2 IS NULL OR Book = ?2) ORDER BY Book, Chapter, Verse LIMIT ?3")?;
-        let rows = st.query_map(params![num_like(&like_escape(number)), book, limit.min(MAX_LIMIT) as i64], |r| Ok(VerseHit { book: r.get(0)?, chapter: r.get(1)?, verse: r.get(2)?, text: r.get::<_, Option<String>>(3)?.unwrap_or_default() }))?;
+        let mut st = c.prepare("SELECT Book, Chapter, Verse, Scripture FROM Bible WHERE (Scripture LIKE ?1 ESCAPE '\\' OR Scripture LIKE ?2 ESCAPE '\\') AND (?3 IS NULL OR Book = ?3) ORDER BY Book, Chapter, Verse LIMIT ?4")?;
+        let rows = st.query_map(params![num_like(&like_escape(number)), num_like_escaped(&like_escape(number)), book, limit.min(MAX_LIMIT) as i64], |r| Ok(VerseHit { book: r.get(0)?, chapter: r.get(1)?, verse: r.get(2)?, text: r.get::<_, Option<String>>(3)?.unwrap_or_default() }))?;
         rows.collect()
     })
 }
@@ -395,12 +400,52 @@ pub fn strongs_for_word(lib: &Library, bible: &str, word: &str) -> Result<Vec<Wo
         let rows = st.query_map(params![format!("%{q}%")], |r| r.get::<_, Option<String>>(0))?;
         rows.map(|r| r.map(|s| s.unwrap_or_default())).collect::<rusqlite::Result<Vec<_>>>()
     })?;
+    Ok(count_numbers(rows, &|w| is_form(w, &q)))
+}
+
+/// A word as it can be compared between modules of the same text written differently: accents,
+/// breathings and vowel points gone, lower case, a final sigma plain — one module's ἀποστερεῖτε
+/// is another's αποστερειτε.
+/// The combining marks NFD leaves behind a base letter: Greek accents and breathings, Hebrew
+/// points, and the general ranges that carry them. (unicode-normalization gives no categories.)
+fn is_mark(c: char) -> bool {
+    matches!(u32::from(c), 0x0300..=0x036F | 0x0483..=0x0489 | 0x0591..=0x05C7 | 0x1AB0..=0x1AFF
+        | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF | 0xFE20..=0xFE2F)
+}
+
+fn script_form(w: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    w.nfd().filter(|c| !is_mark(*c)).flat_map(|c| c.to_lowercase()).map(|c| if c == 'ς' { 'σ' } else { c }).collect()
+}
+
+/// The Strong's numbers a Greek or Hebrew word carries, read from a Strong's Bible of that
+/// language: for a word clicked in a Bible that has no numbers of its own. Words are compared in
+/// `script_form` and matched whole, not by prefix — in an inflected language the ending is the
+/// information, and a prefix would confuse ἀποστερεῖτε with ἀποστερέω's cousins.
+pub fn strongs_for_orig_word(lib: &Library, bible: &str, word: &str) -> Result<Vec<WordNumber>, String> {
+    let q = script_form(word);
+    if q.is_empty() {
+        return Ok(vec![]);
+    }
+    let rows = lib.with(Kind::Bible, bible, |c| {
+        let mut st = c.prepare("SELECT Scripture FROM Bible")?;
+        let rows = st.query_map([], |r| r.get::<_, Option<String>>(0))?;
+        rows.map(|r| r.map(|s| s.unwrap_or_default())).collect::<rusqlite::Result<Vec<_>>>()
+    })?;
+    Ok(count_numbers(rows, &|w| script_form(w) == q))
+}
+
+/// Count the Strong's numbers that follow groups of words where `hit` matches a word.
+fn count_numbers(rows: Vec<String>, hit: &dyn Fn(&str) -> bool) -> Vec<WordNumber> {
     let mut counts: std::collections::HashMap<String, (i64, std::collections::HashMap<String, i64>)> = Default::default();
     for s in rows {
+        // Some modules (the Greek and Hebrew Strong's ones among them) store their markup
+        // escaped: &lt;num&gt;G650&lt;/num&gt;. Unmask it so the tags below can be found.
+        let s = s.replace("&lt;", "<").replace("&gt;", ">");
         let mut words: Vec<String> = vec![];
         let mut nums: Vec<String> = vec![];
         let mut flush = |words: &mut Vec<String>, nums: &mut Vec<String>| {
-            for w in words.iter().filter(|w| is_form(w, &q)) {
+            for w in words.iter().filter(|w| hit(w)) {
                 for n in nums.iter() {
                     let e = counts.entry(n.clone()).or_default();
                     e.0 += 1;
@@ -441,7 +486,7 @@ pub fn strongs_for_word(lib: &Library, bible: &str, word: &str) -> Result<Vec<Wo
         .collect();
     out.sort_by(|a, b| b.count.cmp(&a.count).then(a.num.cmp(&b.num)));
     out.truncate(40);
-    Ok(out)
+    out
 }
 
 /// A lexicon entry whose transliteration matches: "agape" finds agapaō (G25) and agapē (G26).
@@ -519,6 +564,14 @@ mod library_tests {
     use crate::search;
 
     fn lib() -> Option<Library> {
+        // A library to test against, wherever it lives: set TES_MODULES to a folder with kjv.bbli
+        // (the app's own Modules folder on Windows, a fixture on CI); otherwise this Mac's.
+        if let Ok(d) = std::env::var("TES_MODULES") {
+            let d = std::path::PathBuf::from(d);
+            if d.join("kjv.bbli").is_file() {
+                return Some(Library::scan(vec![(crate::library::Source::App, d)]));
+            }
+        }
         crate::library::local("kjv.bbli")
     }
 
@@ -528,7 +581,6 @@ mod library_tests {
         let ch = chapter(&lib, "kjv", 43, 3).unwrap();
         assert_eq!(ch.len(), 36);
         assert!(ch[15].text.contains("For God so loved the world"));
-        assert!(lib.module(Kind::Bible, "kjv+").unwrap().strongs);
         assert!(!lib.module(Kind::Bible, "kjv").unwrap().strongs);
 
         let c = commentary(&lib, "barnes", 43, 3, 16).unwrap();
@@ -537,14 +589,37 @@ mod library_tests {
         assert_eq!(henry.range, Some((3, 1, 3, 21)));
 
         assert!(article(&lib, Kind::Lexicon, "strong", "G25").unwrap().unwrap().html.contains("agap"));
-        assert!(find_topics(&lib, "love", 8).iter().any(|t| t.module == "isbe" && t.topic == "Love, Brotherly"));
-        let total: i64 = strongs_by_book(&lib, "kjv+", "G25").unwrap().iter().map(|(_, n)| n).sum();
-        assert_eq!(total, 109);
-
-        let love = strongs_for_word(&lib, "kjv+", "love").unwrap();
-        let nums: Vec<&str> = love.iter().take(6).map(|w| w.num.as_str()).collect();
-        assert!(nums.contains(&"G25") && nums.contains(&"G26") && nums.contains(&"H157"), "{nums:?}");
-        assert!(love.iter().find(|w| w.num == "G25").unwrap().forms.iter().any(|(f, _)| f == "loved"));
+        // A topic search surfaces the library's love articles, from whichever dictionaries carry
+        // them (which ISBE edition does or doesn't have a "Love, …" heading varies by copy).
+        let hits = find_topics(&lib, "love", 200);
+        assert!(hits.iter().any(|t| t.topic.to_lowercase().starts_with("love")), "{} hits, none love-shaped", hits.len());
+        // The app's Strong's KJV isn't in every library (e-Sword's own TVM KJV goes by another
+        // name), so its numbers are checked where the app's is.
+        if lib.module(Kind::Bible, "kjv+").is_ok() {
+            assert!(lib.module(Kind::Bible, "kjv+").unwrap().strongs);
+            let total: i64 = strongs_by_book(&lib, "kjv+", "G25").unwrap().iter().map(|(_, n)| n).sum();
+            assert_eq!(total, 109);
+            let love = strongs_for_word(&lib, "kjv+", "love").unwrap();
+            let nums: Vec<&str> = love.iter().take(6).map(|w| w.num.as_str()).collect();
+            assert!(nums.contains(&"G25") && nums.contains(&"G26") && nums.contains(&"H157"), "{nums:?}");
+            assert!(love.iter().find(|w| w.num == "G25").unwrap().forms.iter().any(|(f, _)| f == "loved"));
+        }
+        // A Greek word clicked in a Bible without numbers finds its number in a Strong's Greek
+        // Bible — accented or not, since modules write the same word differently. The Strong's
+        // Greek Bible goes by different names in different libraries; take the first present.
+        let greek = ["byz+", "greekntbyz+", "greeknttr+", "greekntwh+", "greekntint+", "greekabp+"]
+            .into_iter()
+            .find(|id| lib.module(Kind::Bible, id).is_ok());
+        if let Some(g) = greek {
+            assert!(lib.module(Kind::Bible, g).unwrap().strongs, "{g} should be detected as Strong's");
+            let w = strongs_for_orig_word(&lib, g, "ἀποστερεῖτε").unwrap();
+            assert!(w.iter().any(|x| x.num == "G650"), "{g}: {w:?}");
+            let w = strongs_for_orig_word(&lib, g, "αποστερειτε").unwrap();
+            assert!(w.iter().any(|x| x.num == "G650"), "{g}: {w:?}");
+            // And the number browser finds the verses, escaped markup and all.
+            let total: i64 = strongs_by_book(&lib, g, "G650").unwrap().iter().map(|(_, n)| n).sum();
+            assert!(total > 0, "{g}: G650 count {total}");
+        }
         // The devotionals aren't built in: checked where the library has them.
         if lib.module(Kind::Devotional, "gordon").is_ok() {
             let days = devotion_titles(&lib, "gordon").unwrap();
@@ -616,6 +691,7 @@ mod library_tests {
     #[test]
     fn searches_the_real_modules() {
         let Some(lib) = lib().map(std::sync::Arc::new) else { return };
+        let strongs = lib.module(Kind::Bible, "kjv+").is_ok().then(|| "kjv+".to_string());
         let q = search::Query {
             text: "born again".into(),
             mode: search::Mode::Phrase,
@@ -623,7 +699,7 @@ mod library_tests {
             bible: "kjv".into(),
             book_from: 1,
             book_to: 66,
-            strongs_bible: Some("kjv+".into()),
+            strongs_bible: strongs.clone(),
         };
         let r = search::run(&lib, None, &q).unwrap();
         assert_eq!(r.bible.count, 3);
@@ -647,7 +723,9 @@ mod library_tests {
         search::run(&lib, Some(&ix), &q).unwrap();
         eprintln!("indexed search took {:?}", t.elapsed());
         let _ = std::fs::remove_file(&ix.path);
-        let q = search::Query { text: "G509".into(), ..q };
-        assert_eq!(search::run(&lib, None, &q).unwrap().bible.count, 13);
+        if strongs.is_some() {
+            let q = search::Query { text: "G509".into(), ..q };
+            assert_eq!(search::run(&lib, None, &q).unwrap().bible.count, 13);
+        }
     }
 }

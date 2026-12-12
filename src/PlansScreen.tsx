@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import { book, BOOKS, fmtRef, parseRef, psalmLabel, SECTIONS, SHORT } from "./bible";
 import { Icon, Play } from "./icons";
+import { intlLocale, pn, t } from "./i18n";
 import {
   buildPlan,
   PLAN_CHOICES,
@@ -52,6 +53,7 @@ import { useStartQuietTime } from "./QuietTime";
 import { StepsCard } from "./QuietSteps";
 import { useAssistant } from "./assistant";
 import { chapterSizes } from "./sizes";
+import { bookName, fmtRefUI, sectionName } from "./booknames";
 
 /** A plan is read in the Bible it was set up with, when that Bible is still in the library. */
 function readInPlanBible(app: ReturnType<typeof useApp>, plan: Plan) {
@@ -70,7 +72,7 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
   // Drawn again when the reading day changes (at 4am), so a screen left open moves on to it.
   useReadingDay();
   const update = (p: Plan) => app.setPlans((ps) => ps.map((x) => (x.id === p.id ? p : x)));
-  const t = plan ? todayFor(plan) : null;
+  const tdy = plan ? todayFor(plan) : null;
   const late = plan?.kind === "sequence" ? behind(plan) : 0;
 
   // Offer to catch up when behind, as Settings says.
@@ -97,16 +99,16 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
         </Topbar>
         <div style={{ flexGrow: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div className="card" style={{ padding: 28, maxWidth: 480, display: "flex", flexDirection: "column", gap: 10 }}>
-            <h1 style={{ margin: 0, font: "500 28px var(--display)" }}>Quiet time</h1>
+            <h1 style={{ margin: 0, font: "500 28px var(--display)" }}>{t("Quiet time")}</h1>
             <p style={{ margin: 0, color: "var(--muted)" }}>
-              Read through the Bible, a part of it, or a Psalm, a Proverb and one more chapter every day.
+              {t("Read through the Bible, a part of it, or a Psalm, a Proverb and one more chapter every day.")}
             </p>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn primary" type="button" onClick={() => setPicker(true)}>
-                Choose a plan…
+                {t("Choose a plan…")}
               </button>
               <button className="btn" type="button" onClick={() => setBuilder(true)}>
-                Make a plan…
+                {t("Make a plan…")}
               </button>
             </div>
           </div>
@@ -135,13 +137,13 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
       </Topbar>
       <div className="scroll" style={{ flexGrow: 1, padding: "20px 28px 100px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
-          <h1 style={{ margin: 0, font: "500 30px/1 var(--display)" }}>Quiet time</h1>
+          <h1 style={{ margin: 0, font: "500 30px/1 var(--display)" }}>{t("Quiet time")}</h1>
           {app.plans.length > 1 && (
             <select
               className="btn small"
               value={plan.id}
               onChange={(e) => app.setPlans((ps) => ps.map((p) => ({ ...p, active: p.id === e.target.value })))}
-              aria-label="Plan"
+              aria-label={t("Plan")}
             >
               {app.plans.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -150,20 +152,20 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
               ))}
             </select>
           )}
-          <div style={{ marginLeft: "auto", alignSelf: "center", display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ marginInlineStart: "auto", alignSelf: "center", display: "flex", alignItems: "center", gap: 14 }}>
             <button className="btn" type="button" onClick={() => setPicker(true)}>
               <Icon name="plus" />
-              Choose a plan…
+              {t("Choose a plan…")}
             </button>
             <button className="btn" type="button" onClick={() => setBuilder(true)}>
-              Make a plan…
+              {t("Make a plan…")}
             </button>
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 440px", gap: 16 }}>
           <div className="card" style={{ padding: "22px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span className="label">Current plan</span>
+              <span className="label">{t("Current plan")}</span>
               {seq &&
                 (late > 0 ? (
                   <button
@@ -172,11 +174,11 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
                     style={{ color: "var(--pufg)", borderColor: "var(--pufg)" }}
                     onClick={() => setBehindOpen(true)}
                   >
-                    {late} behind · catch up…
+                    {pn(late, "{n} behind", "{n} behind")} {t("· catch up…")}
                   </button>
                 ) : (
                   <span className="chip" style={{ color: "var(--good)", borderColor: "var(--good)", cursor: "default" }}>
-                    On track
+                    {t("On track")}
                   </span>
                 ))}
               {!plan.active && (
@@ -185,11 +187,11 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
                     className="chip"
                     style={{ color: "var(--pufg)", borderColor: "var(--pufg)", background: "var(--pubg)", cursor: "default" }}
                   >
-                    Paused
+                    {t("Paused")}
                   </span>
                   <button className="btn primary small" type="button" onClick={() => update({ ...plan, active: true })}>
                     <Play size={11} />
-                    Resume plan
+                    {t("Resume plan")}
                   </button>
                 </>
               )}
@@ -197,23 +199,24 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ font: "500 34px/1.1 var(--display)" }}>{plan.name}</div>
               <div style={{ color: "var(--muted)" }}>
-                Started {fmtLong(parseYmd(plan.start))}
-                {finish ? ` · finishes ${fmtLong(finish)}` : " · no end: it goes round again"} ·{" "}
-                {app.mod("bible", plan.bible)?.abbrev ?? plan.bible}
+                {finish
+                  ? t("Started {start} · finishes {end}", { start: fmtLong(parseYmd(plan.start)), end: fmtLong(finish) })
+                  : t("Started {start} · no end: it goes round again", { start: fmtLong(parseYmd(plan.start)) })}{" "}
+                · {app.mod("bible", plan.bible)?.abbrev ?? plan.bible}
               </div>
             </div>
             {seq ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontVariantNumeric: "tabular-nums" }}>
                   <span>
-                    <b>{seq.done.length}</b> of {seq.days.length} days
+                    <b>{seq.done.length}</b> {pn(seq.days.length, "of {n} day", "of {n} days")}
                   </span>
                   <span style={{ color: "var(--muted)" }}>
-                    {t?.pct}% · {seq.days.length - seq.done.length - seq.skipped.length} to go
+                    {tdy?.pct}% · {pn(seq.days.length - seq.done.length - seq.skipped.length, "{n} to go", "{n} to go")}
                   </span>
                 </div>
                 <div style={{ height: 8, borderRadius: 999, background: "var(--border)", overflow: "hidden" }}>
-                  <div style={{ width: `${t?.pct}%`, height: 8, background: "var(--accent)" }} />
+                  <div style={{ width: `${tdy?.pct}%`, height: 8, background: "var(--accent)" }} />
                 </div>
                 <StreakLine plan={plan} />
               </div>
@@ -222,14 +225,18 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span>
-                      <b>{plan.doneDates.length}</b> {plan.doneDates.length === 1 ? "day" : "days"} read
+                      <b>{plan.doneDates.length}</b> {pn(plan.doneDates.length, "day read", "days read")}
                     </span>
                     <span style={{ color: "var(--muted)" }}>
-                      next other chapter {book(plan.nextOther[0]).name} {plan.nextOther[1]} · {t?.pct}% round
+                      {t("next other chapter {book} {chapter} · {pct}% round", {
+                        book: bookName(plan.nextOther[0]),
+                        chapter: plan.nextOther[1],
+                        pct: tdy!.pct,
+                      })}
                     </span>
                   </div>
                   <div style={{ height: 8, borderRadius: 999, background: "var(--border)", overflow: "hidden" }}>
-                    <div style={{ width: `${t?.pct}%`, height: 8, background: "var(--accent)" }} />
+                    <div style={{ width: `${tdy?.pct}%`, height: 8, background: "var(--accent)" }} />
                   </div>
                   <StreakLine plan={plan} />
                 </div>
@@ -238,26 +245,32 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
             <div style={{ display: "flex", gap: 8, marginTop: "auto", flexWrap: "wrap" }}>
               {plan.active && (
                 <button className="btn" type="button" onClick={() => update({ ...plan, active: false })}>
-                  Pause plan
+                  {t("Pause plan")}
                 </button>
               )}
               {seq && (
                 <button className="btn" type="button" onClick={() => setBehindOpen(true)}>
-                  Move the rest later…
+                  {t("Move the rest later…")}
                 </button>
               )}
               <button
                 className="btn"
                 type="button"
-                style={{ marginLeft: "auto", color: "var(--bad)" }}
+                style={{ marginInlineStart: "auto", color: "var(--bad)" }}
                 onClick={async () => {
-                  if (!(await confirmDelete(`the plan “${plan.name}”`, "Its progress is lost too. This can't be undone."))) return;
+                  if (
+                    !(await confirmDelete(
+                      t("the plan “{name}”", { name: plan.name }),
+                      t("Its progress is lost too. This can't be undone."),
+                    ))
+                  )
+                    return;
                   app.setPlans((ps) => ps.filter((p) => p.id !== plan.id));
                   if (plan.active && app.plans.length > 1) setNextOpen(true);
                 }}
               >
                 <Icon name="trash" />
-                Delete
+                {t("Delete")}
               </button>
             </div>
           </div>
@@ -323,7 +336,13 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
   const otherOk = !!otherRef && otherRef.book !== 19 && otherRef.book !== 20;
 
   // The plans offered, as the phone offers them (plans.ts); Meyer's once his notes are in the library.
-  const OPTIONS = PLAN_CHOICES.filter((o) => o.id !== "meyer" || meyer);
+  // The shared list's English strings are the keys; t() renders them in the chosen language.
+  const OPTIONS = PLAN_CHOICES.filter((o) => o.id !== "meyer" || meyer).map((o) => ({
+    ...o,
+    name: t(o.name),
+    meta: t(o.meta),
+    group: t(o.group),
+  }));
 
   const build = (): Promise<Plan> =>
     buildPlan(
@@ -353,7 +372,7 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
           setPreview(
             ppoPreview(p, parseYmd(start), 8).map((x) => ({
               date: fmtDay(x.date),
-              label: x.parts.map((q) => psalmLabel(fmtRef(partRef(q)))).join(" · "),
+              label: x.parts.map((q) => psalmLabel(fmtRefUI(partRef(q)))).join(" · "),
             })),
           );
         else setPreview(p.days.slice(0, 7).map((d, i) => ({ date: fmtDay(dateOf(p, i)), label: dayLabel(d) })));
@@ -375,7 +394,7 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
     try {
       p = await build();
     } catch (e) {
-      app.toast(`Couldn't make the plan: ${e}`);
+      app.toast(t("Couldn't make the plan: {reason}", { reason: String(e) }));
       return;
     } finally {
       setBusy(false);
@@ -387,10 +406,10 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
   const opt = OPTIONS.find((o) => o.id === choice)!;
   let lastGroup = "";
   return (
-    <Dialog onClose={onClose} width={900} label="Choose a reading plan">
+    <Dialog onClose={onClose} width={900} label={t("Choose a reading plan")}>
       <div style={{ display: "grid", gridTemplateColumns: "330px minmax(0,1fr)", minHeight: 520 }}>
-        <div style={{ borderRight: "1px solid var(--border)", padding: "16px 10px", display: "flex", flexDirection: "column", gap: 2 }}>
-          <div style={{ font: "500 24px/1.2 var(--display)", padding: "0 12px 6px" }}>Choose a plan</div>
+        <div style={{ borderInlineEnd: "1px solid var(--border)", padding: "16px 10px", display: "flex", flexDirection: "column", gap: 2 }}>
+          <div style={{ font: "500 24px/1.2 var(--display)", padding: "0 12px 6px" }}>{t("Choose a plan")}</div>
           {OPTIONS.map((o) => {
             const head =
               o.group !== lastGroup ? (
@@ -407,81 +426,85 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
             );
           })}
           <div className="label" style={{ padding: "10px 12px 4px" }}>
-            Your own
+            {t("Your own")}
           </div>
           <button type="button" className="bm" style={{ padding: "10px 12px" }} onClick={onBuild}>
-            <b>Make a plan…</b>
-            <span className="r">choose books and pace</span>
+            <b>{t("Make a plan…")}</b>
+            <span className="r">{t("choose books and pace")}</span>
           </button>
         </div>
         <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ font: "500 26px/1.15 var(--display)" }}>{opt.name}</div>
           {choice === "ppo" && (
             <div style={{ color: "var(--muted)" }}>
-              Three chapters a day. Proverbs follows the date. Psalms and the other chapter carry on in order and start again at the
-              beginning when they run out.
+              {t(
+                "Three chapters a day. Proverbs follows the date. Psalms and the other chapter carry on in order and start again at the beginning when they run out.",
+              )}
             </div>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "120px minmax(0,1fr)", gap: "8px 10px", alignItems: "center" }}>
-            <span className="n">Start</span>
+            <span className="n">{t("Start")}</span>
             <input type="date" className="btn" value={start} onChange={(e) => setStart(e.target.value)} style={{ width: 200 }} />
             {choice === "ppo" && (
               <>
-                <span className="n">First psalm</span>
+                <span className="n">{t("First psalm")}</span>
                 <select className="btn" value={psalm} onChange={(e) => setPsalm(+e.target.value)} style={{ width: 200 }}>
                   {Array.from({ length: 150 }, (_, i) => (
                     <option key={i} value={i + 1}>
-                      Psalm {i + 1}
+                      {t("Psalm {n}", { n: i + 1 })}
                     </option>
                   ))}
                 </select>
-                <span className="n">First chapter</span>
+                <span className="n">{t("First chapter")}</span>
                 <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <label className="field" style={{ width: 200 }}>
-                    <input value={other} onChange={(e) => setOther(e.target.value)} aria-label="First chapter" />
+                    <input value={other} onChange={(e) => setOther(e.target.value)} aria-label={t("First chapter")} />
                   </label>
                   <span className={otherOk ? "n" : "err"} style={{ fontSize: 12 }}>
                     {otherOk
-                      ? `then ${book(otherRef!.book).name} ${otherRef!.chapter + 1 <= book(otherRef!.book).chapters ? otherRef!.chapter + 1 : "…"}`
-                      : "e.g. John 3 (not Psalms or Proverbs)"}
+                      ? t("then {book} {n}", {
+                          book: bookName(otherRef!.book),
+                          n: otherRef!.chapter + 1 <= book(otherRef!.book).chapters ? otherRef!.chapter + 1 : "…",
+                        })
+                      : t("e.g. John 3 (not Psalms or Proverbs)")}
                   </span>
                 </span>
-                <span className="n">Taken from</span>
+                <span className="n">{t("Taken from")}</span>
                 <Seg
                   value={otherFrom}
                   options={[
-                    ["all", "Whole Bible"],
-                    ["ot", "Old Testament"],
-                    ["nt", "New Testament"],
+                    ["all", t("Whole Bible")],
+                    ["ot", t("Old Testament")],
+                    ["nt", t("New Testament")],
                   ]}
                   onChange={setOtherFrom}
                 />
-                <span className="n">Short months</span>
+                <span className="n">{t("Short months")}</span>
                 <Seg
                   value={shortMonths}
                   options={[
-                    ["last", "Read leftover Proverbs on the last day"],
-                    ["skip", "Skip them"],
+                    ["last", t("Read leftover Proverbs on the last day")],
+                    ["skip", t("Skip them")],
                   ]}
                   onChange={setShortMonths}
                 />
               </>
             )}
-            <span className="n">Translation</span>
+            <span className="n">{t("Translation")}</span>
             <BibleSelect titled all value={bible} onChange={setBible} style={{ width: 260 }} />
             {choice !== "ppo" && (
               <>
-                <span className="n">Days</span>
+                <span className="n">{t("Days")}</span>
                 <label className="opt">
                   <input type="checkbox" checked={weekdays} onChange={(e) => setWeekdays(e.target.checked)} />
-                  Weekdays only
+                  {t("Weekdays only")}
                 </label>
               </>
             )}
           </div>
           <div style={{ padding: "10px 14px", borderRadius: 10, background: "var(--panel2)", border: "1px solid var(--border)" }}>
             <div className="label" style={{ paddingBottom: 4 }}>
-              First week
+              {t("First week")}
             </div>
             {preview.map((x) => (
               <div
@@ -507,14 +530,14 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
         {app.plans.some((p) => p.active) && (
           <label className="opt">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-            Keep my current plan too
+            {t("Keep my current plan too")}
           </label>
         )}
-        <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={onClose}>
-          Cancel
+        <button className="btn" type="button" style={{ marginInlineStart: "auto" }} onClick={onClose}>
+          {t("Cancel")}
         </button>
         <button className="btn primary" type="button" disabled={busy || (choice === "ppo" && !otherOk)} onClick={startPlan}>
-          Start plan
+          {t("Start plan")}
         </button>
       </div>
     </Dialog>
@@ -536,7 +559,7 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
     let live = true;
     chapterSizes(app.settings.bible)
       .then((x) => live && setS(x))
-      .catch((e) => app.toast(`Couldn't read the Bible's chapters: ${e}`));
+      .catch((e) => app.toast(t("Couldn't read the Bible's chapters: {reason}", { reason: String(e) })));
     return () => {
       live = false;
     };
@@ -562,8 +585,8 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
   };
   const label = books.length
     ? books.length === 1
-      ? book(books[0]).name
-      : `${book(books[0]).name} to ${book(books[books.length - 1]).name}`
+      ? bookName(books[0])
+      : t("{from} to {to}", { from: bookName(books[0]), to: bookName(books[books.length - 1]) })
     : "";
   const plan: SequencePlan = {
     id: uid(),
@@ -580,32 +603,32 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
   };
   const end = days.length ? dateOf(plan, days.length - 1) : null;
   return (
-    <Dialog onClose={onClose} width={780} label="Make a plan">
+    <Dialog onClose={onClose} width={780} label={t("Make a plan")}>
       <div style={{ padding: "20px 24px 6px" }}>
-        <div style={{ font: "500 26px/1.15 var(--display)" }}>Make a plan</div>
-        <div style={{ color: "var(--muted)" }}>Choose what to read and how fast. The app splits it into days.</div>
+        <div style={{ font: "500 26px/1.15 var(--display)" }}>{t("Make a plan")}</div>
+        <div style={{ color: "var(--muted)" }}>{t("Choose what to read and how fast. The app splits it into days.")}</div>
       </div>
       <div style={{ padding: "10px 24px", display: "flex", flexDirection: "column", gap: 14, overflowY: "auto" }}>
         <div style={{ display: "grid", gridTemplateColumns: "90px minmax(0,1fr)", gap: 10, alignItems: "center" }}>
-          <span className="n">Name</span>
+          <span className="n">{t("Name")}</span>
           <label className="field" style={{ width: 320 }}>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={label || "My plan"} aria-label="Plan name" />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={label || t("My plan")} aria-label={t("Plan name")} />
           </label>
-          <span className="n">Start</span>
+          <span className="n">{t("Start")}</span>
           <input type="date" className="btn" value={start} onChange={(e) => setStart(e.target.value)} style={{ width: 200 }} />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <span className="label" style={{ marginRight: 8 }}>
-              Books
+            <span className="label" style={{ marginInlineEnd: 8 }}>
+              {t("Books")}
             </span>
             {SECTIONS.map((x) => (
               <button key={x.name} type="button" className="chip" onClick={() => group(x.from, x.to)}>
-                {x.name}
+                {sectionName(x.name)}
               </button>
             ))}
             <button type="button" className="chip" onClick={() => setBooks([])}>
-              Clear
+              {t("Clear")}
             </button>
           </div>
           {[BOOKS.filter((b) => b.n <= 39), BOOKS.filter((b) => b.n >= 40)].map((list, k) => (
@@ -637,7 +660,7 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="label">Pace</span>
+            <span className="label">{t("Pace")}</span>
             <label className="opt">
               <input type="radio" name="pace" checked={pace === "chapters"} onChange={() => setPace("chapters")} />
               <select
@@ -652,11 +675,11 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
                   <option key={x}>{x}</option>
                 ))}
               </select>
-              chapters a day
+              {t("chapters a day")}
             </label>
             <label className="opt">
               <input type="radio" name="pace" checked={pace === "finish"} onChange={() => setPace("finish")} />
-              Finish by{" "}
+              {t("Finish by")}{" "}
               <input
                 type="date"
                 className="btn small"
@@ -669,22 +692,22 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
             </label>
             <label className="opt">
               <input type="radio" name="pace" checked={pace === "even"} onChange={() => setPace("even")} />
-              Even days of about 85 verses
+              {t("Even days of about 85 verses")}
             </label>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="label">Order</span>
+            <span className="label">{t("Order")}</span>
             <label className="opt">
               <input type="radio" name="ord" checked={order === "bible"} onChange={() => setOrder("bible")} />
-              In Bible order
+              {t("In Bible order")}
             </label>
             <label className="opt">
               <input type="radio" name="ord" checked={order === "paired"} onChange={() => setOrder("paired")} />
-              One Old and one New Testament chapter a day
+              {t("One Old and one New Testament chapter a day")}
             </label>
             <label className="opt">
               <input type="checkbox" checked={weekdays} onChange={(e) => setWeekdays(e.target.checked)} />
-              Weekdays only
+              {t("Weekdays only")}
             </label>
           </div>
         </div>
@@ -702,22 +725,23 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
           >
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <b>
-                {label} · {chs.length} chapters
+                {label} · {pn(chs.length, "{n} chapter", "{n} chapters")}
               </b>
               <span className="hint">
-                {days.length} days · {fmtLong(parseYmd(start))} to {end && fmtLong(end)}
+                {pn(days.length, "{n} day", "{n} days")} ·{" "}
+                {t("{start} to {end}", { start: fmtLong(parseYmd(start)), end: end ? fmtLong(end) : "" })}
               </span>
             </div>
-            <span className="n" style={{ marginLeft: "auto" }}>
-              Day 1: {dayLabel(days[0])}
+            <span className="n" style={{ marginInlineStart: "auto" }}>
+              {t("Day 1: {reading}", { reading: dayLabel(days[0]) })}
             </span>
           </div>
         )}
       </div>
       <div className="foot">
-        <span className="hint">You can pause or move a plan later without losing progress.</span>
-        <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={onClose}>
-          Cancel
+        <span className="hint">{t("You can pause or move a plan later without losing progress.")}</span>
+        <button className="btn" type="button" style={{ marginInlineStart: "auto" }} onClick={onClose}>
+          {t("Cancel")}
         </button>
         <button
           className="btn primary"
@@ -728,7 +752,7 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
             onClose();
           }}
         >
-          Create plan
+          {t("Create plan")}
         </button>
       </div>
     </Dialog>
@@ -753,37 +777,47 @@ function BehindDialog({ plan, onClose, onApply }: { plan: SequencePlan; onClose:
   const opts: [typeof choice, string, string][] = [
     [
       "move",
-      "Move the rest later",
+      t("Move the rest later"),
       late
-        ? `Carry on from ${dayLabel(plan.days[missed[0]])} today. The plan now finishes ${fmtLong(newEnd)} instead of ${fmtLong(oldEnd)}.`
-        : "You're up to date. Nothing to move.",
+        ? t("Carry on from {reading} today. The plan now finishes {now} instead of {before}.", {
+            reading: dayLabel(plan.days[missed[0]]),
+            now: fmtLong(newEnd),
+            before: fmtLong(oldEnd),
+          })
+        : t("You're up to date. Nothing to move."),
     ],
-    ["catchup", "Catch up", "Keep the dates and read the missed days alongside today's. Tick them off as you go."],
+    ["catchup", t("Catch up"), t("Keep the dates and read the missed days alongside today's. Tick them off as you go.")],
     [
       "skip",
-      "Skip them",
-      `Mark ${missed.length} missed reading${missed.length === 1 ? "" : "s"} as skipped. They stay in the calendar so you can read them any time.`,
+      t("Skip them"),
+      pn(
+        missed.length,
+        "Mark {n} missed reading as skipped. They stay in the calendar so you can read them any time.",
+        "Mark {n} missed readings as skipped. They stay in the calendar so you can read them any time.",
+      ),
     ],
   ];
   return (
-    <Dialog onClose={onClose} width={600} label="Behind on a reading plan">
+    <Dialog onClose={onClose} width={600} label={t("Behind on a reading plan")}>
       <div style={{ padding: "20px 24px 8px" }}>
         <div style={{ font: "500 26px/1.15 var(--display)" }}>
-          {late ? `You're ${late} reading${late === 1 ? "" : "s"} behind` : "You're up to date"}
+          {late ? pn(late, "You're {n} reading behind", "You're {n} readings behind") : t("You're up to date")}
         </div>
         <div style={{ color: "var(--muted)" }}>
           {plan.name}
           {missed.length
-            ? ` · missed ${missed
-                .slice(0, 4)
-                .map((i) => dayLabel(plan.days[i]))
-                .join(", ")}${missed.length > 4 ? "…" : ""}`
+            ? t("· missed {readings}", {
+                readings: `${missed
+                  .slice(0, 4)
+                  .map((i) => dayLabel(plan.days[i]))
+                  .join(", ")}${missed.length > 4 ? "…" : ""}`,
+              })
             : ""}
         </div>
       </div>
       <div style={{ padding: "8px 18px", display: "flex", flexDirection: "column", gap: 6 }}>
-        {opts.map(([id, t, m]) => (
-          <ChoiceCard key={id} on={choice === id} title={t} meta={m} onClick={() => setChoice(id)} />
+        {opts.map(([id, title, m]) => (
+          <ChoiceCard key={id} on={choice === id} title={title} meta={m} onClick={() => setChoice(id)} />
         ))}
       </div>
       <div
@@ -796,16 +830,17 @@ function BehindDialog({ plan, onClose, onApply }: { plan: SequencePlan; onClose:
           border: "1px solid var(--border)",
         }}
       >
-        In the Psalm, Proverb and one more plan, Proverbs always follows the date and the Psalm and other chapter simply wait for you, so it
-        never falls behind.
+        {t(
+          "In the Psalm, Proverb and one more plan, Proverbs always follows the date and the Psalm and other chapter simply wait for you, so it never falls behind.",
+        )}
       </div>
       <div className="foot">
         <label className="opt">
           <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} disabled={choice === "catchup"} />
-          Always do this
+          {t("Always do this")}
         </label>
-        <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={onClose}>
-          Not now
+        <button className="btn" type="button" style={{ marginInlineStart: "auto" }} onClick={onClose}>
+          {t("Not now")}
         </button>
         <button className="btn primary" type="button" onClick={apply}>
           {opts.find((o) => o[0] === choice)![1]}
@@ -819,10 +854,10 @@ function BehindDialog({ plan, onClose, onApply }: { plan: SequencePlan; onClose:
 function NextPlanDialog({ onClose, onChoose }: { onClose: () => void; onChoose: (id: string) => void }) {
   const app = useApp();
   return (
-    <Dialog onClose={onClose} width={480} label="Choose your current plan">
+    <Dialog onClose={onClose} width={480} label={t("Choose your current plan")}>
       <div style={{ padding: "20px 24px 8px" }}>
-        <div style={{ font: "500 26px/1.15 var(--display)" }}>Carry on with another plan?</div>
-        <div style={{ color: "var(--muted)" }}>Choose one to make it your current plan. The others stay paused.</div>
+        <div style={{ font: "500 26px/1.15 var(--display)" }}>{t("Carry on with another plan?")}</div>
+        <div style={{ color: "var(--muted)" }}>{t("Choose one to make it your current plan. The others stay paused.")}</div>
       </div>
       <div style={{ padding: "6px 24px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
         {app.plans.map((p) => (
@@ -833,8 +868,8 @@ function NextPlanDialog({ onClose, onChoose }: { onClose: () => void; onChoose: 
         ))}
       </div>
       <div className="foot">
-        <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={onClose}>
-          Not now
+        <button className="btn" type="button" style={{ marginInlineStart: "auto" }} onClick={onClose}>
+          {t("Not now")}
         </button>
       </div>
     </Dialog>
@@ -844,31 +879,31 @@ function NextPlanDialog({ onClose, onChoose }: { onClose: () => void; onChoose: 
 /** Under the worship and closing verse settings: today's Quiet time run through with them, to try. */
 function TryQuietTime({ plan }: { plan: Plan }) {
   const startQuiet = useStartQuietTime();
-  const t = todayIfOngoing(plan);
+  const tdy = todayIfOngoing(plan);
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, marginTop: -4 }}>
-      <span className="n" style={{ marginRight: "auto" }}>
-        Try today's Quiet time in this order, without ticking anything off or marking the day read.
+      <span className="n" style={{ marginInlineEnd: "auto" }}>
+        {t("Try today's Quiet time in this order, without ticking anything off or marking the day read.")}
       </span>
       <button
         className="btn small"
         type="button"
-        disabled={!t?.parts.length}
-        title="Go through today's Quiet time, without ticking anything off or marking the day read"
-        onClick={() => t && startQuiet(plan, t.parts, false, true)}
+        disabled={!tdy?.parts.length}
+        title={t("Go through today's Quiet time, without ticking anything off or marking the day read")}
+        onClick={() => tdy && startQuiet(plan, tdy.parts, false, true)}
       >
         <Play size={11} />
-        Try it now
+        {t("Try it now")}
       </button>
       <button
         className="btn small"
         type="button"
-        disabled={!t?.parts.length}
-        title="The same, with the readings read aloud and the songs starting by themselves"
-        onClick={() => t && startQuiet(plan, t.parts, true, true)}
+        disabled={!tdy?.parts.length}
+        title={t("The same, with the readings read aloud and the songs starting by themselves")}
+        onClick={() => tdy && startQuiet(plan, tdy.parts, true, true)}
       >
         <Icon name="speaker" size={12} />
-        Try it with audio
+        {t("Try it with audio")}
       </button>
     </div>
   );
@@ -877,19 +912,20 @@ function TryQuietTime({ plan }: { plan: Plan }) {
 /** Under the progress bar: the streak, the best one, and the last week. */
 function StreakLine({ plan }: { plan: Plan }) {
   const st = streak(plan);
-  const unit = plan.kind === "sequence" && plan.weekdaysOnly ? "weekday" : "day";
-  const days = (n: number) => `${n} ${n === 1 ? unit : unit + "s"}`;
+  const days = (n: number) =>
+    plan.kind === "sequence" && plan.weekdaysOnly ? pn(n, "{n} weekday", "{n} weekdays") : pn(n, "{n} day", "{n} days");
   return (
     <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12.5, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
-      <span title={st.today || !st.current ? undefined : "Read today to keep it going"}>
-        <b style={{ color: st.current ? "var(--text)" : undefined }}>{days(st.current)}</b> in a row
-        {st.current && !st.today ? " · read today to keep it going" : ""}
+      <span title={st.today || !st.current ? undefined : t("Read today to keep it going")}>
+        <b style={{ color: st.current ? "var(--text)" : undefined }}>{days(st.current)}</b> {t("in a row")}
+        {st.current && !st.today ? ` ${t("· read today to keep it going")}` : ""}
       </span>
       <span>
-        Best <b style={{ color: "var(--text)" }}>{days(st.best)}</b>
+        {t("Best")} <b style={{ color: "var(--text)" }}>{days(st.best)}</b>
       </span>
       <span>
-        <b style={{ color: "var(--text)" }}>{st.week}</b> of the last 7 {unit}s
+        <b style={{ color: "var(--text)" }}>{st.week}</b>{" "}
+        {plan.kind === "sequence" && plan.weekdaysOnly ? t("of the last 7 weekdays") : t("of the last 7 days")}
       </span>
     </div>
   );
@@ -901,7 +937,7 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
   const canAsk = useAssistant().available;
   const startQuiet = useStartQuietTime();
   const partsDone = doneToday(plan, progressKey(plan, today()));
-  const t = todayFor(plan);
+  const tdy = todayFor(plan);
   const seq = plan.kind === "sequence" ? plan : null;
   const tk = ymd(today());
   // Today as it is when clicked; said only when it changed something.
@@ -910,18 +946,18 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
     const p = plan.kind === "ppo" ? markPpoRead(plan, today()) : markDayRead(plan, today());
     if (p === plan) return;
     update(p);
-    app.toast("Marked as read");
+    app.toast(t("Marked as read"));
   };
   const unmarkRead = () => {
     if (!plan) return;
     const p = unmarkDayRead(plan, today());
     if (p === plan) return;
     update(p);
-    app.toast("Marked as unread");
+    app.toast(t("Marked as unread"));
   };
   const toPlanBible = () => readInPlanBible(app, plan);
   const openPart = (i = 0) => {
-    const x = t.parts[i];
+    const x = tdy.parts[i];
     if (x) {
       toPlanBible();
       app.open({ book: x.b, chapter: x.c, verse: x.v, to: x.v2 }, "read");
@@ -940,18 +976,25 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
       }}
     >
       <div className="label" style={{ color: "var(--accent)" }}>
-        {plan.kind === "ppo" ? `Today · ${fmtLong(today())}` : t?.label === "Finished" ? "Finished" : `Next · day ${firstUndone(seq!) + 1}`}
+        {plan.kind === "ppo"
+          ? t("Today · {date}", { date: fmtLong(today()) })
+          : firstUndone(seq!) < 0
+            ? t("Finished")
+            : t("Next · day {n}", { n: firstUndone(seq!) + 1 })}
       </div>
       {/* Side by side, wrapping, so a day of three readings doesn't make the card three lines taller. */}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 }}>
-        {t?.parts.map((x, i) => {
+        {tdy.parts.map((x, i) => {
           const read = Array.from({ length: (x.c2 ?? x.c) - x.c + 1 }, (_, k) => `${x.b}.${x.c + k}`).every((k) => partsDone.includes(k));
           return (
             <button
               key={i}
               type="button"
               className="partlink"
-              title={`Open ${psalmLabel(fmtRef(partRef(x)))} in the ${app.mod("bible", plan.bible)?.abbrev ?? "plan's Bible"}`}
+              title={t("Open {ref} in the {bible}", {
+                ref: psalmLabel(fmtRefUI(partRef(x))),
+                bible: app.mod("bible", plan.bible)?.abbrev ?? t("plan's Bible"),
+              })}
               onClick={() => openPart(i)}
               style={{
                 border: 0,
@@ -959,18 +1002,18 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
                 // Each one's text in line with the label above, its hover box reaching out past it.
                 margin: "0 0 0 -8px",
                 borderRadius: 8,
-                textAlign: "left",
+                textAlign: "start",
                 cursor: "pointer",
-                font: `500 ${t.parts.length > 1 ? 28 : 40}px/1.15 var(--display)`,
+                font: `500 ${tdy.parts.length > 1 ? 28 : 40}px/1.15 var(--display)`,
                 color: read ? "var(--muted)" : "var(--text)",
                 display: "flex",
                 alignItems: "center",
                 gap: 10,
               }}
             >
-              {psalmLabel(fmtRef(partRef(x)))}
+              {psalmLabel(fmtRefUI(partRef(x)))}
               {read && <Icon name="check" size={20} style={{ color: "var(--good)" }} />}
-              {i < t.parts.length - 1 && <span style={{ color: "var(--muted)", marginLeft: 6 }}>·</span>}
+              {i < tdy.parts.length - 1 && <span style={{ color: "var(--muted)", marginInlineStart: 6 }}>·</span>}
             </button>
           );
         })}
@@ -978,7 +1021,7 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
       {plan.kind === "ppo" && plan.doneDates.includes(tk) && (
         <div style={{ color: "var(--good)", display: "flex", gap: 6, alignItems: "center" }}>
           <Icon name="check" />
-          Read today
+          {t("Read today")}
         </div>
       )}
       <div style={{ display: "flex", gap: 8, marginTop: "auto", flexWrap: "wrap" }}>
@@ -986,21 +1029,21 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
           className="btn primary"
           type="button"
           style={{ height: 34, padding: "0 16px" }}
-          title="Step through today's readings and devotionals"
-          onClick={() => t && startQuiet(plan, t.parts, false)}
+          title={t("Step through today's readings and devotionals")}
+          onClick={() => tdy && startQuiet(plan, tdy.parts, false)}
         >
           <Icon name="read" />
-          Read
+          {t("Read")}
         </button>
         <button
           className="btn"
           type="button"
           style={{ height: 34 }}
-          title="Read today's readings and devotionals aloud, one after another"
-          onClick={() => t && startQuiet(plan, t.parts, true)}
+          title={t("Read today's readings and devotionals aloud, one after another")}
+          onClick={() => tdy && startQuiet(plan, tdy.parts, true)}
         >
           <Play size={12} />
-          Read with audio
+          {t("Read with audio")}
         </button>
         {/* Once today is marked, the button undoes it. A sequence plan can still mark another
             day read (catching up), so it keeps both. */}
@@ -1008,41 +1051,41 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
           <button
             className="btn"
             type="button"
-            style={{ height: 34, marginLeft: "auto" }}
-            title="Undo today's mark: the plan goes back to where it was"
+            style={{ height: 34, marginInlineStart: "auto" }}
+            title={t("Undo today's mark: the plan goes back to where it was")}
             onClick={unmarkRead}
           >
             <Icon name="x" />
-            Mark as unread
+            {t("Mark as unread")}
           </button>
         )}
         {!(plan.kind === "ppo" && plan.doneDates.includes(tk)) && (
           <button
             className="btn"
             type="button"
-            style={{ height: 34, marginLeft: readOn(plan, today()) ? undefined : "auto" }}
+            style={{ height: 34, marginInlineStart: readOn(plan, today()) ? undefined : "auto" }}
             onClick={markRead}
           >
             <Icon name="check" />
-            Mark as read
+            {t("Mark as read")}
           </button>
         )}
       </div>
-      {canAsk && t?.parts[0] && (
+      {canAsk && tdy.parts[0] && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <span style={{ color: "var(--accent)", display: "inline-flex" }}>
             <Icon name="chat" />
           </span>
           {[
-            `Background before I read ${fmtRef(partRef(t.parts[t.parts.length - 1]))}`,
-            `What to look for in ${fmtRef(partRef(t.parts[t.parts.length - 1]))}`,
+            `Background before I read ${fmtRef(partRef(tdy.parts[tdy.parts.length - 1]))}`,
+            `What to look for in ${fmtRef(partRef(tdy.parts[tdy.parts.length - 1]))}`,
           ].map((s) => (
             <button
               key={s}
               type="button"
               className="chip"
               onClick={() => {
-                const x = t.parts[t.parts.length - 1];
+                const x = tdy.parts[tdy.parts.length - 1];
                 toPlanBible();
                 app.open({ book: x.b, chapter: x.c });
                 app.setPending({ ask: s });
@@ -1091,12 +1134,12 @@ function PlanCalendar({ plan }: { plan: Plan }) {
   return (
     <div className="card" style={{ padding: "16px 18px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
-        <b>{month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</b>
+        <b>{month.toLocaleDateString(intlLocale(), { month: "long", year: "numeric" })}</b>
         <button
           className="ibtn"
           type="button"
-          aria-label="Previous month"
-          style={{ marginLeft: "auto" }}
+          aria-label={t("Previous month")}
+          style={{ marginInlineStart: "auto" }}
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
         >
           <Icon name="back" />
@@ -1104,14 +1147,14 @@ function PlanCalendar({ plan }: { plan: Plan }) {
         <button
           className="ibtn"
           type="button"
-          aria-label="Next month"
+          aria-label={t("Next month")}
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
         >
           <Icon name="fwd" />
         </button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0,1fr))", gap: 4 }}>
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+        {[t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")].map((d) => (
           <span key={d} style={{ fontSize: 11, color: "var(--muted)", textAlign: "center" }}>
             {d}
           </span>
@@ -1126,7 +1169,7 @@ function PlanCalendar({ plan }: { plan: Plan }) {
             <button
               key={k}
               type="button"
-              title={r ? `${done ? "Read: " : ""}${dayLabel(r)}` : undefined}
+              title={r ? (done ? t("Read: {reading}", { reading: dayLabel(r) }) : dayLabel(r)) : undefined}
               disabled={!r && plan.kind !== "ppo"}
               onClick={() => {
                 if (r) {
@@ -1170,7 +1213,7 @@ function ComingUp({ plan }: { plan: Plan }) {
     if (plan.kind === "ppo")
       return ppoUpcoming(plan, parseYmd(day), 6).map((x) => ({
         date: x.date,
-        label: x.parts.map((p) => psalmLabel(fmtRef(partRef(p)))).join(" · "),
+        label: x.parts.map((p) => psalmLabel(fmtRefUI(partRef(p)))).join(" · "),
       }));
     const i = firstUndone(plan);
     if (i < 0) return [];
@@ -1179,7 +1222,7 @@ function ComingUp({ plan }: { plan: Plan }) {
   return (
     <div className="card" style={{ padding: "12px 18px" }}>
       <div className="label" style={{ padding: "4px 4px 6px" }}>
-        Coming up
+        {t("Coming up")}
       </div>
       {upcoming.map((u) => (
         <div
@@ -1200,7 +1243,7 @@ function ComingUp({ plan }: { plan: Plan }) {
       ))}
       {!upcoming.length && (
         <div className="n" style={{ padding: 4 }}>
-          Nothing more: the plan is finished.
+          {t("Nothing more: the plan is finished.")}
         </div>
       )}
     </div>
@@ -1223,7 +1266,7 @@ function ChoiceCard({ on, title, meta, onClick }: { on: boolean; title: string; 
         border: `1px solid ${on ? "var(--ring)" : "transparent"}`,
         background: on ? "var(--accentsoft)" : "transparent",
         cursor: "pointer",
-        textAlign: "left",
+        textAlign: "start",
         width: "100%",
       }}
     >

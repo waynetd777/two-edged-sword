@@ -19,6 +19,22 @@ export const SAY_AS: [RegExp, string][] = [
 ];
 export const sayAs = (s: string) => SAY_AS.reduce((x, [re, to]) => x.replace(re, to), s);
 
+/** The user's own pronunciations (Settings › Listening): "word = how to say it", one per line —
+ *  whole words in any script, ignoring case, longest first so "as" never eats "asaph". Given to
+ *  `speakable`, which respells for the voice and keeps the highlight on the page's word. */
+export function pronPairs(text: string): [RegExp, string][] {
+  return text
+    .split("\n")
+    .map((l) => l.split("="))
+    .map(([w, ...say]) => [w?.trim() ?? "", say.join("=").trim()] as [string, string])
+    .filter(([w, say]) => w && say)
+    .map(
+      ([w, say]) =>
+        [new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), say] as [RegExp, string],
+    )
+    .sort((a, b) => b[0].source.length - a[0].source.length);
+}
+
 /** How a chapter is announced: "Psalm 23", "First Samuel, chapter 3", "John, chapter 3, from verse 16". */
 export function spokenChapter(b: number, c: number, fromVerse?: number): string {
   const name = sayAs(book(b).name).replace(/^1 /, "First ").replace(/^2 /, "Second ").replace(/^3 /, "Third ");
@@ -42,9 +58,16 @@ export function sayRef(r: Ref): string {
 export const NOVELTY =
   /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Bahh|Bells|Boing|Bubbles|Cellos|Jester|Organ|Trinoids|Whisper|Zarvox|Wobble|Bad News|Good News|Superstar|Albert|Fred|Junior|Kathy|Ralph)\b/;
 
-/** Voices best first: Premium, then Enhanced, then the rest, character voices last. */
+/** Windows' natural voices are streamed from Microsoft: their names say "Online (Natural)".
+ *  Everything else (built-in, Enhanced, Premium, macOS) speaks without internet. */
+export const voiceOnline = (v: Voice) => /natural|online/i.test(v.name);
+
+/** Voices best first: the app's own neural voices (quality 3) and Windows' natural ones lead —
+ *  a natural el-GR says Greek better than the one open Greek model does — then Enhanced, then
+ *  the rest, character voices last. */
+const rank = (v: Voice) => (v.quality >= 3 ? 3 : voiceOnline(v) ? 2.5 : v.quality);
 export const rankVoices = (vs: Voice[]) =>
-  [...vs].sort((a, b) => Number(NOVELTY.test(a.name)) - Number(NOVELTY.test(b.name)) || b.quality - a.quality);
+  [...vs].sort((a, b) => Number(NOVELTY.test(a.name)) - Number(NOVELTY.test(b.name)) || rank(b) - rank(a));
 
 /** The voices for Hebrew, Greek or Latin, best first. Latin has none of its own: an Italian voice
  *  says Church Latin as it's said. */
@@ -113,7 +136,7 @@ export function respell(t: string, m: RegExpMatchArray): string | null {
  * The text to speak, with its references said in full, and for each character of it the
  * character of `text` it stands for, so the word highlight still lands on the page's words.
  */
-export function speakable(text: string): { spoken: string; at: number[] } {
+export function speakable(text: string, extra: [RegExp, string][] = []): { spoken: string; at: number[] } {
   // e-Sword writes references "Psa_82:1"; the same length with a space, so positions hold.
   // An em dash as an en dash, which sounds the same: after a long clause ending in an em dash,
   // macOS's premium voices report the rest of the verse as one stretch, and the highlight stops.
@@ -134,7 +157,7 @@ export function speakable(text: string): { spoken: string; at: number[] } {
       const many = /^vv$/i.test(m[1]) || list.length > 1 || / to /.test(list[0]);
       said.push({ index: m.index, length: m[0].length, say: `${many ? "verses" : "verse"} ${list.join(", ")}` });
     }
-  for (const [re, to] of SAY_AS)
+  for (const [re, to] of [...SAY_AS, ...extra])
     for (const m of t.matchAll(re))
       if (!said.some((h) => m.index < h.index + h.length && h.index < m.index + m[0].length))
         said.push({ index: m.index, length: m[0].length, say: to });

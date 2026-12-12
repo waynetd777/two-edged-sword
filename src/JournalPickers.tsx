@@ -5,6 +5,7 @@
 // reference to insert or link, a highlight colour, and a misspelling's suggestions.
 
 import { useState } from "react";
+import { t } from "./i18n";
 import { HL, HL_DOT, hlLabel } from "./Read";
 import { useSpelling } from "./spelling";
 import { HlColor, HlTheme } from "./state";
@@ -76,14 +77,14 @@ export function TagPicker({
                 onIndex(0);
               }}
               onKeyDown={keys}
-              placeholder="Tag, e.g. new-birth"
-              aria-label="Add a tag"
+              placeholder={t("Tag, e.g. new-birth")}
+              aria-label={t("Add a tag")}
             />
           </label>
         )}
         {options.length === 0 && (
           <span className="hint" style={{ padding: "4px 6px" }}>
-            Type a tag
+            {t("Type a tag")}
           </span>
         )}
         {options.map((o, i) => (
@@ -101,7 +102,7 @@ export function TagPicker({
               borderRadius: 6,
               color: "var(--text)",
               padding: "3px 6px",
-              textAlign: "left",
+              textAlign: "start",
             }}
           >
             {o.colour ? (
@@ -112,7 +113,7 @@ export function TagPicker({
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {o.add ? (
                 <>
-                  Add <b>#{o.tag}</b>
+                  {t("Add")} <b>#{o.tag}</b>
                 </>
               ) : (
                 (o.name ?? o.tag)
@@ -128,7 +129,7 @@ export function TagPicker({
 export function RefPrompt({
   anchor,
   label,
-  placeholder = "e.g. jn 3 8 or Rom 8:28-30",
+  placeholder = t("e.g. jn 3 8 or Rom 8:28-30"),
   onClose,
   onSubmit,
 }: {
@@ -139,7 +140,7 @@ export function RefPrompt({
   /** False for text that isn't a reference; null when it failed for another reason (said elsewhere). */
   onSubmit: (t: string) => Promise<boolean | null>;
 }) {
-  const [t, setT] = useState("");
+  const [q, setQ] = useState("");
   const [bad, setBad] = useState(false);
   return (
     <Popover anchor={anchor} onClose={onClose} width={300}>
@@ -147,16 +148,16 @@ export function RefPrompt({
         style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}
         onSubmit={async (e) => {
           e.preventDefault();
-          setBad((await onSubmit(t)) === false);
+          setBad((await onSubmit(q)) === false);
         }}
       >
         <span className="label">{label}</span>
         <label className="field">
           <input
             autoFocus
-            value={t}
+            value={q}
             onChange={(e) => {
-              setT(e.target.value);
+              setQ(e.target.value);
               setBad(false);
             }}
             placeholder={placeholder}
@@ -165,7 +166,7 @@ export function RefPrompt({
         </label>
         {bad && (
           <span className="err" style={{ fontSize: 12 }}>
-            That isn't a reference I recognise.
+            {t("That isn't a reference I recognise.")}
           </span>
         )}
       </form>
@@ -217,9 +218,9 @@ export function HighlightPicker({
               key={c}
               type="button"
               className="opt"
-              aria-label={`Highlight: ${hlLabel(c, names)}`}
+              aria-label={t("Highlight: {colour}", { colour: hlLabel(c, names) })}
               title={hlLabel(c, names)}
-              style={{ background: "none", border: 0, color: "var(--text)", padding: "2px 4px", textAlign: "left" }}
+              style={{ background: "none", border: 0, color: "var(--text)", padding: "2px 4px", textAlign: "start" }}
               onClick={pick}
             >
               {dot}
@@ -230,7 +231,7 @@ export function HighlightPicker({
               key={c}
               type="button"
               className="dot"
-              aria-label={`Highlight ${c}`}
+              aria-label={t("Highlight {colour}", { colour: c })}
               title={hlLabel(c, names)}
               style={{ background: HL_DOT[c], outline: c === last ? "2px solid var(--text)" : undefined }}
               onClick={pick}
@@ -240,11 +241,11 @@ export function HighlightPicker({
         <button
           className="btn small"
           type="button"
-          style={named ? { marginTop: 4, alignSelf: "flex-start" } : { marginLeft: "auto" }}
-          title="Take highlighting off the selection"
+          style={named ? { marginTop: 4, alignSelf: "flex-start" } : { marginInlineStart: "auto" }}
+          title={t("Take highlighting off the selection")}
           onClick={() => onPick(null)}
         >
-          None
+          {t("None")}
         </button>
       </div>
     </Popover>
@@ -259,12 +260,12 @@ export function SpellMenu({ spell }: { spell: ReturnType<typeof useSpelling> }) 
       <div style={{ padding: 6, display: "flex", flexDirection: "column" }}>
         {spell.menu.grammar !== undefined && (
           <span className="n" style={{ padding: "6px 10px", lineHeight: 1.4 }}>
-            {spell.menu.grammar || "Possible grammar problem"}
+            {spell.menu.grammar || t("Possible grammar problem")}
           </span>
         )}
         {spell.menu.was && (
           <button className="opt" type="button" onClick={() => spell.choose(spell.menu!.was!)}>
-            Change back to “{spell.menu.was}”
+            {t("Change back to “{word}”", { word: spell.menu.was })}
           </button>
         )}
         {spell.menu.guesses.map((g) => (
@@ -274,7 +275,7 @@ export function SpellMenu({ spell }: { spell: ReturnType<typeof useSpelling> }) 
         ))}
         {!spell.menu.was && !spell.menu.guesses.length && spell.menu.grammar === undefined && (
           <span className="n" style={{ padding: "6px 10px" }}>
-            No suggestions
+            {t("No suggestions")}
           </span>
         )}
         {!spell.menu.was && (
@@ -282,11 +283,11 @@ export function SpellMenu({ spell }: { spell: ReturnType<typeof useSpelling> }) 
             <div style={{ height: 1, background: "var(--border)", margin: "4px 0" }} />
             {spell.menu.grammar === undefined && (
               <button className="opt" type="button" onClick={spell.learn}>
-                Add “{spell.menu.word}” to dictionary
+                {t("Add “{word}” to dictionary", { word: spell.menu.word })}
               </button>
             )}
             <button className="opt" type="button" onClick={spell.ignore}>
-              Ignore
+              {t("Ignore")}
             </button>
           </>
         )}

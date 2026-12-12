@@ -5,10 +5,11 @@
 // words) share: their top bar, back to the Bible or in focus mode, and Esc leaving focus mode.
 
 import { ReactNode, useEffect, useRef } from "react";
-import { fmtRef } from "./bible";
+import { t } from "./i18n";
 import { Icon } from "./icons";
 import { Topbar } from "./Shell";
 import { useApp } from "./state";
+import { fmtRefUI } from "./booknames";
 
 /** Esc leaves focus mode, after anything open has had it (and prevented it). `first` gets it
  *  before that, and returns true when it has used it (a pick being cancelled, say). */
@@ -38,15 +39,16 @@ export function ReadingColumnTopbar({ focus, setFocus, tools }: { focus: boolean
         <div className="spacer" />
         {tools}
         <button className="btn" type="button" onClick={() => setFocus(false)}>
-          Exit focus<span className="kbd">esc</span>
+          {t("Exit focus")}
+          <span className="kbd">esc</span>
         </button>
       </header>
     );
   return (
     <Topbar right={tools}>
-      <button className="btn" type="button" title="Back to the Bible" onClick={app.closeDoc}>
+      <button className="btn" type="button" title={t("Back to the Bible")} onClick={app.closeDoc}>
         <Icon name="read" />
-        {fmtRef(app.loc)}
+        {fmtRefUI(app.loc)}
       </button>
     </Topbar>
   );

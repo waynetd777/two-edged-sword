@@ -6,9 +6,11 @@ import { APOCRYPHA, apocryphaName, BookSizes, BOOKS, book, isApocrypha, SECTIONS
 import { api, isReadOnly } from "./api";
 import { bibleSizes } from "./sizes";
 import { Icon } from "./icons";
+import { t } from "./i18n";
 import { useApp } from "./state";
 import { wordAtPoint } from "./wordAt";
 export { scrollToThird } from "./dom";
+import { bookName, sectionName } from "./booknames";
 
 /** Tooltips everywhere in the app, styled like its popovers in place of macOS's plain ones. Any element there with a title (or data-tip, or an icon-only button's aria-label) gets one: the title moves to data-tip
  *  so the native tooltip doesn't show as well. Shown after a short pause, below the element (above
@@ -136,9 +138,9 @@ const setAsking = (a: Asking | null) => {
 
 /** Asks before anything is deleted, in the app's own dialog with Delete as its button.
  *  Used for every delete in the app, rather than window.confirm. */
-export function confirmDelete(what: string, detail = "This can't be undone."): Promise<boolean> {
+export function confirmDelete(what: string, detail = t("This can't be undone.")): Promise<boolean> {
   asking?.answer(false);
-  return new Promise((answer) => setAsking({ title: `Delete ${what}?`, detail, answer }));
+  return new Promise((answer) => setAsking({ title: t("Delete {what}?", { what }), detail, answer }));
 }
 
 /** The dialog confirmDelete opens. Rendered once, in App. Enter deletes, Esc cancels. */
@@ -169,11 +171,11 @@ export function ConfirmHost() {
         </div>
       </div>
       <div className="foot">
-        <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={() => done(false)}>
-          Cancel
+        <button className="btn" type="button" style={{ marginInlineStart: "auto" }} onClick={() => done(false)}>
+          {t("Cancel")}
         </button>
         <button ref={ok} className="btn danger" type="button" onClick={() => done(true)}>
-          Delete
+          {t("Delete")}
         </button>
       </div>
     </Dialog>
@@ -407,9 +409,9 @@ export function ApoPill({ title, small }: { title?: string; small?: boolean }) {
   return (
     <span
       className={`apopill ${small ? "small" : ""}`}
-      title={title ?? "Apocrypha: not in the Protestant canon (the KJV of 1611 printed it between the Testaments)"}
+      title={title ?? t("Apocrypha: not in the Protestant canon (the KJV of 1611 printed it between the Testaments)")}
     >
-      Apocrypha
+      {t("Apocrypha")}
     </span>
   );
 }
@@ -472,17 +474,17 @@ export function RefPicker({
             <button
               type="button"
               className="ibtn"
-              aria-label="Back to chapters"
+              aria-label={t("Back to chapters")}
               onClick={() => (chapters(b) === 1 ? setB(null) : setC(null))}
             >
               <Icon name="back" />
             </button>
             <b style={{ font: "500 22px var(--display)" }}>
-              {book(b).name} {c}
+              {bookName(b)} {c}
             </b>
             {isApocrypha(b, c) && <ApoPill title={apocryphaName(b, c)} />}
-            <button type="button" className="btn small" style={{ marginLeft: "auto" }} onClick={() => onPick(b, c)}>
-              Whole chapter
+            <button type="button" className="btn small" style={{ marginInlineStart: "auto" }} onClick={() => onPick(b, c)}>
+              {t("Whole chapter")}
             </button>
           </div>
           {count ? (
@@ -513,7 +515,7 @@ export function RefPicker({
             return (
               <div key={s.name} style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr)", gap: 8, alignItems: "start" }}>
                 <span className="label" style={{ paddingTop: 5, color: apo ? "var(--pufg)" : undefined }}>
-                  {s.name}
+                  {apo ? t("Apocrypha") : sectionName(s.name)}
                 </span>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                   {list.map((x) => (
@@ -521,10 +523,10 @@ export function RefPicker({
                       key={x.n}
                       type="button"
                       className={`chip ${apo ? "apo" : ""} ${x.n === initialBook ? "on" : ""}`}
-                      title={apo ? `${x.name} (Apocrypha)` : undefined}
+                      title={apo ? t("{name} (Apocrypha)", { name: bookName(x.n) }) : undefined}
                       onClick={() => (chapters(x.n) === 1 ? pickChapter(x.n, 1) : setB(x.n))}
                     >
-                      {x.name}
+                      {bookName(x.n)}
                     </button>
                   ))}
                 </div>
@@ -535,21 +537,22 @@ export function RefPicker({
       ) : (
         <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button type="button" className="ibtn" aria-label="Back to books" onClick={() => setB(null)}>
+            <button type="button" className="ibtn" aria-label={t("Back to books")} onClick={() => setB(null)}>
               <Icon name="back" />
             </button>
-            <b style={{ font: "500 22px var(--display)" }}>{book(b).name}</b>
+            <b style={{ font: "500 22px var(--display)" }}>{bookName(b)}</b>
             {b > 66 && <ApoPill />}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(10, minmax(0,1fr))", gap: 4 }}>
             {Array.from({ length: chapters(b) }, (_, i) => i + 1).map((c) => {
               const extra = b <= 66 && isApocrypha(b, c);
+              const apoName = extra ? apocryphaName(b, c) : undefined;
               return (
                 <button
                   key={c}
                   type="button"
                   className={`btn ${extra ? "apo" : ""}`}
-                  title={extra ? `${apocryphaName(b, c)} (Apocrypha)` : undefined}
+                  title={apoName ? t("{name} (Apocrypha)", { name: apoName }) : undefined}
                   style={{ justifyContent: "center", padding: 0 }}
                   onClick={() => pickChapter(b, c)}
                 >
@@ -595,8 +598,8 @@ export function TrailButtons({ trail, onGo }: { trail: { canBack: boolean; canFo
       <button
         className="ibtn"
         type="button"
-        aria-label="Back"
-        title="Back"
+        aria-label={t("Back")}
+        title={t("Back")}
         disabled={!trail.canBack}
         onClick={() => onGo(-1)}
         style={{ width: 24, height: 24 }}
@@ -606,8 +609,8 @@ export function TrailButtons({ trail, onGo }: { trail: { canBack: boolean; canFo
       <button
         className="ibtn"
         type="button"
-        aria-label="Forward"
-        title="Forward"
+        aria-label={t("Forward")}
+        title={t("Forward")}
         disabled={!trail.canForward}
         onClick={() => onGo(1)}
         style={{ width: 24, height: 24 }}
@@ -709,13 +712,13 @@ export function SearchList({
               type="button"
               data-i={i}
               title={it.title ?? it.label}
-              className={`${it.key === current ? "on" : ""} ${i === at ? "at" : ""}`}
+              className={`${it.key === current ? "on" : ""} ${i === at ? "at" : ""} ${it.group ? "grp" : ""}`}
               onMouseMove={() => setAt(i)}
               onClick={() => onPick(it.key)}
             >
               {it.label}
               {it.sub && (
-                <span className="n" style={{ marginLeft: 8 }}>
+                <span className="n" style={{ marginInlineStart: 8 }}>
                   {it.sub}
                 </span>
               )}
@@ -733,7 +736,7 @@ export function SearchList({
 }
 
 /** The x at the end of a search box, shown while it has text; clicking it keeps the box focused. */
-export function ClearButton({ show, onClear, label = "Clear" }: { show: boolean; onClear: () => void; label?: string }) {
+export function ClearButton({ show, onClear, label = t("Clear") }: { show: boolean; onClear: () => void; label?: string }) {
   if (!show) return null;
   return (
     <button

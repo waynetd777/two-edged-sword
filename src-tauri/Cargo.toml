@@ -47,6 +47,26 @@ base64 = "0.22"
 sha2 = "0.10"
 # One copy of the app at a time (lib.rs).
 tauri-plugin-single-instance = "2"
+# Natural voices that run offline (neural.rs): Kokoro through sherpa-onnx (static, prebuilt by
+# its build script), playback, and the model's download and unpacking.
+sherpa-onnx = "2.0.3"
+# sherpa-onnx no longer phonemizes for us (espeak-ng is GPL, and it is Apache-2.0); this does,
+# with its own prebuilt static espeak-ng (GPL too, which suits a GPL app).
+piper-phonemize = "1.6"
+# BlueTTS Hebrew (blue.rs) and Pocket Greek (pocket.rs): ONNX Runtime for the acoustic graphs and
+# the RenikudPlus G2P, the noise the flow starts from, and NFD for the IPA the models were trained
+# on. api-28, not the default api-31: sherpa-onnx statically links ONNX Runtime 1.28.2, and the
+# linker resolves the one shared OrtGetApiBase symbol to that copy — so asking for an API newer
+# than 1.28 serves (31) makes ort::init fail, which silenced both neural voices. Asking for 28 is
+# served by 1.28.2 and by 1.31 alike, whichever the linker picks.
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-28"] }
+rand = "0.9"
+rand_distr = "0.5"
+unicode-normalization = "0.1"
+rodio = "0.20"
+ureq = "2"
+bzip2 = "0.4"
+tar = "0.4"
 # Ask ends a CLI and everything it started by signalling its process group.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

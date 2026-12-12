@@ -9,11 +9,11 @@
 import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
-import { book } from "./bible";
 import { behind, current, parseYmd, readOn, streak, todayIfOngoing } from "./plans";
 import { useReadingDay } from "./readingDay";
 import { useStartQuietTime } from "./QuietTime";
 import { useApp } from "./state";
+import { bookName } from "./booknames";
 
 type TrayAction = "quiet" | "quiet-audio" | "continue" | "search" | "journal" | "plans" | "settings" | "reminder";
 
@@ -26,7 +26,7 @@ export function useTray() {
   const plan = current(app.plans);
   const t = todayIfOngoing(plan);
   const done = !!plan && readOn(plan, parseYmd(day));
-  const reading = app.doc ? app.doc.title : `${book(app.loc.book).name} ${app.loc.chapter}`;
+  const reading = app.doc ? app.doc.title : `${bookName(app.loc.book)} ${app.loc.chapter}`;
   const { reminder, reminderTime } = app.settings;
   const st = plan ? streak(plan) : null;
   const [run, best, week] = [st?.current ?? 0, st?.best ?? 0, st?.week ?? 0];

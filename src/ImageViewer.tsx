@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Ref } from "./bible";
 import { markClear } from "./esword";
 import { Icon } from "./icons";
+import { t } from "./i18n";
 import { Place, PlacePopover, PlaceSpots } from "./MapPlaces";
 
 /** An image over the whole window, fitted at first. The wheel (or two fingers on a trackpad) zooms about the
@@ -101,7 +102,7 @@ export function ImageViewer({
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
   return (
-    <div className="viewer" role="dialog" aria-label="Image">
+    <div className="viewer" role="dialog" aria-label={t("Image")}>
       <div
         ref={scroll}
         className="scroll"
@@ -169,24 +170,24 @@ export function ImageViewer({
       {pick && onRef && (
         <PlacePopover place={pick.place} anchor={pick.rect} onClose={() => setPick(null)} onRef={onRef} onRefHover={onRefHover} />
       )}
-      <div className="viewer-hint">Scroll to zoom · drag to pan · double-click to fit · Esc to close</div>
+      <div className="viewer-hint">{t("Scroll to zoom · drag to pan · double-click to fit · Esc to close")}</div>
       <div className="viewer-ctrls">
         {images.length > 1 && (
           <span style={{ color: "#ccc", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
-            {i + 1} of {images.length}
+            {t("{n} of {total}", { n: i + 1, total: images.length })}
           </span>
         )}
         {images.length > 1 && (
-          <button className="ibtn" type="button" aria-label="Previous image" disabled={i === 0} onClick={() => go(i - 1)}>
+          <button className="ibtn" type="button" aria-label={t("Previous image")} disabled={i === 0} onClick={() => go(i - 1)}>
             <Icon name="back" />
           </button>
         )}
         {images.length > 1 && (
-          <button className="ibtn" type="button" aria-label="Next image" disabled={i === images.length - 1} onClick={() => go(i + 1)}>
+          <button className="ibtn" type="button" aria-label={t("Next image")} disabled={i === images.length - 1} onClick={() => go(i + 1)}>
             <Icon name="fwd" />
           </button>
         )}
-        <button className="ibtn" type="button" aria-label="Close" onClick={onClose}>
+        <button className="ibtn" type="button" aria-label={t("Close")} onClick={onClose}>
           <Icon name="x" />
         </button>
       </div>

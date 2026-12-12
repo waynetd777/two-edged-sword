@@ -7,8 +7,9 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { api, MusicState } from "./api";
-import { fmtRef, parseRef } from "./bible";
+import { parseRef } from "./bible";
 import { plainText } from "./esword";
+import { t } from "./i18n";
 import { Icon, Pause, Play } from "./icons";
 import { artworkFor, LrclibBusy, Lyrics, lyricsFor, sceneSong } from "./lyrics";
 import { useMusicState } from "./music";
@@ -21,6 +22,7 @@ import type { Verse } from "./pictures/kit";
 import { scrollToThird } from "./ui";
 import { chapterPlaying } from "./worship";
 import { isMac, shortcut } from "./keys";
+import { fmtRefUI } from "./booknames";
 
 const plainLines = (text: string): Lyrics => ({
   lines: text.split(/\r?\n/).map((l) => ({ text: l.trim() })),
@@ -39,7 +41,7 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
   const [now, setNow] = useState<MusicState | null>(null);
   // Music's position when last asked, and when that was, so the time runs on between asks.
   const heard = useRef({ pos: 0, t: 0, playing: false });
-  const [t, setT] = useState(0);
+  const [pos, setPos] = useState(0);
   // What Music is playing (asked every second, shared with Quiet time's bar); in screenshot mode
   // the scene's song instead, playing on from its position as Music's would.
   const music = useMusicState(!sceneSong);
@@ -78,7 +80,7 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
   useEffect(() => {
     const tick = window.setInterval(() => {
       const h = heard.current;
-      setT(h.playing ? h.pos + (performance.now() - h.t) / 1000 : h.pos);
+      setPos(h.playing ? h.pos + (performance.now() - h.t) / 1000 : h.pos);
     }, 200);
     return () => window.clearInterval(tick);
   }, []);
@@ -117,7 +119,7 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
 
   // The line being sung: the last one started.
   let cur = -1;
-  if (lyrics?.timed) for (let i = 0; i < lyrics.lines.length && lyrics.lines[i].at! <= t + 0.2; i++) cur = i;
+  if (lyrics?.timed) for (let i = 0; i < lyrics.lines.length && lyrics.lines[i].at! <= pos + 0.2; i++) cur = i;
   // A rest, where nothing is sung, shown as dots after line `after` (-1: before the first): the
   // intro, an empty line (a break the lyrics mark), or a long gap after a line once it's been sung.
   let rest: { after: number; from: number; to: number } | null = null;
@@ -131,7 +133,7 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
     else if (next - L[cur].at! > 10) {
       // Roughly how long the line takes to sing.
       const sung = L[cur].at! + Math.max(4, Math.min(L[cur].text.length * 0.15, 7));
-      if (t >= sung && cur < L.length - 1) rest = { after: cur, from: sung, to: next };
+      if (pos >= sung && cur < L.length - 1) rest = { after: cur, from: sung, to: next };
     }
     if (rest && rest.to - rest.from < 2.5) rest = null;
   }
@@ -170,13 +172,13 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
           <button
             className="ibtn"
             type="button"
-            aria-label={playing ? "Pause" : "Play"}
-            title={playing ? "Pause" : "Play"}
+            aria-label={playing ? t("Pause") : t("Play")}
+            title={playing ? t("Pause") : t("Play")}
             onClick={() => control(playing ? "pause" : "play")}
           >
             {playing ? <Pause size={12} /> : <Play size={12} />}
           </button>
-          <button className="ibtn" type="button" aria-label="Next song" title="Next song" onClick={() => control("next")}>
+          <button className="ibtn" type="button" aria-label={t("Next song")} title={t("Next song")} onClick={() => control("next")}>
             <Icon name="fwd" />
           </button>
         </>
@@ -185,15 +187,21 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
         <button
           className="ibtn"
           type="button"
-          aria-label="Open Music"
-          title="Open Music"
+          aria-label={t("Open Music")}
+          title={t("Open Music")}
           onClick={() => api.musicControl("show").catch((e) => app.toast(String(e)))}
         >
           <Icon name="export" />
         </button>
       )}
       {!focus && (
-        <button className="ibtn" type="button" aria-label="Focus mode" title={shortcut("Focus mode (⌘.)")} onClick={() => setFocus(true)}>
+        <button
+          className="ibtn"
+          type="button"
+          aria-label={t("Focus mode")}
+          title={shortcut(t("Focus mode (⌘.)"))}
+          onClick={() => setFocus(true)}
+        >
           <Icon name="focus" />
         </button>
       )}
@@ -289,9 +297,9 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
           <div style={{ display: "flex", alignItems: "center", gap: 16, justifyContent: focus ? "center" : undefined }}>
             {artUrl && <img className="lyrics-cover" src={artUrl} alt="" />}
             <div>
-              <div className="label">{stopped ? "Lyrics" : `Lyrics · ${artist}`}</div>
+              <div className="label">{stopped ? t("Lyrics") : t("Lyrics · {artist}", { artist })}</div>
               <h1 data-quiet-anchor style={{ margin: "6px 0 0", font: "500 30px/1.15 var(--display)" }}>
-                {stopped ? "Nothing playing" : name}
+                {stopped ? t("Nothing playing") : name}
               </h1>
             </div>
           </div>
@@ -307,15 +315,18 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
           ) : stopped ? (
             <p className="n">
               {isMac
-                ? "Play a song in Music and its words show here."
-                : "Play songs from Quiet time or Songs for the chapter, and their words show here."}
+                ? t("Play a song in Music and its words show here.")
+                : t("Play songs from Quiet time or Songs for the chapter, and their words show here.")}
             </p>
           ) : lyrics === undefined ? (
-            <p className="n">Finding the words…</p>
+            <p className="n">{t("Finding the words…")}</p>
           ) : !lyrics ? (
             <p className="n">
-              No lyrics found for this song
-              {words?.failed === "busy" ? " (LRCLIB is busy; try again in a moment)" : words?.failed ? " (couldn't reach LRCLIB)" : ""}.
+              {words?.failed === "busy"
+                ? t("No lyrics found for this song (LRCLIB is busy; try again in a moment).")
+                : words?.failed
+                  ? t("No lyrics found for this song (couldn't reach LRCLIB).")
+                  : t("No lyrics found for this song.")}
             </p>
           ) : (
             <div
@@ -328,7 +339,7 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
                 paddingTop: 8,
               }}
             >
-              {rest?.after === -1 && <Rest {...rest} t={t} focus={focus} />}
+              {rest?.after === -1 && <Rest {...rest} t={pos} focus={focus} />}
               {lyrics.lines.map((l, i) => (
                 <Fragment key={i}>
                   <div
@@ -351,16 +362,16 @@ export function LyricsPage({ focus, setFocus }: { focus: boolean; setFocus: (f: 
                   >
                     {l.text}
                   </div>
-                  {rest?.after === i && <Rest {...rest} t={t} focus={focus} />}
+                  {rest?.after === i && <Rest {...rest} t={pos} focus={focus} />}
                 </Fragment>
               ))}
               <p className="n" style={{ marginTop: 28, fontSize: 12 }}>
                 {lyrics.source === "lrclib"
-                  ? "Lyrics from LRCLIB"
+                  ? t("Lyrics from LRCLIB")
                   : isMac
-                    ? "Lyrics saved with the song in Music"
-                    : "Lyrics saved with the song"}
-                {lyrics.timed ? "" : " · not timed"}
+                    ? t("Lyrics saved with the song in Music")
+                    : t("Lyrics saved with the song")}
+                {lyrics.timed ? "" : ` ${t("· not timed")}`}
               </p>
             </div>
           )}
@@ -412,7 +423,7 @@ function usePictureVerses(on: boolean, bible: string) {
         const m = new Map<string, Verse>();
         refs.forEach(({ name, r }, i) => {
           const text = ps[i]?.verses.map((v) => plainText(v.text)).join(" ");
-          if (text) m.set(name, [text, fmtRef(r)]);
+          if (text) m.set(name, [text, fmtRefUI(r)]);
         });
         setVerses(m);
       })

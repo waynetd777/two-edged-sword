@@ -45,9 +45,9 @@ pub fn key(kind: Kind, id: &str) -> String {
 fn stamp(path: &Path) -> String {
     let (len, mtime) = crate::store::file_stamp(path);
     let mtime = mtime.as_secs();
-    // The version changes when what goes in the index does (2: hyphens inside words taken out), so
-    // every module is indexed again.
-    format!("2-{len}-{mtime}")
+    // The version changes when what goes in the index does (2: hyphens inside words taken out;
+    // 3: escaped markup unmasked), so every module is indexed again.
+    format!("3-{len}-{mtime}")
 }
 
 /// The file is damaged (a crash or full disk mid-write) or isn't a database at all.

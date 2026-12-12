@@ -107,6 +107,9 @@ pub struct ModuleInfo {
     pub strongs: bool,
     /// Bibles only: the text reads right to left (Hebrew, Arabic, …).
     pub rtl: bool,
+    /// Bibles only: the language its script or its words give it ("Chinese", "Hebrew & Aramaic",
+    /// "Spanish", …), or null when neither says — which the app groups as English.
+    pub lang: Option<&'static str>,
     /// Bibles: what it has beyond plain text, for the library ("Strong's numbers", "Glosses", …).
     /// Reference books: "Maps" for a book of maps or timelines.
     pub features: Vec<&'static str>,
@@ -238,7 +241,7 @@ impl Library {
                     }
                 }
                 match read_details(&path, kind) {
-                    Ok((title, abbrev, info, strongs, rtl, features)) => {
+                    Ok((title, abbrev, info, strongs, rtl, lang, features)) => {
                         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                         let copies = had.map(|i| modules[i].copies.clone()).unwrap_or_else(|| vec![*source]);
                         let m = ModuleInfo {
@@ -249,6 +252,7 @@ impl Library {
                             info,
                             strongs,
                             rtl,
+                            lang,
                             features,
                             size,
                             source: *source,
@@ -309,8 +313,8 @@ fn is_maps_title(title: &str) -> bool {
     t.split(|c: char| !c.is_alphanumeric()).any(|w| matches!(w, "map" | "maps" | "atlas"))
 }
 
-/// (title, abbreviation, information, has Strong's numbers, right to left, features).
-type Details = (String, String, String, bool, bool, Vec<&'static str>);
+/// (title, abbreviation, information, has Strong's numbers, right to left, language, features).
+type Details = (String, String, String, bool, bool, Option<&'static str>, Vec<&'static str>);
 
 fn read_details(path: &Path, kind: Kind) -> rusqlite::Result<Details> {
     let c = open_readonly(path)?;
@@ -325,29 +329,54 @@ fn read_details(path: &Path, kind: Kind) -> rusqlite::Result<Details> {
     // e-Sword's graphical books are titled "* Classic Bible Maps" so they sort first there.
     let starred = title.trim_start().starts_with('*');
     let title = title.trim_start_matches(|c: char| c == '*' || c.is_whitespace()).to_string();
+    // Strong's markup, plain or (as the Greek and Hebrew Strong's Bibles write it) HTML-escaped.
     let strongs = kind == Kind::Bible
-        && c.query_row("SELECT 1 FROM Bible WHERE ((Book = 43 AND Chapter = 3) OR (Book = 1 AND Chapter = 1)) AND (Scripture LIKE '%<num>%' OR Scripture GLOB '*<tvm>[0-9]*') LIMIT 1", [], |_| Ok(())).optional()?.is_some();
-    // e-Sword's RightToLeft flag where the module sets it; otherwise the script of its first verse.
-    let rtl = kind == Kind::Bible
-        && (c.query_row("SELECT RightToLeft FROM Details LIMIT 1", [], |r| r.get::<_, Option<bool>>(0)).ok().flatten().unwrap_or(false)
-            || c.query_row("SELECT Scripture FROM Bible ORDER BY Book, Chapter, Verse LIMIT 1", [], |r| r.get::<_, Option<String>>(0))
-                .optional()?
-                .flatten()
-                .is_some_and(|t| is_rtl_text(&t)));
+        && c.query_row("SELECT 1 FROM Bible WHERE ((Book = 43 AND Chapter = 3) OR (Book = 1 AND Chapter = 1)) AND (Scripture LIKE '%<num>%' OR Scripture LIKE '%&lt;num&gt;%' OR Scripture GLOB '*<tvm>[0-9]*') LIMIT 1", [], |_| Ok(())).optional()?.is_some();
+    // e-Sword's RightToLeft flag where the module sets it; otherwise the script of its first text.
+    // Commentaries and dictionaries carry the flag too, and their readers set dir from it.
+    let rtl = c.query_row("SELECT RightToLeft FROM Details LIMIT 1", [], |r| r.get::<_, Option<bool>>(0)).ok().flatten().unwrap_or(false)
+        || {
+            let first = match kind {
+                Kind::Bible => c
+                    .query_row("SELECT Scripture FROM Bible ORDER BY Book, Chapter, Verse LIMIT 1", [], |r| r.get::<_, Option<String>>(0))
+                    .ok()
+                    .flatten(),
+                Kind::Commentary => {
+                    c.query_row("SELECT Comments FROM VerseCommentary LIMIT 1", [], |r| r.get::<_, Option<String>>(0)).ok().flatten()
+                }
+                Kind::Dictionary => {
+                    c.query_row("SELECT Definition FROM Dictionary LIMIT 1", [], |r| r.get::<_, Option<String>>(0)).ok().flatten()
+                }
+                Kind::Lexicon => {
+                    c.query_row("SELECT Definition FROM Lexicon LIMIT 1", [], |r| r.get::<_, Option<String>>(0)).ok().flatten()
+                }
+                _ => None,
+            };
+            first.is_some_and(|t| is_rtl_text(&t))
+        };
+    // A few chapters, sampled once for the language and the feature checks.
+    let sample = if kind == Kind::Bible {
+        c.query_row(
+            "SELECT group_concat(Scripture, ' ') FROM Bible WHERE (Book = 1 AND Chapter = 1) OR (Book = 19 AND Chapter = 23) OR (Book = 40 AND Chapter = 5) OR (Book = 43 AND Chapter = 3)",
+            [], |r| r.get::<_, Option<String>>(0),
+        )?
+        .unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let lang = if kind == Kind::Bible { detect_lang(&sample) } else { None };
     let features = match kind {
-        Kind::Bible => bible_features(&c, strongs)?,
+        Kind::Bible => bible_features(&c, &sample, strongs)?,
         Kind::Reference if starred || is_maps_title(&title) => vec!["Maps"],
         _ => Vec::new(),
     };
-    Ok((title, abbrev, info, strongs, rtl, features))
+    Ok((title, abbrev, info, strongs, rtl, lang, features))
 }
 
-/// What a Bible has beyond plain text, judged from a few chapters (Gen 1, Psa 23, Mat 5, Joh 3) and which books it has.
-fn bible_features(c: &Connection, strongs: bool) -> rusqlite::Result<Vec<&'static str>> {
-    let sample: String = c.query_row(
-        "SELECT group_concat(Scripture, ' ') FROM Bible WHERE (Book = 1 AND Chapter = 1) OR (Book = 19 AND Chapter = 23) OR (Book = 40 AND Chapter = 5) OR (Book = 43 AND Chapter = 3)",
-        [], |r| r.get::<_, Option<String>>(0),
-    )?.unwrap_or_default().to_ascii_lowercase();
+/// What a Bible has beyond plain text, judged from the sampled chapters (Gen 1, Psa 23, Mat 5,
+/// Joh 3) and which books it has.
+fn bible_features(c: &Connection, sample: &str, strongs: bool) -> rusqlite::Result<Vec<&'static str>> {
+    let sample = sample.to_ascii_lowercase();
     let has = |sql: &str| c.query_row(sql, [], |_| Ok(())).optional().map(|r| r.is_some());
     let notes = sample.contains("<not>")
         || has("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'Notes'")? && has("SELECT 1 FROM Notes LIMIT 1")?;
@@ -379,6 +408,221 @@ fn bible_features(c: &Connection, strongs: bool) -> rusqlite::Result<Vec<&'stati
         f.push("New Testament only");
     }
     Ok(f)
+}
+
+/// The language a Bible is written in, judged from the letters outside its markup: what most
+/// of them are written in, once there are at least three. Scripts that span several languages
+/// go further: Cyrillic is told apart by the letters its neighbours do not use, and Latin
+/// script is scored against word lists — English included, so it wins its own Bibles; None
+/// when English wins or nothing does, which the app groups as English. Interlinear Bibles
+/// count as their original language, whose letters usually outnumber the English glosses.
+fn detect_lang(html: &str) -> Option<&'static str> {
+    const NAMES: [&str; 23] = [
+        "Chinese",
+        "Hebrew & Aramaic",
+        "Greek",
+        "Syriac",
+        "Arabic",
+        "Hindi",
+        "Bengali",
+        "Punjabi",
+        "Gujarati",
+        "Odia",
+        "Tamil",
+        "Telugu",
+        "Kannada",
+        "Malayalam",
+        "Thai",
+        "Burmese",
+        "Khmer",
+        "Georgian",
+        "Armenian",
+        "Ethiopic",
+        "Japanese",
+        "Korean",
+        "Cherokee",
+    ];
+    let mut n = [0u32; 23];
+    let mut cyr = 0u32;
+    let mut tag = false;
+    for ch in html.chars() {
+        match ch {
+            '<' => tag = true,
+            '>' => tag = false,
+            _ if tag => {}
+            '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{2FA1F}' => n[0] += 1,
+            '\u{0590}'..='\u{05FF}' | '\u{FB4D}'..='\u{FBFF}' => n[1] += 1,
+            '\u{0370}'..='\u{03FF}' | '\u{1F00}'..='\u{1FFF}' => n[2] += 1,
+            '\u{0700}'..='\u{074F}' | '\u{0860}'..='\u{086F}' => n[3] += 1,
+            '\u{0600}'..='\u{06FF}' | '\u{0750}'..='\u{077F}' | '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}' => n[4] += 1,
+            '\u{0900}'..='\u{097F}' => n[5] += 1,
+            '\u{0980}'..='\u{09FF}' => n[6] += 1,
+            '\u{0A00}'..='\u{0A7F}' => n[7] += 1,
+            '\u{0A80}'..='\u{0AFF}' => n[8] += 1,
+            '\u{0B00}'..='\u{0B7F}' => n[9] += 1,
+            '\u{0B80}'..='\u{0BFF}' => n[10] += 1,
+            '\u{0C00}'..='\u{0C7F}' => n[11] += 1,
+            '\u{0C80}'..='\u{0CFF}' => n[12] += 1,
+            '\u{0D00}'..='\u{0D7F}' => n[13] += 1,
+            '\u{0E00}'..='\u{0E7F}' => n[14] += 1,
+            '\u{1000}'..='\u{109F}' => n[15] += 1,
+            '\u{1780}'..='\u{17FF}' => n[16] += 1,
+            '\u{10A0}'..='\u{10FF}' => n[17] += 1,
+            '\u{0530}'..='\u{058F}' => n[18] += 1,
+            '\u{1200}'..='\u{137F}' => n[19] += 1,
+            '\u{3040}'..='\u{30FF}' => n[20] += 1,
+            '\u{AC00}'..='\u{D7AF}' | '\u{1100}'..='\u{11FF}' => n[21] += 1,
+            '\u{13A0}'..='\u{13FF}' => n[22] += 1,
+            '\u{400}'..='\u{52F}' => cyr += 1,
+            _ => {}
+        }
+    }
+    // Japanese writes its nouns in Han characters: any real kana means Japanese, not Chinese.
+    if n[20] >= 3 {
+        return Some("Japanese");
+    }
+    let (best, count) = n.iter().enumerate().max_by_key(|(_, c)| **c)?;
+    if *count >= 3 {
+        return Some(NAMES[best]);
+    }
+    if cyr >= 3 {
+        return Some(cyrillic_lang(&plain(html)));
+    }
+    latin_lang(&plain(html)).or_else(|| romanized_chinese(html).then_some("Chinese"))
+}
+
+/// Which Cyrillic language, by the letters only its own alphabet has. Plain Cyrillic with none
+/// of them (early prints, translations into neighbouring languages that keep the old spelling)
+/// is grouped as Russian.
+fn cyrillic_lang(text: &str) -> &'static str {
+    let has = |f: fn(char) -> bool| text.contains(f);
+    if text.contains('ў') {
+        "Belarusian"
+    } else if has(|c| matches!(c, 'ћ' | 'ђ')) {
+        "Serbian"
+    } else if has(|c| matches!(c, 'ѓ' | 'ќ')) {
+        "Macedonian"
+    } else if has(|c| matches!(c, 'ї' | 'є')) {
+        "Ukrainian"
+    } else if has(|c| matches!(c, 'ы' | 'э' | 'ё')) {
+        "Russian"
+    } else if text.contains('ъ') {
+        "Bulgarian"
+    } else {
+        "Russian"
+    }
+}
+
+/// The text outside markup, lower-cased, runs of whitespace collapsed to one space and the
+/// whole padded, so word lists can match " que " anywhere.
+fn plain(html: &str) -> String {
+    let mut out = String::with_capacity(html.len() + 2);
+    out.push(' ');
+    let mut tag = false;
+    let mut space = true;
+    for ch in html.chars() {
+        match ch {
+            '<' => tag = true,
+            '>' => tag = false,
+            _ if tag => {}
+            c if c.is_whitespace() => space = true,
+            c => {
+                if space {
+                    out.push(' ');
+                }
+                space = false;
+                out.extend(c.to_lowercase());
+            }
+        }
+    }
+    out.push(' ');
+    out
+}
+
+/// Latin-script Bibles: which language its words show it to be. The letters and words below
+/// are ones English Bibles do not use; English is scored too, and a language wins only by
+/// beating it, reaching five, and having six word hits. None when English wins or nothing does.
+fn latin_lang(text: &str) -> Option<&'static str> {
+    const LANGS: &[(&str, &str, &[&str])] = &[
+        (
+            "English",
+            "",
+            &[
+                " the ", " and ", " of ", " to ", " that ", " thou ", " saith ", " lord ", " jesus ", " they ", " their ", " was ",
+                " you ", " your ", " with ", " for ",
+            ],
+        ),
+        ("Spanish", "ñ¿¡", &[" que ", " los ", " las ", " con ", " para ", " por ", " una ", " porque ", " ustedes ", " dijo ", " esta "]),
+        ("Portuguese", "ãõ", &[" não ", " está ", " são ", " disse ", " vós ", " também ", " aos ", " vossa "]),
+        (
+            "French",
+            "",
+            &[
+                " et ", " est ", " dans ", " une ", " vous ", " qui ", " pas ", " avec ", " leur ", " très ", " était ", " dit ", " les ",
+                " des ",
+            ],
+        ),
+        ("Latin", "", &[" eius ", " quod ", " cum ", " autem ", " dixit ", " erat ", " et ", " est ", " qui ", " sunt "]),
+        ("German", "ßü", &[" und ", " ist ", " nicht ", " mit ", " von ", " das ", " euch ", " sprach ", " ihnen ", " denn ", " ihr "]),
+        ("Dutch", "", &[" het ", " een ", " zijn ", " niet ", " dat ", " gij ", " is ", " van ", " en ", " der ", " hij "]),
+        ("Afrikaans", "", &[" 'n ", " vir ", " hulle ", " hy ", " is ", " het ", " van ", " en "]),
+        ("Swedish", "", &[" och ", " att ", " är ", " för ", " till ", " honom ", " sig "]),
+        ("Danish", "", &[" og ", " af ", " thi ", " dog ", " jeg ", " sig ", " blev ", " uden ", " sagde ", " dem "]),
+        ("Norwegian", "", &[" og ", " på ", " jeg ", " han ", " alle ", " ble ", " uten ", " sa "]),
+        ("Icelandic", "þ", &[" og ", " var "]),
+        ("Finnish", "", &[" että ", " hän ", " myös ", " sanoi ", " ovat ", " oli ", " sen ", " tämän ", " kanssa "]),
+        ("Estonian", "", &[" ütles ", " nende ", " tema ", " selle ", " ning ", " mitte ", " oli "]),
+        ("Italian", "", &[" che ", " gli ", " sono ", " disse ", " per ", " con ", " voi ", " loro "]),
+        ("Czech", "řěů", &[" je ", " jak ", " že ", " pro ", " vůli ", " pravil "]),
+        ("Slovak", "ľĺŕ", &[" sa ", " tom ", " lebo "]),
+        ("Slovenian", "", &[" in ", " ter ", " rekel ", " je ", " vse "]),
+        ("Croatian", "ć", &[" koji ", " reče ", " njega ", " je ", " sve ", " tome "]),
+        ("Polish", "łśźżćń", &[" nie ", " że ", " się ", " ich ", " dla ", " rzekł "]),
+        ("Hungarian", "őű", &[" és ", " hogy ", " nem ", " mert ", " azt ", " monda "]),
+        ("Romanian", "ăîșț", &[" și ", " este ", " pentru ", " care ", " lor "]),
+        ("Albanian", "ë", &[" dhe ", " në ", " të ", " për ", " sepse ", " ky ", " kjo "]),
+        ("Indonesian", "", &[" dan ", " yang ", " untuk ", " dengan ", " itu ", " akan ", " mereka "]),
+        ("Turkish", "ıığş", &[" ve ", " için ", " ile ", " dedi ", " olduğunu ", " kendisi "]),
+        ("Vietnamese", "", &[" và ", " của ", " được ", " không ", " đức ", " chúa ", " cùng ", " người "]),
+        ("Tagalog", "", &[" ang ", " ng ", " mga ", " ay ", " sa ", " kayo ", " ninyo "]),
+        ("Swahili", "", &[" kwa ", " wala ", " yule ", " mungu ", " yesu ", " kristo ", " bwana ", " maana "]),
+        ("Haitian", "èò", &[" nan ", " bondye ", " jezi ", " senyè ", " paske ", " lanmò ", " lanmou ", " pitit "]),
+    ];
+    let score = |letters: &str, words: &[&str]| -> (u32, u32) {
+        let w = words.iter().map(|w| text.matches(w).count() as u32).sum();
+        (text.chars().filter(|c| letters.contains(*c)).count() as u32 + w, w)
+    };
+    let (english, _) = score(LANGS[0].1, LANGS[0].2);
+    let mut best: Option<(&'static str, u32)> = None;
+    for (name, letters, words) in &LANGS[1..] {
+        let (s, w) = score(letters, words);
+        // Letters alone never win: alphabets collide (Vietnamese đ is Croatian, Welsh ô is Slovak).
+        if s >= 5 && w >= 6 && s > english && best.is_none_or(|(_, b)| s > b) {
+            best = Some((name, s));
+        }
+    }
+    best.map(|(name, _)| name)
+}
+
+/// Chinese Bibles written in romanization with tone digits ("hei2co1 san4"): many short
+/// lower-case syllables, each ending in a digit 1–6. Strong's numbers (G1492) do not count:
+/// their letters are capitals, or only one.
+fn romanized_chinese(html: &str) -> bool {
+    let (mut n, mut letters, mut tag) = (0, 0u32, false);
+    for ch in html.chars() {
+        match ch {
+            '<' => tag = true,
+            '>' => tag = false,
+            _ if tag => {}
+            '1'..='6' if (2..=6).contains(&letters) => {
+                n += 1;
+                letters = 0;
+            }
+            'a'..='z' => letters += 1,
+            _ => letters = 0,
+        }
+    }
+    n >= 30
 }
 
 /// Whether most of the letters outside markup are in a right-to-left script (Hebrew, Syriac, Arabic, …).
@@ -419,6 +663,61 @@ mod tests {
         assert!(is_rtl_text("בְּרֵאשִׁית<num>H7225</num> בָּרָא"));
         assert!(!is_rtl_text("In the beginning<num>H7225</num>"));
         assert!(!is_rtl_text("Βίβλος γενέσεως"));
+    }
+
+    #[test]
+    fn language_from_script() {
+        assert_eq!(detect_lang("亚伯拉罕的後裔，大卫的子孙"), Some("Chinese"));
+        assert_eq!(detect_lang("בְּרֵאשִׁית<num>H7225</num> בָּרָא"), Some("Hebrew & Aramaic"));
+        assert_eq!(detect_lang("Ἐν ἀρχῇ ἦν ὁ Λόγος"), Some("Greek"));
+        assert_eq!(detect_lang("In the beginning was the Word<num>G25</num>"), None);
+        assert_eq!(detect_lang("<p><red>said</red></p>"), None);
+        // An interlinear: the original's letters outnumber the English glosses.
+        assert_eq!(detect_lang("ἀρχῇ <gra>beginning</gra> λόγος <gra>word</gra> ἦν <gra>was</gra>"), Some("Greek"));
+        assert_eq!(detect_lang("इब्रानहम क वंशज दायूद क पुत्र"), Some("Hindi"));
+        assert_eq!(detect_lang("এই হল যীশু খ্রীষ্টের বংশ তালিকা"), Some("Bengali"));
+        assert_eq!(detect_lang("ஆபிராகாமுடைய வம்சாவளியை"), Some("Tamil"));
+        assert_eq!(detect_lang("مُحَمَّدٌ رَسُولُ اللَّهِ"), Some("Arabic"));
+        assert_eq!(detect_lang("ܟܬܒܐ ܕܒܪܝܬ ܫܡܝܢܐ ܘܐܪܥܐ"), Some("Syriac"));
+        assert_eq!(detect_lang("初にことばなるかみは"), Some("Japanese"));
+        assert_eq!(detect_lang("ᎤᏂᏣᏘᏃ ᏫᏚᎪᎲ ᎤᏌᎯᎸ ᎤᎿᎭᎷᏎᎢ"), Some("Cherokee"));
+    }
+
+    #[test]
+    fn language_from_cyrillic_letters() {
+        assert_eq!(detect_lang("В начало Бог създаде небето. А земята беше пуста и неустроена."), Some("Bulgarian"));
+        assert_eq!(detect_lang("В начале сотворил Бог небо и землю. Земля же была безвидна и пуста."), Some("Russian"));
+        assert_eq!(detect_lang("І сказав Бог: нехай буде світло. І сталося світло, і побачив Бог, що добре є."), Some("Ukrainian"));
+        assert_eq!(detect_lang("На пачатку стварыў Бог неба і зямлю. А зямля была нябачная і пустая."), Some("Belarusian"));
+        assert_eq!(detect_lang("У почетку створи Бог небо и земљу. Земља беше пуста; и нећу рећи више."), Some("Serbian"));
+        assert_eq!(detect_lang("Во почетокот Бог ги созда небото и земјата. А земјата беше празна, рекол ѓорѓија."), Some("Macedonian"));
+    }
+
+    #[test]
+    fn language_from_latin_words() {
+        let es = "En el principio creó Dios los cielos y la tierra. Y la tierra estaba desordenada y vacía, y las tinieblas estaban sobre la faz del abismo. Y el Espíritu de Dios se movía sobre la faz de las aguas. Y dijo Dios: Sea la luz; y fue la luz. Y vio Dios la luz, que era buena. Y apartó Dios la luz de las tinieblas.";
+        assert_eq!(detect_lang(es), Some("Spanish"));
+        let de = "Im Anfang schuf Gott den Himmel und die Erde. Und die Erde war wüst und leer; und es war finster auf der Tiefe. Und Gott sprach: Es werde Licht! und es ward Licht. Und Gott sah das Licht, dass es gut sei; und Gott sonderte das Licht von der Finsternis.";
+        assert_eq!(detect_lang(de), Some("German"));
+        let fr = "Au commencement Dieu créa les cieux et la terre. Et la terre était sans forme et vide; et les ténèbres étaient sur la face de l'abîme. Et Dieu dit: Que la lumière soit!";
+        assert_eq!(detect_lang(fr), Some("French"));
+        let la = "In principio creavit Deus caelum et terram. Terra autem erat inanis et vacua, et tenebrae erant super faciem abyssi. Et dixit Deus: Fiat lux, et facta est lux. Et vidit Deus lucem quod esset bona.";
+        assert_eq!(detect_lang(la), Some("Latin"));
+        // English stays None: it wins its own Bibles.
+        let en = "In the beginning God created the heaven and the earth. And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.";
+        assert_eq!(detect_lang(en), None);
+        // Strong's numbers are not tone digits.
+        assert_eq!(
+            detect_lang("In the beginning<num>G1492</num> was the word<num>H7225</num> and God<num>G2316</num> said<num>G2036</num>"),
+            None
+        );
+    }
+
+    #[test]
+    fn language_from_romanization() {
+        let jyutping =
+            "<p>hei2co1 san4 cong3zou6 tin1dei6 dei6 si6 hung1heoi1 wan4deon6 jyun4jan6 seoi1 mong6 wai2fat1 gwai3</p>".repeat(4);
+        assert_eq!(detect_lang(&jyutping), Some("Chinese"));
     }
 
     #[test]

@@ -21,6 +21,8 @@ pub struct FileTrack {
     pub genre: String,
     pub album: String,
     pub duration: f64,
+    /// Year of the recording, 0 when the file's tags don't say.
+    pub year: u32,
 }
 
 #[derive(Serialize, Default)]
@@ -78,6 +80,7 @@ fn track(p: &Path) -> FileTrack {
         genre: String::new(),
         album: String::new(),
         duration: 0.0,
+        year: 0,
     };
     // A file whose tags can't be read is still listed, by its name.
     let Ok(f) = lofty::read_from_path(p) else { return t };
@@ -90,6 +93,7 @@ fn track(p: &Path) -> FileTrack {
         t.artist = s(tag.artist());
         t.genre = s(tag.genre());
         t.album = s(tag.album());
+        t.year = tag.date().map(|d| d.year as u32).unwrap_or(0);
     }
     t
 }

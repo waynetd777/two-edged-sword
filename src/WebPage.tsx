@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { isDark } from "./dom";
 import { Icon } from "./icons";
+import { t } from "./i18n";
 import { onlineDevotionals } from "./plans";
 import { ReadingColumnTopbar, useEscExitsFocus } from "./ReadingColumn";
 import { useListenKey, usePlayer } from "./speech";
@@ -64,10 +65,12 @@ export function InvertButton({ id }: { id: string }) {
     <button
       className={`ibtn ${on ? "on" : ""}`}
       type="button"
-      aria-label="Dark page"
+      aria-label={t("Dark page")}
       aria-pressed={on}
       title={
-        on ? "Inverted to look dark: click to show the page as the site made it" : "As the site made it: click to invert it to look dark"
+        on
+          ? t("Inverted to look dark: click to show the page as the site made it")
+          : t("As the site made it: click to invert it to look dark")
       }
       onClick={() => app.set({ webInvert: { ...app.settings.webInvert, [id]: !on } })}
     >
@@ -147,7 +150,7 @@ export function WebPage({ focus, setFocus }: { focus: boolean; setFocus: (f: boo
   const invert = dark && inverts(app.settings, doc.module);
   const listen = () => {
     if (reading) return player.toggle();
-    if (!picking) app.toast("Click where you want the reading to start");
+    if (!picking) app.toast(t("Click where you want the reading to start"));
     setPicking(!picking);
   };
   useListenKey(listen);
@@ -214,28 +217,34 @@ export function WebPage({ focus, setFocus }: { focus: boolean; setFocus: (f: boo
       <button
         className={`ibtn ${picking || reading ? "on" : ""}`}
         type="button"
-        aria-label="Listen"
+        aria-label={t("Listen")}
         aria-pressed={picking || reading}
         title={shortcut(
           reading
-            ? "Pause or carry on reading (Space · ⌘P)"
+            ? t("Pause or carry on reading (Space · ⌘P)")
             : picking
-              ? "Click the page where reading should start · esc to cancel"
-              : "Listen: then click the page where reading should start (⌘P)",
+              ? t("Click the page where reading should start · esc to cancel")
+              : t("Listen: then click the page where reading should start (⌘P)"),
         )}
         onClick={listen}
       >
         <Icon name="speaker" />
       </button>
       <InvertButton id={doc.module} />
-      <button className="ibtn" type="button" aria-label="Reload" title="Reload the page" onClick={() => setReload((n) => n + 1)}>
+      <button className="ibtn" type="button" aria-label={t("Reload")} title={t("Reload the page")} onClick={() => setReload((n) => n + 1)}>
         <Icon name="refresh" />
       </button>
-      <button className="ibtn" type="button" aria-label="Open in window" title="Open in a window of its own" onClick={openWindow}>
+      <button className="ibtn" type="button" aria-label={t("Open in window")} title={t("Open in a window of its own")} onClick={openWindow}>
         <Icon name="export" />
       </button>
       {!focus && (
-        <button className="ibtn" type="button" aria-label="Focus mode" title={shortcut("Focus mode (⌘.)")} onClick={() => setFocus(true)}>
+        <button
+          className="ibtn"
+          type="button"
+          aria-label={t("Focus mode")}
+          title={shortcut(t("Focus mode (⌘.)"))}
+          onClick={() => setFocus(true)}
+        >
           <Icon name="focus" />
         </button>
       )}
@@ -249,7 +258,7 @@ export function WebPage({ focus, setFocus }: { focus: boolean; setFocus: (f: boo
         style={{ display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, padding: focus ? "0 10% 0" : "0 40px 0 36px" }}
       >
         <div style={{ padding: "18px 0 14px" }}>
-          <div className="label">Online devotional</div>
+          <div className="label">{t("Online devotional")}</div>
           <h1 data-quiet-anchor style={{ margin: "6px 0 0", font: "500 30px/1.15 var(--display)" }}>
             {doc.title}
           </h1>
@@ -280,7 +289,7 @@ export function WebPage({ focus, setFocus }: { focus: boolean; setFocus: (f: boo
           {loaded !== `${url}#${reload}` && (
             <div
               role="status"
-              aria-label={`Loading ${doc.title}`}
+              aria-label={t("Loading {title}", { title: doc.title })}
               style={{
                 position: "absolute",
                 inset: 0,
@@ -293,7 +302,7 @@ export function WebPage({ focus, setFocus }: { focus: boolean; setFocus: (f: boo
               }}
             >
               <span className="spinner" style={{ width: 28, height: 28, borderWidth: 3 }} />
-              <span className="n">Loading {doc.title}…</span>
+              <span className="n">{t("Loading {title}…", { title: doc.title })}</span>
             </div>
           )}
         </div>

@@ -25,6 +25,7 @@ import { NoVoiceHost, PlayerProvider, usePlayer } from "./speech";
 import { runScene } from "./scene";
 import { AppProvider, READ_SIZE, useApp } from "./state";
 import { useKeepAwake } from "./awake";
+import { t } from "./i18n";
 import { playingOurs, useMusicState, useOurSongs } from "./music";
 import { listen } from "@tauri-apps/api/event";
 import { useIdlePointer } from "./pointer";
@@ -186,10 +187,13 @@ function Screens() {
     return (
       <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: 40 }} className="drag">
         <div className="card" style={{ maxWidth: 520, padding: 28, display: "flex", flexDirection: "column", gap: 10 }}>
-          <h1 style={{ margin: 0, font: "500 28px var(--display)" }}>No Bibles found</h1>
+          <h1 style={{ margin: 0, font: "500 28px var(--display)" }}>{t("No Bibles found")}</h1>
           <p style={{ margin: 0, color: "var(--muted)" }}>
-            Two-edged Sword reads Bibles and books from these folders. Copy a module into the first
-            {isMac ? ", or download one in e-Sword X," : ""} then press Rescan.
+            {isMac
+              ? t(
+                  "Two-edged Sword reads Bibles and books from these folders. Copy a module into the first, or download one in e-Sword X, then press Rescan.",
+                )
+              : t("Two-edged Sword reads Bibles and books from these folders. Copy a module into the first then press Rescan.")}
           </p>
           {app.lib.dirs.map((d) => (
             <code key={d.source} style={{ fontSize: 12, color: "var(--muted)" }}>
@@ -202,10 +206,10 @@ function Screens() {
               type="button"
               onClick={() => {
                 setRescanError(null);
-                app.rescan().catch((e) => setRescanError(`Couldn't rescan: ${e}`));
+                app.rescan().catch((e) => setRescanError(t("Couldn't rescan: {error}", { error: String(e) })));
               }}
             >
-              Rescan
+              {t("Rescan")}
             </button>
           </div>
           {rescanError && <p style={{ margin: 0, color: "var(--muted)" }}>{rescanError}</p>}
@@ -243,7 +247,7 @@ function Screens() {
           {app.toastMsg}
           {app.toastUndo && (
             <button type="button" className="toastundo" onClick={app.toastUndo}>
-              Undo
+              {t("Undo")}
             </button>
           )}
         </div>

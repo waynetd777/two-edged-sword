@@ -3,13 +3,16 @@
 
 // Rendering e-Sword's HTML. Modules use ordinary tags plus their own: <red> (words of Jesus),
 // <num>G25</num> (Strong's number for the words before it), <grk>, <heb>, <lat>, <ref>Joh 3:16</ref>
-// and <blu>. Text is never injected as HTML: it is parsed and rebuilt as React elements, so a
-// module can only produce the tags listed here.
+// and <blu>; concordance dictionaries escape theirs (&lt;R r="1_16:10"/&gt;, <MT>, <M>, <RL>), which
+// unmaskTags turns back into elements. Text is never injected as HTML: it is parsed and rebuilt as
+// React elements, so a module can only produce the tags handled below.
 
 import { Fragment, ReactNode } from "react";
 import { findBook, parseRef, Ref } from "./bible";
 import { api } from "./api";
+import { fmtRefUI } from "./booknames";
 import { escHtml } from "./dom";
+import { t } from "./i18n";
 import { imagePlaces, MapPicture, Place } from "./MapPlaces";
 
 const parser = new DOMParser();
@@ -56,6 +59,57 @@ function leadingTopic(s: string, topic: (n: string) => string | undefined): { te
   return undefined;
 }
 
+// e-Sword X's concordance-style dictionaries (the NHEB's) store their reference lists escaped,
+// quotes included: &lt;MT t=&quot;bbl&quot;&gt;Bible&lt;/MT&gt;: &lt;M&gt;NHEB&lt;/M&gt; &lt;RL&gt;
+// &lt;R r=&quot;1_16:10&quot; /&gt;Gen_16:10 … Unmask only those four tags — everything else stays
+// text — so they parse as elements and the walk below decides what they render as, exactly as for
+// unescaped modules. A self-closing tag gets a real end tag: HTML ignores the slash on unknown
+// elements, and an unclosed <R> would swallow the rest of the paragraph.
+// Some dictionaries (the Cyclopædia's, Fausset's, Hastings') store their whole article HTML one
+// escape level too deep: <p>&lt;p&gt;&lt;span style=&quot;…&quot;&gt;…&lt;/p&gt;</p>. Decode a
+// level when an entry carries two or more escaped tags — enough markup to be markup, while a
+// stray &lt; in prose stays text. Self-closing tags get real end tags, as HTML ignores the slash
+// on unknown elements. &amp; decodes last, so double-escaped text (&amp;lt;) lands back as text.
+const ESCAPED_TAG = /&lt;\/?[a-zA-Z][a-zA-Z0-9]*(?:\s|&gt;|\/)/gi;
+const decodeOnce = (html: string) =>
+  html
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)\s*\/>/g, "<$1$2></$1>");
+// A few modules (the Vulgate Gloss, Matthew Henry's) store the whole entry a level deeper still:
+// &amp;lt;p&amp;gt;, &amp;amp;#224;, "&amp;amp;c." for "&c.". Drop the extra &amp; once or twice
+// wherever one is followed by an entity, so they land back as text and characters; a plain
+// &amp; in prose ("Tom &amp; Jerry") is not an entity and stays untouched.
+const DBL_ESC = /&amp;(?:[a-z]+|#\d+|#x[0-9a-f]+);/i;
+const unescapeHtml = (html: string) => {
+  let h = (html.match(ESCAPED_TAG)?.length ?? 0) >= 2 ? decodeOnce(html) : html;
+  for (let i = 0; i < 2 && DBL_ESC.test(h); i++) h = h.replace(/&amp;/g, "&");
+  return h;
+};
+
+const ESC_TAGS = /&lt;(\/?)(MT|M|RL|R)((?:\s(?:[^&]|&(?!gt;))*?)?)(\/?)&gt;/gi;
+const unmaskTags = (html: string) =>
+  html.replace(ESC_TAGS, (_all, close: string, name: string, attrs: string, selfClose: string) => {
+    const a = (attrs || "").replace(/&quot;/g, '"');
+    if (close) return `</${name}>`;
+    return selfClose ? `<${name}${a}></${name}>` : `<${name}${a}>`;
+  });
+
+/** `<R r="1_16:10"/>Gen_16:10` — the label sits after the empty tag; move it inside. */
+function mergeConcordance(body: Element) {
+  for (const el of Array.from(body.querySelectorAll("r[r]"))) {
+    if (el.textContent?.trim()) continue;
+    const next = el.nextSibling;
+    if (!next || next.nodeType !== Node.TEXT_NODE) continue;
+    const m = (next.textContent || "").match(/^\s*([A-Za-z0-9]+_\d+(?::\d+)?(?:-\d+)?)/);
+    if (!m) continue;
+    el.textContent = m[1];
+    next.textContent = (next.textContent || "").slice(m[0].length);
+  }
+}
+
 /** "Joh 3:16", "Joh 3:16-18", "2Co 5:19-21", or a bare "3:16" after a book in the same list. */
 function parseEswordRef(text: string, lastBook?: number): Ref | undefined {
   const t = text.trim().replace(/[.;,]$/, "");
@@ -86,7 +140,13 @@ const NOTE_MARK = /<not>[^<]*<\/not>/gi;
 
 /** A module's HTML as plain text, its whitespace collapsed. */
 export const htmlText = (html: string) =>
-  fixC1(parse(html.replace(NOTE_MARK, "").replace(/<(?:br|\/p|\/h\d|\/div)\b[^>]*>/gi, "$& ")).textContent || "")
+  fixC1(
+    parse(
+      unmaskTags(unescapeHtml(html))
+        .replace(NOTE_MARK, "")
+        .replace(/<(?:br|\/p|\/h\d|\/div)\b[^>]*>/gi, "$& "),
+    ).textContent || "",
+  )
     .replace(/\s+/g, " ")
     .trim();
 
@@ -120,10 +180,53 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
   let lastBook: number | undefined;
   let noteChain = false; // "see notes on A; B": B is a note too
   let key = 0;
+  // Bare e-Sword reference tokens in plain text ("Gen_16:10", "1Sa_13:5-7"): the concordance
+  // dictionaries that store no markup at all (the JPSCB's .dctx) keep their references this way.
+  const BARE_REF = /\b[1-3]?[A-Za-z]{2,15}_\d+(?::\d+)?(?:-\d+)?\b/g;
+  const linkifyRefs = (text: string): ReactNode => {
+    const out: ReactNode[] = [];
+    let last = 0;
+    for (const m of text.matchAll(BARE_REF)) {
+      const r = parseEswordRef(m[0].replace(/_/g, " "), lastBook);
+      if (!r || !opts.onRef) continue;
+      lastBook = r.book;
+      const label = fmtRefUI(r);
+      if (m.index > last) out.push(text.slice(last, m.index));
+      out.push(
+        <a
+          key={key++}
+          className="ref"
+          title={label}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            opts.onRef!(r, label);
+          }}
+          onMouseEnter={(e) => opts.onRefHover?.(r, e.currentTarget)}
+          onMouseLeave={() => opts.onRefHover?.(null, null)}
+        >
+          {label}
+        </a>,
+      );
+      last = m.index + m[0].length;
+    }
+    if (!out.length) return text;
+    if (last < text.length) out.push(text.slice(last));
+    return out;
+  };
+  // Linkify plain strings, including the plain parts left between "see also" links.
+  const withRefs = (x: ReactNode): ReactNode =>
+    typeof x === "string"
+      ? linkifyRefs(x)
+      : Array.isArray(x)
+        ? x.map((n, i) => (typeof n === "string" ? <Fragment key={`s${i}`}>{linkifyRefs(n)}</Fragment> : n))
+        : x;
+  let inAnchor = false;
   const walk = (node: Node): ReactNode => {
     if (node.nodeType === Node.TEXT_NODE) {
       const t = fixC1(node.textContent || "");
-      return opts.topic && opts.onTopic ? linkSees(t) : t;
+      const seen = opts.topic && opts.onTopic ? linkSees(t) : t;
+      return opts.onRef && !inAnchor ? withRefs(seen) : seen;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
     const el = node as Element;
@@ -140,6 +243,14 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
           </p>
         );
       }
+      case "h1":
+      case "h2":
+      case "h3":
+      case "h4":
+      case "h5":
+      case "h6":
+        // A dictionary or commentary heading: shown as one, not as a plain paragraph.
+        return <p className="dhead">{kids()}</p>;
       case "b":
       case "strong":
         return seeTarget(el) ?? <b>{kids()}</b>;
@@ -245,9 +356,11 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
       case "ref": {
         const text = el.textContent || "";
         // v="Joh 19:39": the whole reference, when the text shows only part of it ("19:39").
-        const r = parseEswordRef(el.getAttribute("v") || text, lastBook);
+        // Underscored text ("Gen_16:10") parses too, and shows as the formatted reference.
+        const r = parseEswordRef((el.getAttribute("v") || text).replace(/_/g, " "), lastBook);
         if (r) lastBook = r.book;
         if (!r || !opts.onRef) return <span>{text}</span>;
+        const label = /_/.test(text) ? fmtRefUI(r) : text;
         if (opts.onNote) {
           const before = el.previousSibling?.nodeType === Node.TEXT_NODE ? el.previousSibling.textContent || "" : "";
           const after = el.nextSibling?.nodeType === Node.TEXT_NODE ? el.nextSibling.textContent || "" : "";
@@ -256,7 +369,7 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
             return (
               <a
                 className="ref"
-                title="Open this commentary's note"
+                title={t("Open this commentary's note")}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -265,7 +378,7 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
                 onMouseEnter={(e) => opts.onRefHover?.(r, e.currentTarget)}
                 onMouseLeave={() => opts.onRefHover?.(null, null)}
               >
-                {text}
+                {label}
               </a>
             );
           }
@@ -276,14 +389,52 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              opts.onRef!(r, text);
+              opts.onRef!(r, label);
             }}
             onMouseEnter={(e) => opts.onRefHover?.(r, e.currentTarget)}
             onMouseLeave={() => opts.onRefHover?.(null, null)}
           >
-            {text}
+            {label}
           </a>
         );
+      }
+      case "mt":
+      case "m":
+      case "rl":
+        return kids();
+      case "r": {
+        // A concordance reference: r="1_16:10" is book 1 (Genesis), 16:10; the label was folded in.
+        const raw = el.getAttribute("r") || "";
+        const m = raw.match(/^(\d+)_(\d+):(\d+)(?:-(\d+))?$/);
+        const text = (el.textContent || "").trim();
+        const r = m
+          ? { book: +m[1], chapter: +m[2], verse: +m[3], to: m[4] ? +m[4] : undefined }
+          : parseEswordRef(text.replace(/_/g, " ") || raw.replace(/_/g, " "), lastBook);
+        if (r) lastBook = r.book;
+        const label = r ? fmtRefUI(r) : text || raw.replace(/_/g, " ");
+        if (!r || !opts.onRef) return <span>{label}</span>;
+        return (
+          <a
+            className="ref"
+            title={fmtRefUI(r)}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              opts.onRef!(r, label);
+            }}
+            onMouseEnter={(e) => opts.onRefHover?.(r, e.currentTarget)}
+            onMouseLeave={() => opts.onRefHover?.(null, null)}
+          >
+            {label}
+          </a>
+        );
+      }
+      case "a": {
+        // A module's own link: don't re-linkify its text.
+        inAnchor = true;
+        const inner = kids();
+        inAnchor = false;
+        return <>{inner}</>;
       }
       default:
         return <>{kids()}</>;
@@ -293,7 +444,7 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
     <a
       key={key++}
       className="ref"
-      title={`Open ${topic}`}
+      title={t("Open {name}", { name: topic })}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -341,7 +492,9 @@ export function renderHtml(html: string, opts: RenderOpts = {}): ReactNode {
     const t = opts.topic(name);
     return t ? link(el.textContent || name, t) : undefined;
   };
-  return Array.from(parse(html).childNodes).map((c) => <Fragment key={key++}>{walk(c)}</Fragment>);
+  const body = parse(unmaskTags(unescapeHtml(html)));
+  mergeConcordance(body);
+  return Array.from(body.childNodes).map((c) => <Fragment key={key++}>{walk(c)}</Fragment>);
 }
 
 const BLOCK = new Set(["p", "table", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "blockquote", "center", "hr"]);
@@ -369,7 +522,7 @@ export function isTitlePara(seg: string | undefined, title: string): boolean {
 }
 
 export function docSegments(html: string): string[] {
-  let root: Element = parse(html);
+  let root: Element = parse(unescapeHtml(html));
   const meaningful = (n: Node) => n.nodeType === Node.ELEMENT_NODE || (n.textContent || "").trim() !== "";
   for (;;) {
     const kids = Array.from(root.childNodes).filter(meaningful);
@@ -458,7 +611,7 @@ export function wordRangeAt(el: Element, char: number): Range | null {
 
 /** Plain text of e-Sword HTML (Strong's numbers dropped). */
 export function plainText(html: string): string {
-  const body = parse(html);
+  const body = parse(unmaskTags(unescapeHtml(html)));
   body.querySelectorAll("num, not").forEach((n) => n.remove());
   body.querySelectorAll("sup").forEach((n) => {
     if (/^[()]$/.test(n.textContent || "")) n.remove();
@@ -500,7 +653,7 @@ export interface Token {
 export function variantSource(info: string): string {
   if (/Scrivener/i.test(info)) return "Scrivener 1894";
   if (/Nestle|UBS/i.test(info)) return "NA27/UBS4";
-  return "another edition";
+  return t("another edition");
 }
 
 /** INT+'s edition markers. */
@@ -534,6 +687,9 @@ export const isOriginal = (text: string) => ORIGINAL.test(text);
  * Peshitta+ (tools/syriac) and the Latin+ Bibles (tools/latin) do the same, without numbers.
  */
 export function tokenize(html: string): Token[] {
+  // Some Bibles store their markup one escape level too deep (&lt;red&gt;, &lt;i&gt;), like the
+  // dictionaries above; decode it here too, so the reader shows the text, not the tags.
+  html = unescapeHtml(html);
   const out: Token[] = [];
   const interlinear = /<tvm>/i.test(html);
   /** The last original-language word so far: glosses and codes after it belong to it. */

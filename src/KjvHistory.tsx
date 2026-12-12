@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AskPanel } from "./Ask";
 import { useAssistant } from "./assistant";
+import { t } from "./i18n";
 import { Icon } from "./icons";
 import { Topbar } from "./Shell";
 import { useApp } from "./state";
@@ -45,13 +46,13 @@ function CompareButtons(p: { s: Source; bibles: Bib[]; onCompare: (ids: string[]
       {can.map(({ x, m, mine }) => (
         <button key={x.id} className="btn primary ks-compare" type="button" onClick={() => p.onCompare([m.id, mine.id])}>
           <Icon name="compare" size={13} />
-          Compare with {the(x.name)}
+          {t("Compare with {name}", { name: the(x.name) })}
         </button>
       ))}
     </div>
   ) : (
     <p style={{ margin: "4px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "var(--muted)" }}>
-      With it and {targets.map((x) => the(x.name)).join(" or ")} in your library, compare them here.
+      {t("With it and {names} in your library, compare them here.", { names: targets.map((x) => the(x.name)).join(" or ") })}
     </p>
   );
 }
@@ -194,8 +195,8 @@ export function KjvHistoryScreen() {
           <button
             className="ibtn"
             type="button"
-            aria-label={`About ${s.name}`}
-            title="About"
+            aria-label={t("About {name}", { name: s.name })}
+            title={t("About")}
             style={{ width: 20, height: 20, flexShrink: 0, margin: "-2px -6px 0 0" }}
             onClick={(e) => {
               e.stopPropagation();
@@ -208,7 +209,7 @@ export function KjvHistoryScreen() {
         <span className="n" style={{ fontSize: 11.5, display: "flex", alignItems: "center", gap: 6 }}>
           {s.date}
           {s.nt && (
-            <span className="ks-nt" title={`New Testament: ${NT_TEXT[s.nt]}`}>
+            <span className="ks-nt" title={t("New Testament: {text}", { text: NT_TEXT[s.nt] })}>
               {s.nt}
             </span>
           )}
@@ -228,7 +229,7 @@ export function KjvHistoryScreen() {
                     key={m.id}
                     type="button"
                     className="ks-chip ks-chip-have"
-                    title={`Read ${m.title}${covTip(m)}`}
+                    title={t("Read {title}", { title: `${m.title}${covTip(m)}` })}
                     onClick={() => open(m)}
                   >
                     {i === 0 && <Icon name="check" size={11} />}
@@ -240,22 +241,29 @@ export function KjvHistoryScreen() {
                     key={m.id}
                     type="button"
                     className={`ks-chip ${kind === "closest" ? "ks-chip-near" : "ks-chip-rel"}`}
-                    title={`${kind === "closest" ? "Closest" : "Related"}: ${m.title}${covTip(m)}`}
+                    title={
+                      kind === "closest"
+                        ? t("Closest: {title}", { title: `${m.title}${covTip(m)}` })
+                        : t("Related: {title}", { title: `${m.title}${covTip(m)}` })
+                    }
                     onClick={() => open(m)}
                   >
-                    {i === 0 ? (kind === "closest" ? "Closest: " : "Related: ") : ""}
+                    {i === 0 ? (kind === "closest" ? `${t("Closest")}: ` : `${t("Related")}: `) : ""}
                     {label}
                   </button>
                 );
               })}
               {apo[row[0].m.id] && (
-                <span className="ks-apo" title={`Apocrypha in ${row[0].m.abbrev}: ${apo[row[0].m.id].join(", ")}`}>
+                <span
+                  className="ks-apo"
+                  title={t("Apocrypha in {bible}: {books}", { bible: row[0].m.abbrev, books: apo[row[0].m.id].join(", ") })}
+                >
                   A
                 </span>
               )}
             </div>
           ))}
-          {!have.length && !near.length && <span className="ks-chip">Not in library</span>}
+          {!have.length && !near.length && <span className="ks-chip">{t("Not in library")}</span>}
           {/* Side by side in Compare with what it came from, and with the KJV. */}
           {comparable(s, bibles).length > 0 && (
             // As wide as the card the rest makes, wrapping, so the chips don't widen it.
@@ -265,14 +273,14 @@ export function KjvHistoryScreen() {
                   key={x.id}
                   type="button"
                   className="ks-chip ks-chip-cmp"
-                  title={`Compare ${mine.abbrev} with ${the(x.name)} (${m.abbrev}), side by side`}
+                  title={t("Compare {a} with {name} ({b}), side by side", { a: mine.abbrev, name: the(x.name), b: m.abbrev })}
                   onClick={(e) => {
                     e.stopPropagation();
                     app.compareWith([m.id, mine.id]);
                   }}
                 >
                   <Icon name="compare" size={11} />
-                  vs {m.abbrev}
+                  {t("vs {name}", { name: m.abbrev })}
                 </button>
               ))}
             </div>
@@ -302,11 +310,11 @@ export function KjvHistoryScreen() {
             <button
               className={`btn ${asking ? "on" : ""}`}
               type="button"
-              title="Ask about the KJV's history and sources"
+              title={t("Ask about the KJV's history and sources")}
               onClick={() => setAsking(!asking)}
             >
               <Icon name="chat" />
-              Ask
+              {t("Ask")}
             </button>
           )
         }
@@ -322,11 +330,11 @@ export function KjvHistoryScreen() {
         <div className="scroll" style={{ overflow: "auto" }}>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 12, padding: "20px 28px 0", flexWrap: "wrap" }}>
             <div style={{ flexGrow: 1, minWidth: 320 }}>
-              <div className="seg" role="tablist" aria-label="View" style={{ marginBottom: 12 }}>
+              <div className="seg" role="tablist" aria-label={t("View")} style={{ marginBottom: 12 }}>
                 {(
                   [
-                    ["before", "Before the KJV"],
-                    ["after", "After the KJV"],
+                    ["before", t("Before the KJV")],
+                    ["after", t("After the KJV")],
                   ] as [View, string][]
                 ).map(([v, label]) => (
                   <button
@@ -346,51 +354,48 @@ export function KjvHistoryScreen() {
                 ))}
               </div>
               <h1 style={{ margin: 0, font: "500 30px/1.1 var(--display)" }}>
-                {view === "before" ? "Where the King James Version came from" : "The English Bibles since the King James"}
+                {view === "before" ? t("Where the King James Version came from") : t("The English Bibles since the King James")}
               </h1>
               <div className="hint" style={{ fontSize: 12.5, marginTop: 6 }}>
-                {view === "before" ? (
-                  <>
-                    The translators worked from printed editions, each resting on manuscript traditions. {haveCount} of {ALL.length} are in
-                    your library, and the closest equivalent of {nearCount} more. Hover a card for its line of descent; click a chip to read
-                    it, or a “vs” chip to compare two side by side.
-                  </>
-                ) : (
-                  <>
-                    By family, oldest on the left; each line runs from a Bible to one revised from it. {laterCount} of {LATER.length} are in
-                    your library. Hover a card for its line of descent; click a chip to read it, or a “vs” chip to compare two side by side.
-                  </>
-                )}
+                {view === "before"
+                  ? t(
+                      "The translators worked from printed editions, each resting on manuscript traditions. {have} of {total} are in your library, and the closest equivalent of {near} more. Hover a card for its line of descent; click a chip to read it, or a “vs” chip to compare two side by side.",
+                      { have: haveCount, total: ALL.length, near: nearCount },
+                    )
+                  : t(
+                      "By family, oldest on the left; each line runs from a Bible to one revised from it. {have} of {total} are in your library. Hover a card for its line of descent; click a chip to read it, or a “vs” chip to compare two side by side.",
+                      { have: laterCount, total: LATER.length },
+                    )}
               </div>
             </div>
             <span className="ks-chip ks-chip-have" style={{ cursor: "default" }}>
-              In library
+              {t("In library")}
             </span>
             {view === "before" && (
               <>
                 <span className="ks-chip ks-chip-near" style={{ cursor: "default" }}>
-                  Closest
+                  {t("Closest")}
                 </span>
                 <span className="ks-chip ks-chip-rel" style={{ cursor: "default" }}>
-                  Related
+                  {t("Related")}
                 </span>
               </>
             )}
             <span className="ks-chip" style={{ cursor: "default" }}>
-              Not in library
+              {t("Not in library")}
             </span>
             {view === "before" ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                 <span className="ks-apo" style={{ cursor: "default" }}>
                   A
                 </span>
-                <span className="n">Has the Apocrypha (hover for which)</span>
+                <span className="n">{t("Has the Apocrypha (hover for which)")}</span>
               </span>
             ) : (
               (["TR", "MT", "CT"] as const).map((k) => (
                 <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5 }} title={NT_TEXT[k]}>
                   <span className="ks-nt">{k}</span>
-                  <span className="n">{{ TR: "Textus Receptus", MT: "Majority Text", CT: "Critical text" }[k]}</span>
+                  <span className="n">{{ TR: t("Textus Receptus"), MT: t("Majority Text"), CT: t("Critical text") }[k]}</span>
                 </span>
               ))
             )}
@@ -473,9 +478,9 @@ export function KjvHistoryScreen() {
         </div>
         {asking && canAsk && (
           <aside
-            aria-label="Ask"
+            aria-label={t("Ask")}
             style={{
-              borderLeft: "1px solid var(--border)",
+              borderInlineStart: "1px solid var(--border)",
               background: "var(--panel)",
               display: "flex",
               flexDirection: "column",
@@ -484,10 +489,10 @@ export function KjvHistoryScreen() {
           >
             <AskPanel
               full
-              source="KJV history"
+              source={t("KJV history")}
               about="Where the KJV came from"
               context={() => historySummary(bibles)}
-              hint="The diagram's history and your library's sources go with the question."
+              hint={t("The diagram's history and your library's sources go with the question.")}
               suggestions={[
                 "Summarise how the KJV came to be",
                 "Why did the translators follow the Bishops' Bible?",
@@ -509,7 +514,7 @@ export function KjvHistoryScreen() {
             </div>
             <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>{about.s.note}</p>
             <span className="label" style={{ marginTop: 4 }}>
-              {about.s.id === "kjv" ? "The text" : "For the KJV"}
+              {about.s.id === "kjv" ? t("The text") : t("For the KJV")}
             </span>
             <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }}>{about.s.kjv}</p>
             {about.near && about.s.nearNote && (

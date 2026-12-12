@@ -5,9 +5,11 @@
 // each dot and name that rings the dot on hover, and, on a click, a card of the place's verses.
 
 import { CSSProperties, useMemo, useState } from "react";
-import { fmtRef, parseRef, Ref } from "./bible";
+import { parseRef, Ref } from "./bible";
 import { markClear } from "./esword";
+import { pn, t } from "./i18n";
 import { Popover } from "./ui";
+import { fmtRefUI } from "./booknames";
 
 export interface Place {
   name: string;
@@ -97,7 +99,7 @@ export function PlaceSpots({
             className={`map-spot${hover === i || same(p, picked) ? " on" : ""}`}
             data-spot={i}
             style={dot}
-            aria-label={p.sure ? p.name : `${p.name} (site uncertain)`}
+            aria-label={p.sure ? p.name : t("{name} (site uncertain)", { name: p.name })}
             {...props(p, i)}
           />
           {l && (
@@ -181,8 +183,8 @@ export function PlacePopover({
       <div style={{ padding: "12px 14px" }}>
         <div style={{ font: "500 17px/1.25 var(--display)" }}>{place.name}</div>
         <div className="n" style={{ marginBottom: 8 }}>
-          {place.sure ? "" : "Site uncertain · "}
-          {place.refs.length === 1 ? "1 verse" : `${place.refs.length} verses`}
+          {place.sure ? "" : `${t("Site uncertain")} · `}
+          {pn(place.refs.length, "{n} verse", "{n} verses")}
         </div>
         {books.map((rs) => (
           <div key={rs[0].book} style={{ font: "400 13px/1.6 var(--ui)" }}>
@@ -198,7 +200,7 @@ export function PlacePopover({
                   onMouseEnter={(e) => onRefHover?.(r, e.currentTarget)}
                   onMouseLeave={() => onRefHover?.(null, null)}
                 >
-                  {i === 0 ? fmtRef(r) : fmtRef(r).replace(/^.* (?=\d+:)/, "")}
+                  {i === 0 ? fmtRefUI(r) : fmtRefUI(r).replace(/^.* (?=\d+:)/, "")}
                 </a>
               </span>
             ))}

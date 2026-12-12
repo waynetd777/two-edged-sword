@@ -1,0 +1,27 @@
+attr	src/QuietSteps.tsx	https://…
+jsx	src/Ask.tsx	Promise
+jsx	src/DocReader.tsx	Array.from(h.matchAll(/
+jsx	src/DocReader.tsx	esc
+jsx	src/DocReader.tsx	plainText(h.replace(/
+jsx	src/JournalPickers.tsx	Promise
+jsx	src/Library.tsx	e-Sword X
+jsx	src/Palette.tsx	esc
+jsx	src/Palette.tsx	nicodemus
+jsx	src/PlansScreen.tsx	b.n
+jsx	src/PlansScreen.tsx	i
+jsx	src/PrayerBoard.tsx	Promise
+jsx	src/PrayerBoard.tsx	board.current?.querySelector
+jsx	src/QuietSteps.tsx	onChange(n
+jsx	src/QuietTime.tsx	i
+jsx	src/Read.tsx	b
+jsx	src/Read.tsx	esc
+jsx	src/Read.tsx	new Map
+jsx	src/ReaderTools.tsx	space
+jsx	src/ReadingColumn.tsx	esc
+jsx	src/WordStudy.tsx	l.html.match(/
+jsx	src/esword.tsx	Promise
+jsx	src/speech.tsx	Promise
+jsx	src/state.tsx	Array.from(document.querySelectorAll
+jsx	src/state.tsx	Promise
+jsx	src/state.tsx	Record
+jsx	src/ui.tsx	void): Promise

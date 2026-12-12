@@ -5,8 +5,9 @@ import { compareForm, diffWords } from "./study";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Verse } from "./api";
 import { AskPanel, useAskOpener, withheld } from "./Ask";
-import { apocryphaName, book, BookSizes, fmtRef, isApocrypha, Ref, stepChapter } from "./bible";
+import { apocryphaName, BookSizes, fmtRef, isApocrypha, Ref, stepChapter } from "./bible";
 import { plainText, Token, tokenize } from "./esword";
+import { t } from "./i18n";
 import { Icon } from "./icons";
 import { VerseText, WordPick } from "./Read";
 import { useListenKey, usePlayer } from "./speech";
@@ -15,6 +16,7 @@ import { useApp } from "./state";
 import { ApoPill, bibleSizes, Popover, RefPicker, scrollToThird, SearchList, SideNav, Switch } from "./ui";
 import { WordLookup } from "./WordLookup";
 import { useAssistant } from "./assistant";
+import { bookName } from "./booknames";
 
 /** A verse in one column; drawn again only when its props change (not for every word read aloud elsewhere). */
 const Marked = memo(function Marked({
@@ -254,15 +256,15 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
       </Topbar>
       <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "14px 28px 12px" }}>
         <h1 style={{ margin: 0, font: "500 30px/1 var(--display)" }}>
-          {book(loc.book).name} {loc.chapter}
+          {bookName(loc.book)} {loc.chapter}
         </h1>
         {isApocrypha(loc.book, loc.chapter) && <ApoPill title={apocryphaName(loc.book, loc.chapter)} />}
-        <div style={{ display: "flex", alignItems: "center", gap: 14, marginLeft: "auto" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginInlineStart: "auto" }}>
           <Switch on={diff} onChange={setDiff}>
-            Highlight differences
+            {t("Highlight differences")}
           </Switch>
           <Switch on={nums} onChange={setNums}>
-            Strong's numbers
+            {t("Strong's numbers")}
           </Switch>
           <button
             type="button"
@@ -270,14 +272,20 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
             aria-label={
               reading
                 ? ps.paused
-                  ? "Resume reading aloud"
-                  : "Pause reading aloud"
-                : `Listen to ${book(loc.book).name} ${loc.chapter} in ${app.mod("bible", readBible)?.abbrev ?? readBible}`
+                  ? t("Resume reading aloud")
+                  : t("Pause reading aloud")
+                : t("Listen to {book} {chapter} in {bible}", {
+                    book: bookName(loc.book),
+                    chapter: loc.chapter,
+                    bible: app.mod("bible", readBible)?.abbrev ?? readBible,
+                  })
             }
             title={
               reading
-                ? "Pause or resume reading aloud"
-                : `Listen in ${app.mod("bible", readBible)?.abbrev ?? readBible}${sel ? `, from verse ${sel}` : ""}`
+                ? t("Pause or resume reading aloud")
+                : sel
+                  ? t("Listen in {bible}, from verse {verse}", { bible: app.mod("bible", readBible)?.abbrev ?? readBible, verse: sel })
+                  : t("Listen in {bible}", { bible: app.mod("bible", readBible)?.abbrev ?? readBible })
             }
             onClick={() => (reading ? player.toggle() : listen())}
           >
@@ -286,7 +294,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
           {canAsk && (
             <button className={`btn ${ask ? "on" : ""}`} type="button" onClick={() => setAsk(!ask)}>
               <Icon name="chat" />
-              Ask
+              {t("Ask")}
             </button>
           )}
         </div>
@@ -320,15 +328,15 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
               </span>
               {i > 0 && diff && (
                 <span className="n" style={{ whiteSpace: "nowrap" }}>
-                  vs {app.mod("bible", cols[0])?.abbrev}
+                  {t("vs {name}", { name: app.mod("bible", cols[0])?.abbrev ?? "" })}
                 </span>
               )}
               {cols.length > 1 && (
                 <button
                   className="ibtn"
                   type="button"
-                  aria-label={`Remove ${m.abbrev}`}
-                  style={{ marginLeft: "auto" }}
+                  aria-label={t("Remove {name}", { name: m.abbrev })}
+                  style={{ marginInlineStart: "auto" }}
                   onClick={() => setCols(cols.filter((x) => x !== c))}
                 >
                   <Icon name="x" />
@@ -340,7 +348,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
         <button
           className="btn"
           type="button"
-          aria-label="Add a translation"
+          aria-label={t("Add a translation")}
           style={{
             height: 40,
             border: "1px dashed var(--dash)",
@@ -351,12 +359,12 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
           onClick={(e) => setAddMenu(e.currentTarget.getBoundingClientRect())}
         >
           <Icon name="plus" />
-          Add
+          {t("Add")}
         </button>
         {addMenu && (
           <Popover anchor={addMenu} onClose={() => setAddMenu(null)} width={380} style={{ padding: 0, overflow: "hidden" }}>
             <SearchList
-              placeholder="Find a translation to add"
+              placeholder={t("Find a translation to add")}
               onClose={() => setAddMenu(null)}
               onPick={(id) => {
                 setAddMenu(null);
@@ -386,19 +394,19 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
                   cursor: "default",
                 }}
               >
-                <div className="vn" style={{ textAlign: "left", lineHeight: "26px" }}>
+                <div className="vn" style={{ textAlign: "start", lineHeight: "26px" }}>
                   {v}
                 </div>
                 {cols.map((c, i) => {
-                  const t = toks[c]?.get(v);
-                  if (!t)
+                  const tk = toks[c]?.get(v);
+                  if (!tk)
                     return (
                       <div key={c} className="n">
                         —
                       </div>
                     );
                   const d = diffs.get(`${c}/${v}`) ?? null;
-                  const same = i > 0 && diff && d && d.size === 0 && t.filter((x) => x.word).length === baseLength;
+                  const same = i > 0 && diff && d && d.size === 0 && tk.filter((x) => x.word).length === baseLength;
                   return (
                     <div
                       key={c}
@@ -407,7 +415,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
                       style={{ font: "400 16px/1.65 var(--serif)", textWrap: "pretty" }}
                     >
                       <Marked
-                        tokens={t}
+                        tokens={tk}
                         diff={d}
                         red={settings.redLetters}
                         showNums={nums && !!app.mod("bible", c)?.strongs}
@@ -424,7 +432,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
                       {same && (
                         <div style={{ marginTop: 4 }}>
                           <span className="chip" style={{ minHeight: 20, fontSize: 11, color: "var(--muted)", cursor: "default" }}>
-                            Same as {app.mod("bible", cols[0])?.abbrev}
+                            {t("Same as {name}", { name: app.mod("bible", cols[0])?.abbrev ?? "" })}
                           </span>
                         </div>
                       )}
@@ -438,8 +446,8 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
           <div style={{ height: 120 }} />
         </div>
         <SideNav
-          prev={pc && { label: `Previous chapter: ${book(pc[0]).name} ${pc[1]} (←)`, go: () => go(-1) }}
-          next={nc && { label: `Next chapter: ${book(nc[0]).name} ${nc[1]} (→)`, go: () => go(1) }}
+          prev={pc && { label: t("Previous chapter: {book} {chapter} (←)", { book: bookName(pc[0]), chapter: pc[1] }), go: () => go(-1) }}
+          next={nc && { label: t("Next chapter: {book} {chapter} (→)", { book: bookName(nc[0]), chapter: nc[1] }), go: () => go(1) }}
         />
       </div>
       {ask && (
@@ -455,7 +463,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
           }}
         >
           <AskPanel
-            source="Compare"
+            source={t("Compare")}
             passage={selRef ?? { book: loc.book, chapter: loc.chapter }}
             about={selRef ? `${fmtRef(selRef)} in ${cols.map((c) => app.mod("bible", c)?.abbrev).join(", ")}` : undefined}
             context={askContext}
@@ -467,7 +475,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
                   ]
                 : []
             }
-            hint={selRef ? undefined : "Click a verse to ask about it in these translations, or ask about the whole chapter."}
+            hint={selRef ? undefined : t("Click a verse to ask about it in these translations, or ask about the whole chapter.")}
             seed={askSeed}
             clearSeed={() => setAskSeed(null)}
           />

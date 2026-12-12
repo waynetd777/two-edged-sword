@@ -8,9 +8,11 @@
 
 import { askOnce } from "./Ask";
 import { assistantModels, assistantReady, pickModel } from "./assistant";
-import { book, fmtRef, parseRef } from "./bible";
+import { fmtRef, parseRef } from "./bible";
+import { t } from "./i18n";
 import { today } from "./plans";
 import { chapterSizes } from "./sizes";
+import { bookName } from "./booknames";
 
 export interface Closing {
   b: number;
@@ -58,7 +60,7 @@ async function choose(about: string[], bible: string, model: string, except?: st
   const blessing = (note: string) => withLabel({ ...BLESSING, note });
   await assistantReady();
   const models = assistantModels();
-  if (!models.length) return blessing("The blessing closes: no AI assistant is set up to choose a verse.");
+  if (!models.length) return blessing(t("The blessing closes: no AI assistant is set up to choose a verse."));
   const prompt = `Someone has just finished their quiet time with God. Today they read: ${about.join("; ")}.
 Choose one Bible verse, or a short passage of at most ${MAX_VERSES} verses in one chapter, to close their quiet time: one that gathers up what today's readings teach and sends them into the day with it. It may come from today's readings or from elsewhere in the Bible.${except ? `\nThey end every day with ${except}, read after this, so choose something else.` : ""}
 Reply with only JSON, and nothing else, in this form:
@@ -69,14 +71,15 @@ Speak to the reader as "you", warmly and plainly; name passages, not verse numbe
     const j = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] ?? "{}") as { ref?: unknown; why?: unknown };
     const r = typeof j.ref === "string" ? parseRef(j.ref) : undefined;
     if (!r?.verse || (r.toChapter && r.toChapter !== r.chapter))
-      return blessing("The blessing closes: the assistant's choice couldn't be read.");
+      return blessing(t("The blessing closes: the assistant's choice couldn't be read."));
     // Only verses this Bible has, and a short passage at most.
     const sizes = await chapterSizes(bible).catch(() => []);
     const n = sizes.find(([b, c]) => b === r.book && c === r.chapter)?.[2];
-    if (!n || r.verse > n) return blessing(`The blessing closes: ${book(r.book).name} ${r.chapter}:${r.verse} isn't in this Bible.`);
+    if (!n || r.verse > n)
+      return blessing(t("The blessing closes: {ref} isn't in this Bible.", { ref: `${bookName(r.book)} ${r.chapter}:${r.verse}` }));
     const to = r.to && r.to > r.verse ? Math.min(r.to, n, r.verse + MAX_VERSES - 1) : undefined;
     return withLabel({ b: r.book, c: r.chapter, v: r.verse, v2: to, why: typeof j.why === "string" ? j.why : undefined });
   } catch (e) {
-    return blessing(`The blessing closes: ${e instanceof Error ? e.message : e}`);
+    return blessing(t("The blessing closes: {error}", { error: e instanceof Error ? e.message : String(e) }));
   }
 }

@@ -8,6 +8,7 @@
 //! the window's choices back as "tray" events. The reminder is timed here because the main
 //! window's page is throttled once the window is hidden.
 
+use crate::i18n::tr;
 use crate::store;
 use chrono::Timelike;
 use serde::{Deserialize, Serialize};
@@ -220,8 +221,8 @@ pub fn set_tray(app: AppHandle, tray: tauri::State<'_, Tray>, state: TrayState) 
         if let Err(e) = app
             .notification()
             .builder()
-            .title("Quiet Time")
-            .body(format!("You'll be reminded at {at} if today's reading isn't done."))
+            .title(tr("Quiet Time", &[]))
+            .body(tr("You'll be reminded at {at} if today's reading isn't done.", &[("at", at.as_str())]))
             .show()
         {
             eprintln!("reminder: {e}");
@@ -261,8 +262,8 @@ pub fn start_reminders(app: AppHandle) {
         if !due(&s, &date, minute, fired.as_deref()) {
             continue;
         }
-        let body = s.today.as_deref().map_or("Time for your Quiet Time.".to_string(), |t| format!("Today: {t}"));
-        if let Err(e) = app.notification().builder().title("Quiet Time").body(body).show() {
+        let body = s.today.as_deref().map_or_else(|| tr("Time for your Quiet Time.", &[]), |t| tr("Today: {today}", &[("today", t)]));
+        if let Err(e) = app.notification().builder().title(tr("Quiet Time", &[])).body(body).show() {
             eprintln!("reminder: {e}");
         }
         if let Err(e) = store::write(&dir, "reminder", &serde_json::json!({ "fired": date })) {

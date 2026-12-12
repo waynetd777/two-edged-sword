@@ -66,6 +66,10 @@ const P: Record<string, string> = {
     "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM1.5 8h13M8 1.5c-1.8 1.8-2.7 4-2.7 6.5s.9 4.7 2.7 6.5c1.8-1.8 2.7-4 2.7-6.5S9.8 3.3 8 1.5z",
 };
 
+// Icons whose meaning is a direction the reader moves in; .flip-x mirrors them in right-to-left
+// languages (styles.css), so callers don't have to opt each one in.
+const FLIP = new Set(["back", "fwd", "prev", "next"]);
+
 export function Icon({
   name,
   size,
@@ -79,7 +83,7 @@ export function Icon({
 }) {
   return (
     <svg
-      className={`i ${className ?? ""}`}
+      className={`i ${FLIP.has(name) ? "flip-x " : ""}${className ?? ""}`}
       viewBox="0 0 16 16"
       aria-hidden="true"
       style={{ ...(size ? { width: size, height: size } : null), ...style }}
@@ -91,7 +95,7 @@ export function Icon({
 
 export function Play({ size = 14 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" style={{ width: size, height: size, fill: "currentColor" }}>
+    <svg className="flip-x" viewBox="0 0 16 16" aria-hidden="true" style={{ width: size, height: size, fill: "currentColor" }}>
       <path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8.2-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5z" />
     </svg>
   );

@@ -50,11 +50,19 @@
   --barsoft: #8fb8e8;
   --navon-bg: #ddf4ff;
   --navon-fg: #0969da;
-  --serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --serif:
+    "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", "Segoe UI", "PingFang SC", "Microsoft YaHei",
+    "Microsoft JhengHei", "Yu Gothic", "Malgun Gothic", "Noto Sans CJK SC", "Noto Sans KR", "Noto Sans Arabic", "Noto Sans Hebrew",
+    "Geeza Pro", "Arial Hebrew", serif;
   --display: "EB Garamond", Garamond, Georgia, serif;
   /* Greek and Hebrew words keep Garamond, whatever the reading font. */
-  --orig: "EB Garamond", Garamond, Georgia, serif;
-  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --orig:
+    "EB Garamond", Garamond, Georgia, "Times New Roman", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Microsoft JhengHei", "Yu Gothic",
+    "Malgun Gothic", "Noto Sans CJK SC", "Noto Sans KR", "Noto Sans Arabic", "Noto Sans Hebrew", "Geeza Pro", "Arial Hebrew", serif;
+  --ui:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Microsoft JhengHei",
+    "Yu Gothic", "Malgun Gothic", "Noto Sans CJK SC", "Noto Sans KR", "Noto Sans Arabic", "Noto Sans Hebrew", "Geeza Pro", "Arial Hebrew",
+    sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --read-size: 19px;
   color-scheme: light;
@@ -215,6 +223,12 @@ textarea,
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* A directional icon (a back/forward arrow, a "go" chevron) that a component opts into flipping in a
+   right-to-left language; the page's dir does the rest. Icon() applies it to the navigation glyphs
+   (back, fwd, prev, next) and Play, so callers don't have to. */
+[dir="rtl"] .flip-x {
+  transform: scaleX(-1);
+}
 
 /* ---------- shell ---------- */
 .shell {
@@ -227,7 +241,7 @@ textarea,
 }
 /* Without the sidebar the window's traffic lights sit over the top bar: leave them room. */
 .mac .shell.nosidebar .topbar {
-  padding-left: 84px;
+  padding-inline-start: 84px;
 }
 .main {
   display: flex;
@@ -237,7 +251,7 @@ textarea,
 }
 .sidebar {
   background: var(--sidebar);
-  border-right: 1px solid var(--sbborder);
+  border-inline-end: 1px solid var(--sbborder);
   padding: 44px 10px 14px;
   display: flex;
   flex-direction: column;
@@ -330,7 +344,7 @@ html:not(.mac) .sidebar {
   border-radius: 7px;
   background: transparent;
   width: 100%;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .nav:hover {
@@ -343,7 +357,7 @@ html:not(.mac) .sidebar {
   font-weight: 600;
 }
 .nav .k {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 11px;
   color: var(--muted);
 }
@@ -371,7 +385,7 @@ html:not(.mac) .sidebar {
   border: 0;
   background: transparent;
   width: 100%;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .bm:hover {
@@ -381,7 +395,7 @@ html:not(.mac) .sidebar {
 /* A row's remove ×: shown on hover in place of its date or Bible. */
 .bm .x {
   display: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   width: 18px;
   height: 18px;
   border-radius: 5px;
@@ -404,7 +418,7 @@ html:not(.mac) .sidebar {
 }
 /* A small action beside a sidebar heading ("Clear"), shown on hover of the heading. */
 .lab .labbtn {
-  margin-left: auto;
+  margin-inline-start: auto;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -438,7 +452,7 @@ html:not(.mac) .sidebar {
 }
 .bm .r {
   color: var(--muted);
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 11px;
   white-space: nowrap;
 }
@@ -456,12 +470,16 @@ html:not(.mac) .sidebar {
   background: transparent;
   color: var(--text);
   font-size: 12.5px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex-shrink: 0;
+}
+/* items under a group heading (the Bible picker's languages) sit in from it */
+.doclist button.grp {
+  padding-inline-start: 24px;
 }
 .doclist button:hover,
 .doclist button.at {
@@ -485,7 +503,7 @@ html:not(.mac) .sidebar {
   border-radius: 8px;
   background: var(--hover);
   border: 0;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   width: 100%;
 }
@@ -527,7 +545,7 @@ html:not(.mac) .drag > :not(.spacer, .brand) {
 }
 /* The bars keep clear of the window's buttons. */
 html:not(.mac) .topbar {
-  padding-right: calc(16px + 3 * 46px);
+  padding-inline-end: calc(16px + 3 * 46px);
 }
 
 /* The window's own buttons on Windows (src/WindowControls.tsx): as wide as the native ones (46px)
@@ -536,7 +554,7 @@ html:not(.mac) .topbar {
 .winctl {
   position: fixed;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   z-index: 100;
   display: flex;
   -webkit-app-region: no-drag;
@@ -687,10 +705,10 @@ svg.i.sm {
   box-shadow: 0 2px 8px var(--shadow);
 }
 .sidenav.left {
-  left: 4px;
+  inset-inline-start: 4px;
 }
 .sidenav.right {
-  right: 4px;
+  inset-inline-end: 4px;
 }
 .ibtn:disabled {
   opacity: 0.4;
@@ -711,7 +729,7 @@ svg.i.sm {
 }
 .chip.wrap {
   white-space: normal;
-  text-align: left;
+  text-align: start;
 }
 .chip:hover:not(:disabled) {
   border-color: var(--ring);
@@ -829,7 +847,7 @@ svg.i.sm {
   background: transparent;
   cursor: pointer;
   font-size: 12.5px;
-  text-align: left;
+  text-align: start;
 }
 .trk {
   width: 28px;
@@ -844,18 +862,18 @@ svg.i.sm {
   content: "";
   position: absolute;
   top: 2px;
-  left: 2px;
+  inset-inline-start: 2px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: #fff;
-  transition: left 0.15s;
+  transition: inset-inline-start 0.15s;
 }
 .sw[aria-pressed="true"] .trk {
   background: var(--accent);
 }
 .sw[aria-pressed="true"] .trk::after {
-  left: 14px;
+  inset-inline-start: 14px;
 }
 .opt {
   display: flex;
@@ -877,7 +895,7 @@ button.opt {
   color: var(--text);
   font: inherit;
   font-size: 13px;
-  text-align: left;
+  text-align: start;
 }
 button.opt:hover {
   background: var(--hover);
@@ -892,6 +910,11 @@ input[type="range"] {
 }
 .red {
   color: var(--red);
+}
+/* A dictionary or commentary heading (renderHtml's h1–h6). */
+.dhead {
+  font-weight: 600;
+  margin: 0.9em 0 0.3em;
 }
 .rchip {
   display: inline-flex;
@@ -943,7 +966,7 @@ input[type="range"] {
   flex: none;
 }
 .missing .btn {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .err {
   color: var(--bad);
@@ -1070,7 +1093,7 @@ input[type="range"] {
 .update-notes ul,
 .update-notes ol {
   margin: 0 0 0.8em;
-  padding-left: 18px;
+  padding-inline-start: 18px;
 }
 .update-progress {
   display: flex;
@@ -1103,7 +1126,7 @@ input[type="range"] {
 }
 .toast {
   position: fixed;
-  right: 18px;
+  inset-inline-end: 18px;
   bottom: 18px;
   z-index: 80;
   display: flex;
@@ -1124,19 +1147,19 @@ input[type="range"] {
 .es ul,
 .es ol {
   margin: 0 0 0.6em;
-  padding-left: 1.4em;
+  padding-inline-start: 1.4em;
 }
 .es p:last-child {
   margin-bottom: 0;
 }
 .es .indent1 {
-  padding-left: 1.2em;
+  padding-inline-start: 1.2em;
 }
 .es .indent2 {
-  padding-left: 2.4em;
+  padding-inline-start: 2.4em;
 }
 .es .indent3 {
-  padding-left: 3.6em;
+  padding-inline-start: 3.6em;
 }
 .es .grk,
 .es .heb {
@@ -1150,7 +1173,7 @@ input[type="range"] {
   font: 500 0.52em var(--ui);
   color: var(--accent);
   vertical-align: super;
-  margin-left: 1px;
+  margin-inline-start: 1px;
   cursor: pointer;
   letter-spacing: 0.01em;
 }
@@ -1285,7 +1308,8 @@ body:has(.viewer) .popover {
 .bnote-mark {
   font: 600 11px var(--ui);
   color: var(--accent);
-  margin: 0 3px 0 2px;
+  margin-block: 0;
+  margin-inline: 2px 3px;
   cursor: pointer;
   user-select: none;
 }
@@ -1299,7 +1323,7 @@ body:has(.viewer) .popover {
 .viewer-hint {
   position: absolute;
   top: 14px;
-  left: 16px;
+  inset-inline-start: 16px;
   padding: 5px 10px;
   border-radius: 6px;
   background: rgba(12, 12, 14, 0.72);
@@ -1312,7 +1336,7 @@ body:has(.viewer) .popover {
 .viewer-ctrls {
   position: absolute;
   top: 10px;
-  right: 12px;
+  inset-inline-end: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1321,11 +1345,11 @@ body:has(.viewer) .popover {
   background: rgba(12, 12, 14, 0.72);
 }
 .viewer-ctrls > span {
-  padding-left: 6px;
+  padding-inline-start: 6px;
 }
 /* Clear of the window's traffic lights. */
 .mac .viewer-hint {
-  left: 84px;
+  inset-inline-start: 84px;
 }
 .viewer .ibtn:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -1443,8 +1467,8 @@ body:has(.viewer) .popover {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .v.sel + .v.sel {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
 }
 .vn {
   font: 600 12px/calc(var(--read-size) * 1.7) var(--ui);
@@ -1752,8 +1776,16 @@ button.ks-chip {
   background: var(--vt-sep);
   margin: 0 4px;
 }
+/* The grip between the reader and the study pane: a plain strip that lights up under the pointer
+ * and drags the pane's width (src/Read.tsx). */
+.pane-grip {
+  cursor: ew-resize;
+}
+.pane-grip:hover {
+  background: var(--accentsoft);
+}
 .study {
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
   background: var(--panel2);
   display: flex;
   flex-direction: column;
@@ -1812,7 +1844,7 @@ button.ks-chip {
 .md ul,
 .md ol {
   margin: 0 0 0.8em;
-  padding-left: 1.4em;
+  padding-inline-start: 1.4em;
 }
 .md li {
   margin: 0.15em 0;
@@ -1945,7 +1977,7 @@ button.ks-chip {
   --p-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --p-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
   font: 10.5pt/1.62 var(--p-serif);
-  text-align: left;
+  text-align: start;
   color: var(--p-ink);
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -2053,7 +2085,7 @@ button.ks-chip {
   top: 0;
   bottom: 0;
   width: 1.5pt;
-  margin-left: -0.75pt;
+  margin-inline-start: -0.75pt;
   background: var(--p-blue);
 }
 .jdoc .testaments {
@@ -2075,7 +2107,7 @@ button.ks-chip {
 .jdoc .canon-keys b {
   font: 500 12pt var(--p-display);
   color: var(--p-navy);
-  margin-right: 5pt;
+  margin-inline-end: 5pt;
 }
 .jdoc .contents {
   display: grid;
@@ -2105,10 +2137,11 @@ button.ks-chip {
   margin: 12pt 0 13pt;
 }
 .jdoc .ov .lead p::first-letter {
-  float: left;
+  float: inline-start;
   font: 500 46pt/0.82 var(--p-display);
   color: var(--p-blue);
-  margin: 4pt 7pt 0 0;
+  margin-block: 4pt 0;
+  margin-inline: 0 7pt;
 }
 .jdoc .themes {
   display: flex;
@@ -2180,7 +2213,7 @@ button.ks-chip {
   font: 600 7pt var(--p-ui);
   font-style: normal;
   color: var(--p-blue);
-  margin-left: 4pt;
+  margin-inline-start: 4pt;
 }
 .jdoc .bars {
   display: grid;
@@ -2195,12 +2228,15 @@ button.ks-chip {
   display: block;
   height: 5pt;
   background: linear-gradient(90deg, var(--p-blue), var(--p-blue2));
-  border-radius: 0 3pt 3pt 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 3pt;
+  border-end-end-radius: 3pt;
+  border-end-start-radius: 0;
 }
 .jdoc .bars .n {
   font: 600 7.5pt var(--p-ui);
   color: var(--p-ink3);
-  text-align: right;
+  text-align: end;
 }
 .jdoc .phr {
   display: flex;
@@ -2289,7 +2325,7 @@ button.ks-chip {
   border-bottom: 0;
 }
 .jdoc .rail {
-  float: left;
+  float: inline-start;
   width: 82pt;
   padding-top: 2pt;
 }
@@ -2319,7 +2355,7 @@ button.ks-chip {
   overflow-wrap: anywhere;
 }
 .jdoc .main {
-  margin-left: 102pt;
+  margin-inline-start: 102pt;
 }
 .jdoc .main h3 {
   font: 500 21pt/1.12 var(--p-display);
@@ -2328,7 +2364,8 @@ button.ks-chip {
 .jdoc .vq {
   position: relative;
   margin: 0 0 12pt;
-  padding: 10pt 14pt 9pt 30pt;
+  padding-block: 10pt 9pt;
+  padding-inline: 30pt 14pt;
   background: var(--p-wash);
   border: 0;
   border-radius: 1.5pt;
@@ -2340,7 +2377,7 @@ button.ks-chip {
 .jdoc .vq::before {
   content: "\201C";
   position: absolute;
-  left: 8pt;
+  inset-inline-start: 8pt;
   top: 2pt;
   font: 500 30pt/1 var(--p-display);
   color: var(--p-blue2);
@@ -2350,7 +2387,7 @@ button.ks-chip {
   font: 600 6pt var(--p-ui);
   font-style: normal;
   color: var(--p-blue);
-  margin-right: 2pt;
+  margin-inline-end: 2pt;
 }
 .jdoc .vq cite {
   color: var(--p-blue);
@@ -2367,8 +2404,8 @@ button.ks-chip {
 /* Quoted lines, and an Ask exchange put into an entry. */
 .jdoc .text blockquote {
   margin: 0 0 8pt;
-  padding: 0 0 0 10pt;
-  border-left: 1.5pt solid var(--p-blue2);
+  padding-inline-start: 10pt;
+  border-inline-start: 1.5pt solid var(--p-blue2);
   font: 400 9pt/1.55 var(--p-ui);
   color: var(--p-ink2);
 }
@@ -2378,7 +2415,7 @@ button.ks-chip {
 .jdoc .text ul,
 .jdoc .text ol {
   margin: 0 0 8pt;
-  padding-left: 16pt;
+  padding-inline-start: 16pt;
 }
 .jdoc mark {
   color: inherit;
@@ -2673,8 +2710,7 @@ mark {
 .readcol .readhead::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   top: 100%;
   height: 10px;
   background: linear-gradient(var(--bg), transparent);
@@ -2953,7 +2989,7 @@ html.tray-view #root {
   color: var(--muted);
   font: inherit;
   font-size: 11px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .tray-tile:hover {
@@ -2991,7 +3027,7 @@ html.tray-view #root {
   flex-shrink: 0;
 }
 .tray-go .kbd {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   background: transparent;
   color: inherit;
   border-color: currentColor;
@@ -3021,7 +3057,7 @@ html.tray-view #root {
   background: transparent;
   color: var(--text);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .tray-item svg,
@@ -3065,7 +3101,7 @@ html.tray-view #root {
   min-width: 30px;
 }
 .song-time:first-child {
-  text-align: right;
+  text-align: end;
 }
 .song-track {
   width: 90px;
@@ -3085,7 +3121,7 @@ html.tray-view #root {
 .help-drawer {
   position: fixed;
   top: 52px;
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
   z-index: 40;
   width: min(520px, calc(100vw - 260px));
@@ -3094,7 +3130,7 @@ html.tray-view #root {
   gap: 12px;
   padding: 14px 18px 0;
   background: var(--panel);
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
   box-shadow: -12px 0 40px var(--shadow);
 }
 .help-head {
@@ -3150,7 +3186,7 @@ html.tray-view #root {
 }
 .help-text ul,
 .help-text ol {
-  padding-left: 18px;
+  padding-inline-start: 18px;
 }
 .help-text li {
   margin: 2px 0;
@@ -3178,7 +3214,7 @@ html.tray-view #root {
   font-size: 12.5px;
 }
 .help-text th {
-  text-align: left;
+  text-align: start;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -3194,7 +3230,7 @@ html.tray-view #root {
 }
 .help-text blockquote {
   padding: 8px 12px;
-  border-left: 3px solid var(--accent);
+  border-inline-start: 3px solid var(--accent);
   background: var(--panel2);
   border-radius: 6px;
   color: var(--muted);
@@ -3216,7 +3252,8 @@ html.tray-view #root {
   display: none;
 }
 .help-sec .help-text {
-  padding: 4px 0 2px 18px;
+  padding-block: 4px 2px;
+  padding-inline: 18px 0;
 }
 .help-chev {
   color: var(--muted);
@@ -3225,13 +3262,18 @@ html.tray-view #root {
 .help-sec[open] > summary .help-chev {
   transform: rotate(90deg);
 }
+/* rtl: the closed chevron is already flipped (it is a `fwd` icon), so the open state keeps the flip
+   and adds the turn — same function list, so the transition still interpolates. */
+[dir="rtl"] .help-sec[open] > summary .help-chev {
+  transform: scaleX(-1) rotate(90deg);
+}
 /* In the help, a link that takes you to a place in the app (or out to the web) carries a ↗; one that
    opens more help doesn't (guides.ts inline). */
 .help-text a.help-place::after,
 .help-text a.help-out::after {
   content: "↗";
   font-size: 0.75em;
-  margin-left: 1px;
+  margin-inline-start: 1px;
   vertical-align: super;
   line-height: 0;
 }
@@ -3269,7 +3311,7 @@ html.tray-view #root {
   color: var(--text);
   font: inherit;
   font-size: 12.5px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .help-guide:hover {
@@ -3365,7 +3407,7 @@ html.tray-view #root {
 .syncdot {
   position: absolute;
   top: -2px;
-  right: -3px;
+  inset-inline-end: -3px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -3389,7 +3431,7 @@ html.tray-view #root {
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin-right: 6px;
+  margin-inline-end: 6px;
   border-radius: 50%;
   vertical-align: 1px;
 }
@@ -3400,8 +3442,9 @@ html.tray-view #root {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
 }
 .qs-list {
-  padding: 16px 18px 18px 20px;
-  border-right: 1px solid var(--border);
+  padding-block: 16px 18px;
+  padding-inline: 20px 18px;
+  border-inline-end: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -3424,7 +3467,8 @@ html.tray-view #root {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 6px 7px 4px;
+  padding-block: 7px;
+  padding-inline: 4px 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
@@ -3468,7 +3512,7 @@ html.tray-view #root {
 }
 .qs-num {
   width: 16px;
-  text-align: right;
+  text-align: end;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -3519,8 +3563,8 @@ html.tray-view #root {
 }
 /* Its right edge under the steps' minutes: the bin's width, the gap and the row's padding in from the end. */
 .qs-total {
-  margin-left: auto;
-  padding-right: 45px;
+  margin-inline-start: auto;
+  padding-inline-end: 45px;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -3528,7 +3572,7 @@ html.tray-view #root {
 .qs-total b {
   color: var(--text);
   font-weight: 600;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 .qs-kinds {
   padding: 6px;
@@ -3539,7 +3583,7 @@ html.tray-view #root {
   border: 0;
   background: none;
   color: var(--text);
-  text-align: left;
+  text-align: start;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3594,7 +3638,7 @@ html.tray-view #root {
     grid-template-columns: 1fr;
   }
   .qs-list {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--border);
   }
 }

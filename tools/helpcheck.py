@@ -29,9 +29,9 @@ HELP_TARGETS = {
     if "data-help=" in line
     for w in re.findall(r'"([\w-]+)"', line.split("data-help=", 1)[1])
 }
-# Settings marks each section with the slug of its title (src/Settings.tsx Section).
+# Settings marks each section with its help id, the slug of its English title (src/Settings.tsx Section).
 HELP_TARGETS |= {
-    slug(t) for t in re.findall(r'<Section title="([^"]+)"', (ROOT / "src/Settings.tsx").read_text(encoding="utf-8"))
+    s for s in re.findall(r'<Section id="([^"]+)"', (ROOT / "src/Settings.tsx").read_text(encoding="utf-8"))
 }
 APP_ACTIONS = {
     "read",

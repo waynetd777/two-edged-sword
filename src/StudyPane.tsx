@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
 import { mapHint, orderModules } from "./study";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cover, JUSTIFIED, licenceOf, SOURCE, splitCover } from "./About";
 import { api, Article, Commentary, Coverage, isMapBook, ModuleInfo, Verse } from "./api";
 import { book, BOOKS, fmtRef, mentionsPassage, Ref } from "./bible";
 import { AskPanel } from "./Ask";
 import { plainText, renderHtml, docSegments } from "./esword";
+import { intlLocale, t } from "./i18n";
 import { Icon } from "./icons";
 import { ImageViewer } from "./ImageViewer";
 import { imagePlaces, Place, PlacePopover } from "./MapPlaces";
@@ -15,6 +16,7 @@ import { findRefs } from "./md";
 import { DictAt, useApp } from "./state";
 import { ClearButton, Popover, TrailButtons, useTrail, wordAt, wordHover } from "./ui";
 import { useAssistant } from "./assistant";
+import { bookName, fmtRefUI } from "./booknames";
 
 export type StudyTab = "commentary" | "dictionary" | "notes" | "maps" | "ask" | "about";
 
@@ -115,10 +117,10 @@ export function useRefPreview(bible: string, side: "below" | "right" = "below") 
     <div className="popover" style={{ ...pos, width: 320, padding: "12px 14px", pointerEvents: "none" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
         <b style={{ fontSize: 12, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {prev.r ? fmtRef(prev.r) : prev.head}
+          {prev.r ? fmtRefUI(prev.r) : prev.head}
         </b>
         <span className="n" style={{ flexShrink: 0 }}>
-          click to open
+          {t("click to open")}
         </span>
       </div>
       {prev.sub && <div style={{ font: "500 17px/1.25 var(--display)", marginBottom: 4 }}>{prev.sub}</div>}
@@ -228,25 +230,25 @@ export function StudyPane(p: Props) {
   const app = useApp();
   const canAsk = useAssistant().available;
   const tabs: [StudyTab, string][] = [
-    ["commentary", "Commentary"],
-    ["dictionary", "Dictionary"],
-    ["notes", "Notes"],
-    ["maps", "Maps"],
-    ...(canAsk ? [["ask", "Ask"] as [StudyTab, string]] : []),
-    ["about", "About"],
+    ["commentary", t("Commentary")],
+    ["dictionary", t("Dictionary")],
+    ["notes", t("Notes")],
+    ["maps", t("Maps")],
+    ...(canAsk ? [["ask", t("Ask")] as [StudyTab, string]] : []),
+    ["about", t("About")],
   ];
   const tips: Record<StudyTab, string> = {
-    commentary: "Every commentary on the verse, with cross-references",
-    dictionary: "Dictionary and encyclopedia articles",
-    notes: "Your journal entries on this passage",
-    maps: "Maps for this book",
-    ask: "Ask about the verse or chapter, answered from your library",
-    about: "About this Bible: its edition, source and terms",
+    commentary: t("Every commentary on the verse, with cross-references"),
+    dictionary: t("Dictionary and encyclopedia articles"),
+    notes: t("Your journal entries on this passage"),
+    maps: t("Maps for this book"),
+    ask: t("Ask about the verse or chapter, answered from your library"),
+    about: t("About this Bible: its edition, source and terms"),
   };
   const vref: Ref = { book: p.book, chapter: p.chapter, verse: p.verse };
   const noteCount = app.journal.filter((e) => mentionsPassage(e, vref)).length;
   return (
-    <aside className="study" aria-label="Study pane">
+    <aside className="study" aria-label={t("Study pane")}>
       <div className="tabs">
         {tabs.map(([t, l]) => (
           <button
@@ -265,9 +267,9 @@ export function StudyPane(p: Props) {
         <button
           type="button"
           className={`chip ${p.follow ? "on" : ""}`}
-          style={{ marginLeft: "auto" }}
+          style={{ marginInlineStart: "auto" }}
           aria-pressed={p.follow}
-          title="Follow the selected verse"
+          title={t("Follow the selected verse")}
           onClick={() => p.setFollow(!p.follow)}
         >
           <Icon name="link" size={13} />
@@ -280,10 +282,10 @@ export function StudyPane(p: Props) {
       )}
       {p.tab === "notes" && <NotesTab vref={vref} selRef={p.selRef} />}
       {p.tab === "maps" && <MapsTab bookN={p.book} />}
-      {p.tab === "about" && <AboutTab m={app.mod("bible", app.settings.bible)} what="Bible" />}
+      {p.tab === "about" && <AboutTab m={app.mod("bible", app.settings.bible)} what={t("Bible")} />}
       {p.tab === "ask" && (
         <AskPanel
-          source="Read"
+          source={t("Read")}
           seed={p.askSeed}
           clearSeed={p.clearAskSeed}
           passage={p.selRef ?? { book: p.book, chapter: p.chapter }}
@@ -327,13 +329,13 @@ export function AboutTab({ m, what }: { m: ModuleInfo | undefined; what: string 
     const [c, rest] = splitCover(m?.info ?? "");
     return [c, m ? linkPlainRefs(rest) : ""];
   }, [m]);
-  if (!m) return <div className="empty">Nothing is known about this {what}.</div>;
+  if (!m) return <div className="empty">{t("Nothing is known about this {what}.", { what })}</div>;
   return (
     <div className="scroll" style={{ flexGrow: 1, padding: "14px 22px 20px" }}>
       {cover && <Cover src={cover} title={m.title} />}
       <b style={{ display: "block", font: "500 20px var(--display)", marginBottom: 6 }}>{m.title}</b>
       <div className="hint" style={{ fontSize: 12, marginBottom: 10 }}>
-        {licenceOf(m)} · {m.source === "bundled" ? "Built in" : `From ${SOURCE[m.source]}`}
+        {licenceOf(m)} · {m.source === "bundled" ? t("Built in") : t("From {source}", { source: SOURCE[m.source] })}
       </div>
       {m.info.trim() ? (
         <div className="es" style={{ fontSize: 13, lineHeight: 1.55, ...JUSTIFIED }}>
@@ -346,10 +348,56 @@ export function AboutTab({ m, what }: { m: ModuleInfo | undefined; what: string 
           })}
         </div>
       ) : (
-        <div className="hint">This {what} has no description.</div>
+        <div className="hint">{t("This {what} has no description.", { what })}</div>
       )}
       {preview}
     </div>
+  );
+}
+
+/** The module chips above an article: a shelf that scrolls at a height the user drags (the handle
+ *  under it), remembered in settings, so the article below gets the rest of the pane. */
+function ChipShelf({ children }: { children: ReactNode }) {
+  const app = useApp();
+  const [drag, setDrag] = useState<number | null>(null);
+  const h = Math.max(40, drag ?? app.settings.studyChipsH);
+  const clamp = (n: number) => Math.round(Math.min(Math.max(n, 40), window.innerHeight * 0.6));
+  const start = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const y0 = e.clientY;
+    const h0 = h;
+    const move = (ev: PointerEvent) => setDrag(clamp(h0 + ev.clientY - y0));
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setDrag(null);
+      app.set({ studyChipsH: clamp(h0 + ev.clientY - y0) });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return (
+    <>
+      <div
+        style={{
+          height: h,
+          flexShrink: 0,
+          overflowY: "auto",
+          display: "flex",
+          gap: 6,
+          padding: "10px 18px 0",
+          alignContent: "start",
+          flexWrap: "wrap",
+        }}
+      >
+        {children}
+      </div>
+      <div
+        onPointerDown={start}
+        title={t("Drag to resize the module list")}
+        style={{ height: 8, margin: "2px 18px", borderRadius: 4, cursor: "row-resize", background: "var(--border)", flexShrink: 0 }}
+      />
+    </>
   );
 }
 
@@ -427,7 +475,7 @@ function CommentaryTab(p: Props & { vref: Ref }) {
   const others = cov.filter((c) => !app.xrefs.includes(c.id) && !c.range);
   return (
     <>
-      <div style={{ display: "flex", gap: 6, padding: "10px 18px 0", flexWrap: "wrap" }}>
+      <ChipShelf>
         {list.map((c) => (
           <button
             key={c.id}
@@ -445,10 +493,10 @@ function CommentaryTab(p: Props & { vref: Ref }) {
         ))}
         {others.length > 0 && (
           <span className="n" style={{ alignSelf: "center" }} title={others.map((o) => o.title).join(", ")}>
-            {others.length} with nothing here
+            {t("{n} with nothing here", { n: others.length })}
           </span>
         )}
-      </div>
+      </ChipShelf>
       <div className="scroll" style={{ flexGrow: 1, padding: "12px 22px 20px" }}>
         {current ? (
           <>
@@ -457,19 +505,19 @@ function CommentaryTab(p: Props & { vref: Ref }) {
               <span className="label">
                 {current.title} ·{" "}
                 {intro === "verse"
-                  ? fmtRef({ book: at.book, chapter: at.chapter, verse: current.range?.[1], to: current.range?.[3] })
+                  ? fmtRefUI({ book: at.book, chapter: at.chapter, verse: current.range?.[1], to: current.range?.[3] })
                   : intro === "chapter"
-                    ? `${book(at.book).name} ${at.chapter}`
-                    : book(at.book).name}
+                    ? `${bookName(at.book)} ${at.chapter}`
+                    : bookName(at.book)}
               </span>
-              <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+              <span style={{ marginInlineStart: "auto", display: "flex", gap: 4 }}>
                 {data?.chapter && (
                   <button
                     type="button"
                     className={`chip ${intro === "chapter" ? "on" : ""}`}
                     onClick={() => setIntro(intro === "chapter" ? "verse" : "chapter")}
                   >
-                    Chapter intro
+                    {t("Chapter intro")}
                   </button>
                 )}
                 {data?.book && (
@@ -478,7 +526,7 @@ function CommentaryTab(p: Props & { vref: Ref }) {
                     className={`chip ${intro === "book" ? "on" : ""}`}
                     onClick={() => setIntro(intro === "book" ? "verse" : "book")}
                   >
-                    Book intro
+                    {t("Book intro")}
                   </button>
                 )}
               </span>
@@ -496,22 +544,23 @@ function CommentaryTab(p: Props & { vref: Ref }) {
                   fontSize: 12.5,
                 }}
               >
-                <span>Following a note, away from {fmtRef(p.vref)}</span>
+                <span>{t("Following a note, away from {ref}", { ref: fmtRefUI(p.vref) })}</span>
                 <button
                   className="btn small"
                   type="button"
-                  style={{ marginLeft: "auto" }}
+                  style={{ marginInlineStart: "auto" }}
                   onClick={() => {
                     setIntro("verse");
                     trail.visit(reading);
                   }}
                 >
-                  Back to {p.chapter}:{p.verse}
+                  {t("Back to {chapter}:{verse}", { chapter: p.chapter, verse: p.verse })}
                 </button>
               </div>
             )}
             <div
               className="es prose selectable clickwords"
+              dir={app.mod("commentary", current.id)?.rtl ? "rtl" : undefined}
               {...wordHover}
               onClick={(e) => {
                 const w = p.onWord && wordAt(e);
@@ -520,20 +569,23 @@ function CommentaryTab(p: Props & { vref: Ref }) {
                     w.word,
                     w.rect,
                     { book: at.book, chapter: at.chapter, verse: at.verse },
-                    `${current.title} on ${fmtRef({ book: at.book, chapter: at.chapter, verse: at.verse })}`,
+                    t("{commentary} on {ref}", {
+                      commentary: current.title,
+                      ref: fmtRefUI({ book: at.book, chapter: at.chapter, verse: at.verse }),
+                    }),
                   );
               }}
             >
               {html ? (
                 renderHtml(html, { onRef: open, onRefHover, onStrongs: app.studyWord, onNote: note })
               ) : (
-                <span className="n">Nothing here.</span>
+                <span className="n">{t("Nothing here.")}</span>
               )}
             </div>
           </>
         ) : (
           <div className="empty">
-            No commentary in your library covers {fmtRef({ book: at.book, chapter: at.chapter, verse: at.verse })}.
+            {t("No commentary in your library covers {ref}.", { ref: fmtRefUI({ book: at.book, chapter: at.chapter, verse: at.verse }) })}
           </div>
         )}
       </div>
@@ -577,7 +629,7 @@ function CrossRefs({
   const count = (html?.match(/<ref>/g) || []).length;
   return (
     <section
-      aria-label="Cross-references"
+      aria-label={t("Cross-references")}
       style={{
         flexShrink: 0,
         borderTop: "1px solid var(--border)",
@@ -591,8 +643,8 @@ function CrossRefs({
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span className="label" style={{ marginRight: 4 }}>
-          Cross-references
+        <span className="label" style={{ marginInlineEnd: 4 }}>
+          {t("Cross-references")}
         </span>
         {mods.length > 1 &&
           mods.map((m) => (
@@ -612,10 +664,10 @@ function CrossRefs({
         {mods.length === 1 && <span className="label">· {cur.title}</span>}
         <button
           type="button"
-          aria-label={open ? "Hide the cross-references" : "Show the cross-references"}
+          aria-label={open ? t("Hide the cross-references") : t("Show the cross-references")}
           onClick={() => setOpen(!open)}
           style={{
-            marginLeft: "auto",
+            marginInlineStart: "auto",
             display: "flex",
             alignItems: "center",
             gap: 6,
@@ -631,11 +683,11 @@ function CrossRefs({
       </div>
       {open &&
         (html ? (
-          <div className="scroll es tsk" style={{ fontSize: 13, lineHeight: 1.9 }}>
+          <div className="scroll es tsk" dir={cur?.rtl ? "rtl" : undefined} style={{ fontSize: 13, lineHeight: 1.9 }}>
             {renderHtml(html, { onRef: onOpen, onRefHover })}
           </div>
         ) : (
-          <div className="n">None in {cur.title} for this verse.</div>
+          <div className="n">{t("None in {module} for this verse.", { module: cur.title })}</div>
         ))}
     </section>
   );
@@ -785,8 +837,8 @@ export function DictionaryTab({
           <Icon name="search" />
           <input
             value={q}
-            placeholder="Look up a word or name"
-            aria-label="Look up"
+            placeholder={t("Look up a word or name")}
+            aria-label={t("Look up")}
             onChange={(e) => {
               enter.current = false;
               setQ(e.target.value);
@@ -825,7 +877,7 @@ export function DictionaryTab({
           </div>
         )}
       </div>
-      <div style={{ display: "flex", gap: 6, padding: "10px 18px 0", flexWrap: "wrap" }}>
+      <ChipShelf>
         {shown.map((d) => (
           <button key={d.id} type="button" className={`chip ${module === d.id ? "on" : ""}`} title={d.title} onClick={() => switchTo(d)}>
             {d.abbrev}
@@ -833,10 +885,10 @@ export function DictionaryTab({
         ))}
         {others.length > 0 && (
           <span className="n" style={{ alignSelf: "center" }} title={others.map((o) => o.title).join(", ")}>
-            {others.length} with nothing here
+            {t("{n} with nothing here", { n: others.length })}
           </span>
         )}
-      </div>
+      </ChipShelf>
       <div className="scroll" style={{ flexGrow: 1, padding: "14px 22px 20px" }}>
         {art ? (
           <>
@@ -847,6 +899,7 @@ export function DictionaryTab({
             <h2 style={{ margin: "0 0 10px", font: "500 26px/1.2 var(--display)" }}>{art.topic}</h2>
             <div
               className="es prose selectable clickwords"
+              dir={app.mod("dictionary", module)?.rtl ? "rtl" : undefined}
               {...wordHover}
               onClick={(e) => {
                 const w = onWord && wordAt(e);
@@ -870,7 +923,7 @@ export function DictionaryTab({
             </div>
           </>
         ) : (
-          <div className="empty">Click a word in the text, or type one above.</div>
+          <div className="empty">{t("Click a word in the text, or type one above.")}</div>
         )}
       </div>
       {preview}
@@ -892,9 +945,9 @@ function NotesTab({ vref, selRef }: { vref: Ref; selRef: Ref | null }) {
       style={{ flexDirection: "column", alignItems: "flex-start", gap: 2, padding: "10px 12px" }}
       onClick={() => app.startEntry({ openId: e.id })}
     >
-      <b style={{ fontSize: 13.5 }}>{e.title || "Untitled"}</b>
+      <b style={{ fontSize: 13.5 }}>{e.title || t("Untitled")}</b>
       <span className="n">
-        {new Date(e.created).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} ·{" "}
+        {new Date(e.created).toLocaleDateString(intlLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" })} ·{" "}
         {e.verses.join(", ")}
       </span>
       <span
@@ -915,22 +968,22 @@ function NotesTab({ vref, selRef }: { vref: Ref; selRef: Ref | null }) {
     <div className="scroll" style={{ flexGrow: 1, padding: "14px 16px" }}>
       <button type="button" className="btn primary" onClick={() => app.startEntry({ verses: [fmtRef(target)] })}>
         <Icon name="plus" />
-        New note on {fmtRef(target, "short")}
+        {t("New note on {ref}", { ref: fmtRef(target, "short") })}
       </button>
       <div className="label" style={{ padding: "16px 12px 4px" }}>
-        On {fmtRef(vref)}
+        {t("On {ref}", { ref: fmtRefUI(vref) })}
       </div>
       {onVerse.length ? (
         onVerse.map(item)
       ) : (
         <div className="n" style={{ padding: "4px 12px" }}>
-          No notes on this verse yet.
+          {t("No notes on this verse yet.")}
         </div>
       )}
       {rest.length > 0 && (
         <>
           <div className="label" style={{ padding: "16px 12px 4px" }}>
-            Elsewhere in {book(vref.book).name} {vref.chapter}
+            {t("Elsewhere in {book} {chapter}", { book: bookName(vref.book), chapter: vref.chapter })}
           </div>
           {rest.map(item)}
         </>
@@ -1010,14 +1063,14 @@ function MapsTab({ bookN }: { bookN: number }) {
       .filter((im) => (im.getAttribute("src") || "").startsWith("data:image/"))
       .map(imagePlaces);
   }, [art]);
-  if (!refs.length) return <div className="empty">No maps in your library.</div>;
+  if (!refs.length) return <div className="empty">{t("No maps in your library.")}</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flexGrow: 1 }}>
       <div style={{ padding: "12px 18px 0", display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span className="label">Maps for {book(bookN).name}</span>
-          <a style={{ marginLeft: "auto", fontSize: 12 }} onClick={(e) => setShowAll(e.currentTarget.getBoundingClientRect())}>
-            All {all.length} maps and charts
+          <span className="label">{t("Maps for {book}", { book: bookName(bookN) })}</span>
+          <a style={{ marginInlineStart: "auto", fontSize: 12 }} onClick={(e) => setShowAll(e.currentTarget.getBoundingClientRect())}>
+            {t("All {n} maps and charts", { n: all.length })}
           </a>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -1032,7 +1085,7 @@ function MapsTab({ bookN }: { bookN: number }) {
               <span className="n">{x.module.abbrev.replace(/ Maps?$/, "")}</span>
             </button>
           ))}
-          {!suggested.length && <span className="n">No map is suggested for this book. Choose from all maps.</span>}
+          {!suggested.length && <span className="n">{t("No map is suggested for this book. Choose from all maps.")}</span>}
         </div>
       </div>
       <div
@@ -1052,11 +1105,11 @@ function MapsTab({ bookN }: { bookN: number }) {
             {renderHtml(art.html, { onImage: setFull, onRef: openRef, onRefHover, onPlace, place: full ? null : place?.place })}
           </div>
         ) : (
-          <div className="empty">Choose a map.</div>
+          <div className="empty">{t("Choose a map.")}</div>
         )}
       </div>
       <div style={{ display: "flex", gap: 6, padding: "0 18px 14px" }}>
-        <span className="n" style={{ alignSelf: "center", marginLeft: "auto" }}>
+        <span className="n" style={{ alignSelf: "center", marginInlineStart: "auto" }}>
           {chosen?.title}
         </span>
       </div>

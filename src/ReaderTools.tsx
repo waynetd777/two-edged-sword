@@ -5,11 +5,25 @@
 // toolbar, ⌘C for the selection, and the hints along the foot of focus mode.
 
 import { useEffect, useRef } from "react";
+import { t } from "./i18n";
 import { HL_COLOURS, HlColor } from "./state";
 
-// The dots and the user's names for them are shared with the phone app (marks.ts).
-export { HL_DOT, hlLabel } from "./marks";
-import { HL_DOT, hlLabel } from "./marks";
+// The dots are shared with the phone app (marks.ts); the colour names are translated here.
+import { HL_DOT } from "./marks";
+export { HL_DOT };
+/** Built while rendering: a module-level table calling t() would freeze English. */
+const hlNames = (): Record<HlColor, string> => ({
+  red: t("Red"),
+  orange: t("Orange"),
+  yellow: t("Yellow"),
+  green: t("Green"),
+  teal: t("Teal"),
+  blue: t("Blue"),
+  purple: t("Purple"),
+  grey: t("Grey"),
+});
+/** A highlight colour's name in the pickers: the user's name for it (Settings › Highlights), or the colour. */
+export const hlLabel = (c: HlColor, names: Partial<Record<HlColor, string>> | undefined) => names?.[c]?.trim() || hlNames()[c];
 
 /** The colour dots at the start of a selection's toolbar, and the name of the one it has, when the user named it. */
 export function HighlightDots({
@@ -28,7 +42,7 @@ export function HighlightDots({
           key={c}
           type="button"
           className="dot"
-          aria-label={`Highlight: ${hlLabel(c, names)}`}
+          aria-label={t("Highlight: {name}", { name: hlLabel(c, names) })}
           title={hlLabel(c, names)}
           aria-pressed={current === c}
           style={{ background: HL_DOT[c], outline: current === c ? "2px solid var(--vt-ring)" : undefined }}
@@ -90,11 +104,11 @@ export function FocusHints({ click }: { click: string }) {
       <span>{click}</span>
       <span>·</span>
       <span>
-        <span className="kbd">space</span> listen
+        <span className="kbd">space</span> {t("listen")}
       </span>
       <span>·</span>
       <span>
-        <span className="kbd">←</span> <span className="kbd">→</span> chapters
+        <span className="kbd">←</span> <span className="kbd">→</span> {t("chapters")}
       </span>
     </div>
   );

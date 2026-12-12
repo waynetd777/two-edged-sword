@@ -40,3 +40,7 @@ Everything about one Greek or Hebrew word: its Strong's entry, its entries in yo
 articles on it in your library.
 
 In its search box, type a Strong's number, an English word ("love") or a transliteration ("agape").
+
+The globe beside a Strong's number opens that word's page on Blue Letter Bible: native-speaker
+audio, etymology and every dictionary entry. The same link is on the word card that opens when you
+click a word while reading.

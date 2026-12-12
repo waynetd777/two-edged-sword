@@ -6,6 +6,7 @@
 // insertText so ⌘Z undoes it.
 
 import { RefObject, useEffect, useRef, useState } from "react";
+import { t } from "./i18n";
 import { Icon } from "./icons";
 import { ClearButton } from "./ui";
 import { BLOCKS, paintHighlight, textRange } from "./dom";
@@ -160,7 +161,7 @@ export function useFind(ed: RefObject<HTMLDivElement | null>, onEdit: () => void
   const bar = open && (
     <div
       role="search"
-      aria-label="Find in entry"
+      aria-label={t("Find in entry")}
       style={{
         display: "flex",
         flexDirection: "column",
@@ -183,8 +184,8 @@ export function useFind(ed: RefObject<HTMLDivElement | null>, onEdit: () => void
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Find"
-            aria-label="Find"
+            placeholder={t("Find")}
+            aria-label={t("Find")}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -195,13 +196,13 @@ export function useFind(ed: RefObject<HTMLDivElement | null>, onEdit: () => void
           <ClearButton show={!!q} onClear={() => setQ("")} />
         </label>
         <span className="n" style={{ minWidth: 64 }}>
-          {q ? (found.length ? `${cur + 1} of ${found.length}` : "No matches") : ""}
+          {q ? (found.length ? t("{cur} of {total}", { cur: cur + 1, total: found.length }) : t("No matches")) : ""}
         </span>
         <button
           className="ibtn"
           type="button"
-          aria-label="Previous match"
-          title={shortcut("Previous ⇧⌘G")}
+          aria-label={t("Previous match")}
+          title={shortcut(t("Previous ⇧⌘G"))}
           disabled={!found.length}
           onClick={() => step(-1)}
         >
@@ -210,8 +211,8 @@ export function useFind(ed: RefObject<HTMLDivElement | null>, onEdit: () => void
         <button
           className="ibtn"
           type="button"
-          aria-label="Next match"
-          title={shortcut("Next ⌘G")}
+          aria-label={t("Next match")}
+          title={shortcut(t("Next ⌘G"))}
           disabled={!found.length}
           onClick={() => step(1)}
         >
@@ -221,17 +222,24 @@ export function useFind(ed: RefObject<HTMLDivElement | null>, onEdit: () => void
           className={`btn small ${caseSensitive ? "on" : ""}`}
           type="button"
           aria-pressed={caseSensitive}
-          title="Match case"
+          title={t("Match case")}
           onClick={() => setCase(!caseSensitive)}
         >
           Aa
         </button>
         {open === "find" && (
           <button className="btn small" type="button" style={{ border: 0 }} onClick={() => setOpen("replace")}>
-            Replace…
+            {t("Replace…")}
           </button>
         )}
-        <button className="ibtn" type="button" aria-label="Close find" title="Close (Esc)" style={{ marginLeft: "auto" }} onClick={close}>
+        <button
+          className="ibtn"
+          type="button"
+          aria-label={t("Close find")}
+          title={t("Close (Esc)")}
+          style={{ marginInlineStart: "auto" }}
+          onClick={close}
+        >
           <Icon name="x" />
         </button>
       </div>
@@ -243,8 +251,8 @@ export function useFind(ed: RefObject<HTMLDivElement | null>, onEdit: () => void
               ref={repInput}
               value={rep}
               onChange={(e) => setRep(e.target.value)}
-              placeholder="Replace with"
-              aria-label="Replace with"
+              placeholder={t("Replace with")}
+              aria-label={t("Replace with")}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -254,10 +262,10 @@ export function useFind(ed: RefObject<HTMLDivElement | null>, onEdit: () => void
             />
           </label>
           <button className="btn small" type="button" disabled={!found.length} onClick={replaceOne}>
-            Replace
+            {t("Replace")}
           </button>
           <button className="btn small" type="button" disabled={!found.length} onClick={replaceAll}>
-            Replace all
+            {t("Replace all")}
           </button>
         </div>
       )}

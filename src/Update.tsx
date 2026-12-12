@@ -10,6 +10,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { intlLocale, t } from "./i18n";
 import { Sword } from "./icons";
 import { mdToHtml } from "./md";
 import { Dialog, fmtSize } from "./ui";
@@ -52,20 +53,20 @@ function Progress({ p }: { p: UpdateProgress }) {
   const pct = known ? Math.min(100, (p.got / p.total!) * 100) : 0;
   const says =
     p.stage === "restarting"
-      ? "Restarting…"
+      ? t("Restarting…")
       : p.stage === "installing"
-        ? "Installing…"
+        ? t("Installing…")
         : known
-          ? `Downloading… ${fmtSize(p.got)} of ${fmtSize(p.total!)}`
+          ? t("Downloading… {got} of {total}", { got: fmtSize(p.got), total: fmtSize(p.total!) })
           : p.got
-            ? `Downloading… ${fmtSize(p.got)}`
-            : "Downloading…";
+            ? t("Downloading… {got}", { got: fmtSize(p.got) })
+            : t("Downloading…");
   return (
     <div className="update-progress">
       <div
         className={`update-bar ${known ? "" : "busy"}`}
         role="progressbar"
-        aria-label="Update"
+        aria-label={t("Update")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={known ? Math.round(pct) : undefined}
@@ -106,8 +107,8 @@ export function UpdateDialog() {
       <Dialog onClose={() => setShown(null)} width={460} label={title}>
         <Head title={title} sub={text} />
         <div className="foot">
-          <button className="btn primary" type="button" style={{ marginLeft: "auto" }} autoFocus onClick={() => setShown(null)}>
-            OK
+          <button className="btn primary" type="button" style={{ marginInlineStart: "auto" }} autoFocus onClick={() => setShown(null)}>
+            {t("OK")}
           </button>
         </div>
       </Dialog>
@@ -122,30 +123,33 @@ export function UpdateDialog() {
   };
   const date = offer.date ? new Date(offer.date) : null;
   const released =
-    date && !isNaN(+date) ? ` · released ${date.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}` : "";
+    date && !isNaN(+date)
+      ? ` · ${t("released {date}", { date: date.toLocaleDateString(intlLocale(), { day: "numeric", month: "long", year: "numeric" }) })}`
+      : "";
+  const available = t("{name} {version} is available", { name: offer.name, version: offer.version });
   return (
-    <Dialog onClose={() => answer("later")} width={540} label={`${offer.name} ${offer.version} is available`} dismiss={!progress}>
-      <Head title={`${offer.name} ${offer.version} is available`} sub={`You have ${offer.current}${released}.`} />
+    <Dialog onClose={() => answer("later")} width={540} label={available} dismiss={!progress}>
+      <Head title={available} sub={t("You have {current}{released}.", { current: offer.current, released })} />
       {offer.notes && (
         <div className="update-notes">
-          <span className="label">What's new</span>
+          <span className="label">{t("What's new")}</span>
           <div className="md" dangerouslySetInnerHTML={{ __html: mdToHtml(offer.notes, false) }} />
         </div>
       )}
       {progress && <Progress p={progress} />}
       <div className="foot">
         {progress ? (
-          <span className="hint">Your work is saved before it restarts.</span>
+          <span className="hint">{t("Your work is saved before it restarts.")}</span>
         ) : (
           <>
             <button className="btn" type="button" onClick={() => answer("skip")}>
-              Skip This Version
+              {t("Skip This Version")}
             </button>
-            <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={() => answer("later")}>
-              Later
+            <button className="btn" type="button" style={{ marginInlineStart: "auto" }} onClick={() => answer("later")}>
+              {t("Later")}
             </button>
             <button className="btn primary" type="button" autoFocus onClick={() => answer("install")}>
-              Install and Restart
+              {t("Install and Restart")}
             </button>
           </>
         )}

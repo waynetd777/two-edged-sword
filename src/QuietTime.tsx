@@ -15,7 +15,7 @@ import { chime } from "./chime";
 import { useEffect, useRef, useState } from "react";
 import { Working } from "./Ask";
 import { api, isReadOnly, MusicState } from "./api";
-import { book, psalmLabel } from "./bible";
+import { psalmLabel } from "./bible";
 import { docSegments } from "./esword";
 import { Icon, Pause, Play } from "./icons";
 import {
@@ -37,7 +37,8 @@ import {
   ymd,
 } from "./plans";
 import type { DayPicks } from "./sync";
-import { checkMusic, playingOurs, useMusicState } from "./music";
+import { checkMusic, ourPlaylist, playingOurs, useMusicState } from "./music";
+import { t } from "./i18n";
 import { usePlayer } from "./speech";
 import { QuietStep, useApp } from "./state";
 import { useDrag } from "./ui";
@@ -49,6 +50,7 @@ import { cancelAutoRead, inverts, readWhenReady } from "./WebPage";
 import { isMac } from "./keys";
 import { PrayThrough } from "./PrayerBoard";
 import { prayingNow } from "./prayer";
+import { bookName, fmtRefUI } from "./booknames";
 
 const FIRST_DELAY = 900; // let the first part's screen open before reading starts
 const NEXT_DELAY = 2000;
@@ -75,7 +77,7 @@ function quietSteps(
     const last = p.c2 ?? p.c;
     for (let c = p.c; c <= last; c++) {
       const whole = p.c === last && p.v ? { v: p.v, v2: p.v2 } : {};
-      const label = `${psalmLabel(book(p.b).name)} ${c}${whole.v ? `:${whole.v}${whole.v2 ? `–${whole.v2}` : ""}` : ""}`;
+      const label = `${psalmLabel(bookName(p.b))} ${c}${whole.v ? `:${whole.v}${whole.v2 ? `–${whole.v2}` : ""}` : ""}`;
       out.push({ key: `${p.b}.${c}`, label, kind: "bible", bible: plan.bible, b: p.b, c, ...whole });
     }
     return out;
@@ -110,12 +112,12 @@ function quietSteps(
     } else if (x.kind === "worship") {
       // Before the reading, or after some of it: for what the songs are chosen to do.
       const when = steps.some((y) => y.kind === "bible") ? "after" : "before";
-      const label = x.style === "praise" ? "Praise" : "Worship";
+      const label = x.style === "praise" ? t("Praise") : t("Worship");
       push({ key: key("worship", x.id), label, kind: "worship", songs: x.songs, when, step: x.id, ...(x.style ? { style: x.style } : {}) });
     } else if (x.kind === "prayer") {
-      if (prayer) push({ key: key("prayer", x.id), label: "Prayer", kind: "prayer" });
+      if (prayer) push({ key: key("prayer", x.id), label: t("Prayer"), kind: "prayer" });
     } else if (x.kind === "closing")
-      push({ key: key("closing", x.id), label: "Closing verse", kind: "closing", bible: plan.bible, step: x.id });
+      push({ key: key("closing", x.id), label: t("Closing verse"), kind: "closing", bible: plan.bible, step: x.id });
     else if (x.kind === "passage") {
       const f = x.passage;
       push({
@@ -128,7 +130,7 @@ function quietSteps(
         c: f.c,
         ...(f.v ? { v: f.v, v2: f.c2 ? undefined : f.v2 } : {}),
       });
-    } else if (x.kind === "still") push({ key: key("still", x.id), label: "Be still", kind: "still", minutes: x.minutes });
+    } else if (x.kind === "still") push({ key: key("still", x.id), label: t("Be still"), kind: "still", minutes: x.minutes });
   });
   // No Reading step: the day's reading comes last.
   if (lastReading < 0) parts.forEach((p) => chapters(p).forEach(push));
@@ -297,7 +299,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
     if (j >= s.steps.length) {
       window.clearTimeout(timer.current);
       app.setSession(null);
-      app.toast(s.preview ? "Preview done · nothing was marked" : "Quiet time done");
+      app.toast(s.preview ? t("Preview done · nothing was marked") : t("Quiet time done"));
       return;
     }
     app.setSession((x) => (x ? { ...x, i: j } : x));
@@ -439,6 +441,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
       return;
     }
     let dead = false;
+    ourPlaylist(true); // the top bar now watches Music, for the way back to pause it
     api
       .musicPlay(songs.map((x) => x.id))
       .then((n) => {
@@ -448,7 +451,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
           return;
         }
         if (!n) {
-          app.toast(isMac ? "Couldn't find the songs in Music" : "Couldn't find the songs in your Music folder");
+          app.toast(isMac ? t("Couldn't find the songs in Music") : t("Couldn't find the songs in your Music folder"));
           return;
         }
         setChapterPlaying([]); // the playlist is Quiet time's now
@@ -646,7 +649,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
     <>
       <div
         role="region"
-        aria-label="Quiet time"
+        aria-label={t("Quiet time")}
         style={
           at?.x !== undefined
             ? {
@@ -689,15 +692,15 @@ export function QuietTime({ focus }: { focus: boolean }) {
           }}
         >
           <span className="label" style={{ color: "var(--accent)", whiteSpace: "nowrap" }}>
-            {s.preview ? "Preview" : "Quiet time"}
-            {s.audio && <Icon name="speaker" size={12} style={{ marginLeft: 6, verticalAlign: -2 }} />}
+            {s.preview ? t("Preview") : t("Quiet time")}
+            {s.audio && <Icon name="speaker" size={12} style={{ marginInlineStart: 6, verticalAlign: -2 }} />}
           </span>
-          <span style={{ display: "flex", gap: 4 }} aria-label={`Part ${s.i + 1} of ${s.steps.length}`}>
+          <span style={{ display: "flex", gap: 4 }} aria-label={t("Part {n} of {total}", { n: s.i + 1, total: s.steps.length })}>
             {s.steps.map((x, k) => (
               <button
                 key={x.key + k}
                 type="button"
-                title={x.label + (done.includes(x.key) ? " · read" : "")}
+                title={x.label + (done.includes(x.key) ? ` ${t("· read")}` : "")}
                 onClick={() => app.setSession((y) => (y ? { ...y, i: k } : y))}
                 style={{
                   width: k === s.i ? 18 : 8,
@@ -715,7 +718,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
           <b style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{step.label}</b>
           {step.kind === "closing" && !step.picked && (
             <span style={{ display: "inline-flex", alignItems: "center" }}>
-              <Working text="Choosing a verse" />
+              <Working text={t("Choosing a verse")} />
             </span>
           )}
           {step.kind === "closing" && step.picked && (
@@ -729,8 +732,8 @@ export function QuietTime({ focus }: { focus: boolean }) {
           <button
             className="ibtn"
             type="button"
-            aria-label="Previous part"
-            title="Previous part (F7)"
+            aria-label={t("Previous part")}
+            title={t("Previous part (F7)")}
             disabled={s.i === 0}
             onClick={() => go(-1)}
           >
@@ -739,23 +742,23 @@ export function QuietTime({ focus }: { focus: boolean }) {
           <button
             className="btn primary small"
             type="button"
-            title={next ? `Go on to ${next.label} (F9)` : "Finish today's quiet time (F9)"}
+            title={next ? t("Go on to {label} (F9)", { label: next.label }) : t("Finish today's quiet time (F9)")}
             onClick={() => go(1)}
             style={{ whiteSpace: "nowrap" }}
           >
             {next ? (
               <>
-                Next: {next.label}
+                {t("Next: {label}", { label: next.label })}
                 <Icon name="fwd" size={13} />
               </>
             ) : (
               <>
                 <Icon name="check" size={13} />
-                Finish
+                {t("Finish")}
               </>
             )}
           </button>
-          <button className="ibtn" type="button" aria-label="End quiet time" title="End quiet time" onClick={end}>
+          <button className="ibtn" type="button" aria-label={t("End quiet time")} title={t("End quiet time")} onClick={end}>
             <Icon name="x" />
           </button>
         </div>
@@ -783,7 +786,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
           list={app.prayer}
           onChange={app.setPrayer}
           onClose={() => goRef.current(1)}
-          doneLabel="Go on"
+          doneLabel={t("Go on")}
           chapter={(b, c) => api.chapter(app.settings.bible, b, c)}
         />
       )}
@@ -853,14 +856,16 @@ function StillCard({ minutes, onDone }: { minutes: number; onDone: () => void })
         boxShadow: "0 10px 30px var(--shadow)",
       }}
     >
-      <span className="label">Be still</span>
+      <span className="label">{t("Be still")}</span>
       <div style={{ font: "500 44px/1 var(--display)", fontVariantNumeric: "tabular-nums" }} aria-live="off">
         {mmss(Math.max(0, left))}
       </div>
-      <div style={{ font: "italic 17px/1.4 var(--serif)", color: "var(--muted)" }}>Be still, and know that I am God. Psalm 46:10</div>
+      <div style={{ font: "italic 17px/1.4 var(--serif)", color: "var(--muted)" }}>
+        {t("Be still, and know that I am God. Psalm 46:10")}
+      </div>
       <button className="btn small" type="button" onClick={() => setPaused((p) => !p)} disabled={left <= 0}>
         {paused ? <Play size={11} /> : <Pause size={11} />}
-        {paused ? "Carry on" : "Pause"}
+        {paused ? t("Carry on") : t("Pause")}
       </button>
     </div>
   );
@@ -885,15 +890,20 @@ function WorshipNow({
   if (!step.picked)
     return (
       <span style={{ display: "inline-flex", alignItems: "center" }}>
-        <Working text="Choosing songs" />
+        <Working text={t("Choosing songs")} />
       </span>
     );
   if (!step.picked.length) return null; // the card says why
   if (!started)
     return (
-      <button className="btn small" type="button" title={isMac ? "Play today's songs in Music" : "Play today's songs"} onClick={onPlay}>
+      <button
+        className="btn small"
+        type="button"
+        title={isMac ? t("Play today's songs in Music") : t("Play today's songs")}
+        onClick={onPlay}
+      >
         <Play size={11} />
-        Play songs
+        {t("Play songs")}
       </button>
     );
   const playing = now?.ours && now.state === "playing";
@@ -903,11 +913,11 @@ function WorshipNow({
       <span className="n" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, maxWidth: 320 }}>
         {now?.ours ? (
           <>
-            {k >= 0 ? `${k + 1} of ${step.picked.length} · ` : ""}
+            {k >= 0 ? `${t("{n} of {total}", { n: k + 1, total: step.picked.length })} · ` : ""}
             {now.name} — {now.artist}
           </>
         ) : (
-          "Starting…"
+          t("Starting…")
         )}
       </span>
       {/* Until Music says the playlist is on, there's nothing of ours to pause or skip. */}
@@ -915,8 +925,8 @@ function WorshipNow({
         className="ibtn"
         type="button"
         disabled={!now?.ours}
-        aria-label={playing ? "Pause" : "Play"}
-        title={playing ? "Pause (Space · F8)" : "Play (F8)"}
+        aria-label={playing ? t("Pause") : t("Play")}
+        title={playing ? t("Pause (Space · F8)") : t("Play (F8)")}
         onClick={() => control(playing ? "pause" : "play")}
       >
         {playing ? <Pause size={12} /> : <Play size={12} />}
@@ -925,8 +935,8 @@ function WorshipNow({
         className="ibtn"
         type="button"
         disabled={!now?.ours}
-        aria-label="Next song"
-        title="Next song (F9)"
+        aria-label={t("Next song")}
+        title={t("Next song (F9)")}
         onClick={() => control("next")}
       >
         <Icon name="fwd" />
@@ -936,11 +946,11 @@ function WorshipNow({
         className="btn small"
         type="button"
         disabled={!now?.ours}
-        title="Show the words in the reading column"
+        title={t("Show the words in the reading column")}
         onClick={() => app.openLyrics()}
       >
         <Icon name="quote" size={12} />
-        Lyrics
+        {t("Lyrics")}
       </button>
     </>
   );
@@ -950,17 +960,17 @@ const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec %
 
 /** How far through the song Music is: asked every second, counted on here in between. */
 function SongProgress({ now }: { now: MusicState }) {
-  const [t, setT] = useState(now.position);
+  const [pos, setPos] = useState(now.position);
   useEffect(() => {
     const from = performance.now();
-    setT(now.position);
+    setPos(now.position);
     if (now.state !== "playing") return;
-    const tick = window.setInterval(() => setT(now.position + (performance.now() - from) / 1000), 250);
+    const tick = window.setInterval(() => setPos(now.position + (performance.now() - from) / 1000), 250);
     return () => window.clearInterval(tick);
   }, [now]);
-  const at = Math.min(Math.max(t, 0), now.duration);
+  const at = Math.min(Math.max(pos, 0), now.duration);
   return (
-    <span className="song-progress" title={`${mmss(at)} of ${mmss(now.duration)}`}>
+    <span className="song-progress" title={t("{at} of {total}", { at: mmss(at), total: mmss(now.duration) })}>
       <span className="song-time">{mmss(at)}</span>
       <span className="song-track">
         <i style={{ width: `${(at / now.duration) * 100}%` }} />
@@ -1008,14 +1018,14 @@ function WorshipCard({
       {/* Picked up by its heading, so the songs' reasons can still be selected and scrolled. */}
       <div {...drag.bind} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "grab", touchAction: "none" }}>
         <span className="label">
-          {step.label} · {step.when === "before" ? "before your reading" : "after your reading"}
+          {step.label} · {step.when === "before" ? t("before your reading") : t("after your reading")}
         </span>
         <button
           className="ibtn"
           type="button"
-          aria-label="Hide"
-          title="Hide this card"
-          style={{ marginLeft: "auto" }}
+          aria-label={t("Hide")}
+          title={t("Hide this card")}
+          style={{ marginInlineStart: "auto" }}
           onClick={() => setHidden(true)}
         >
           <Icon name="x" />
@@ -1027,13 +1037,13 @@ function WorshipCard({
           <button
             className="btn primary"
             type="button"
-            title={isMac ? "Play today's songs in Music" : "Play today's songs"}
+            title={isMac ? t("Play today's songs in Music") : t("Play today's songs")}
             onClick={onPlay}
           >
             <Play size={12} />
-            Play songs
+            {t("Play songs")}
           </button>
-          {countdown !== null && <span className="n">Starting in {countdown}s</span>}
+          {countdown !== null && <span className="n">{t("Starting in {n}s", { n: countdown })}</span>}
         </div>
       )}
     </div>
@@ -1075,13 +1085,15 @@ function ClosingCard({
       }}
     >
       <div {...drag.bind} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "grab", touchAction: "none" }}>
-        <span className="label">Closing verse · {picked.label}</span>
+        <span className="label">
+          {t("Closing verse")} · {fmtRefUI({ book: picked.b, chapter: picked.c, verse: picked.v, to: picked.v2 })}
+        </span>
         <button
           className="ibtn"
           type="button"
-          aria-label="Hide"
-          title="Hide this card"
-          style={{ marginLeft: "auto" }}
+          aria-label={t("Hide")}
+          title={t("Hide this card")}
+          style={{ marginInlineStart: "auto" }}
           onClick={() => setHidden(true)}
         >
           <Icon name="x" />
@@ -1095,10 +1107,10 @@ function ClosingCard({
       )}
       {readIn !== null && readIn > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="n">Read aloud in {readIn}s</span>
+          <span className="n">{t("Read aloud in {n}s", { n: readIn })}</span>
           <button className="btn small" type="button" onClick={onReadNow}>
             <Icon name="speaker" size={12} />
-            Read now
+            {t("Read now")}
           </button>
         </div>
       )}

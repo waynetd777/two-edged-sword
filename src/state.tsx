@@ -55,6 +55,8 @@ import { fromItems, itemsOf, placesOf, Synced, toMark } from "./syncHub";
 import { EMPTY_PRAYER, isPrayerKey, PrayerList, readPrayer } from "./prayer";
 import { api, JournalEntry, LibraryInfo, ModuleInfo } from "./api";
 import { claudeAlias } from "./assistant";
+import { Lang, setLang, t } from "./i18n";
+import { firstBibleFor } from "./biblepref";
 import { Ref } from "./bible";
 import { Plan, WebDevotional } from "./plans";
 import { forgetSizes } from "./sizes";
@@ -68,6 +70,8 @@ export type Model = string;
 
 export interface Settings {
   theme: Theme;
+  /** The interface language (src/i18n.ts); "en" until chosen. */
+  language: Lang;
   readSize: number;
   readFont: ReadFont;
   redLetters: boolean;
@@ -86,6 +90,10 @@ export interface Settings {
   favBibles: string[];
   hiddenBibles: string[];
   commentaryOrder: string[];
+  /** Height in px of the module-chip shelf in the study pane, set by dragging the handle under it. */
+  studyChipsH: number;
+  /** Width in px of the study pane, set by dragging the grip at its edge. */
+  studyW: number;
   /** The cross-references shown under the commentary (a module in `xrefs`): "" for the first. */
   crossRefs: string;
   dictionaryOrder: string[];
@@ -96,6 +104,9 @@ export interface Settings {
   /** For the Latin Bibles: "" for the best Italian voice installed (Church Latin is said the Italian way). */
   voiceLatin: string;
   rate: number;
+  /** How the app's own voices should say words they get wrong: one "word = how to say it" per
+   *  line (Settings › Listening). */
+  pronunciations: string;
   continueChapter: boolean;
   /** At the end of a journal entry read aloud, go on to the next one in the list. */
   continueEntry: boolean;
@@ -152,6 +163,7 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
   theme: "auto",
+  language: "en",
   readSize: READ_START.size,
   readFont: READ_START.font,
   studyTab: "commentary",
@@ -171,6 +183,8 @@ const DEFAULTS: Settings = {
   favBibles: [],
   hiddenBibles: [],
   commentaryOrder: COMMENTARY_ORDER,
+  studyChipsH: 120,
+  studyW: 520,
   crossRefs: "",
   dictionaryOrder: DICTIONARY_ORDER,
   voice: "",
@@ -178,6 +192,7 @@ const DEFAULTS: Settings = {
   voiceGreek: "",
   voiceLatin: "",
   rate: 1,
+  pronunciations: "",
   continueChapter: true,
   continueEntry: false,
   readNumbers: false,
@@ -296,7 +311,9 @@ export interface Pending {
 
 export type Screen = "read" | "compare" | "search" | "word" | "journal" | "plans" | "prayer" | "library" | "history" | "settings";
 
-/** A passage or book chapter opened lately: of the Bible, or (with `doc`) of a reference book or devotional. `verse`/`to` are the verses it was opened at, if any; one entry per chapter, the latest open. */
+/** A passage or book chapter opened lately: of the Bible, or (with `doc`) of a reference book or devotional. `verse`/`to` are the verses it was opened at, if any; one entry per chapter, the latest open.
+ *  A passage also keeps the interface `lang` and `bible` it was read in: the sidebar names the book
+ *  in that language, and clicking it again restores both. Entries saved before either existed have neither. */
 export interface Recent {
   book: number;
   chapter: number;
@@ -304,6 +321,8 @@ export interface Recent {
   to?: number;
   at: string;
   doc?: Doc;
+  lang?: Lang;
+  bible?: string;
 }
 
 /** One entry in the back/forward history. `word` is a Strong's number or an English word looked
@@ -473,6 +492,8 @@ interface Ctx {
   loc: Loc;
   /** `replace`: in place of the current history entry, for a step that corrects where the user already is. */
   open: (l: Loc, screen?: Screen, replace?: boolean) => void;
+  /** Opens a Recent passage back in the language and Bible it was read in. */
+  openRecent: (r: Recent) => void;
   back: () => void;
   forward: () => void;
   /** Reads on in another Bible, as a step back can undo (the favourite translations). */
@@ -716,15 +737,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // "midnight" was a trial of the GitHub palette that became Dark; a setting saved then still means dark.
-    const t = (settings.theme as string) === "midnight" ? "dark" : settings.theme;
-    if (t === "auto") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", t);
+    const theme = (settings.theme as string) === "midnight" ? "dark" : settings.theme;
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.style.setProperty("--read-size", `${settings.readSize}px`);
     // Headings (--display) follow the reading font too, so the whole app changes with it.
     const stack = READ_FONTS[settings.readFont]?.stack ?? READ_FONTS.atkinson.stack;
     document.documentElement.style.setProperty("--serif", stack);
     document.documentElement.style.setProperty("--display", stack);
   }, [settings.theme, settings.readSize, settings.readFont]);
+  useEffect(() => {
+    setLang(settings.language);
+    // Rust needs the tag too: tray reminders and update notices are worded there (src-tauri/src/i18n.rs).
+    void invoke("set_language", { lang: settings.language }).catch(() => {});
+  }, [settings.language]);
   useEffect(() => {
     document.documentElement.classList.toggle("hide-hl", settings.showHighlights === false);
   }, [settings.showHighlights]);
@@ -735,7 +761,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const journalDir = settingsFailed ? "" : settings.journalDir || defaultDir;
   const [journalReadError, setJournalReadError] = useState<string | null>(null);
   const journalError = settingsFailed
-    ? "Couldn't read Settings, so the journal's folder isn't known. The journal isn't shown or saved until the app is restarted."
+    ? t("Couldn't read Settings, so the journal's folder isn't known. The journal isn't shown or saved until the app is restarted.")
     : journalReadError;
   /** The journal as it is now, ahead of React's state: a save changes it at once, and sync reads it. */
   const journalNow = useRef<JournalEntry[]>([]);
@@ -771,7 +797,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     } catch (e) {
       console.error(e);
-      if (n === journalSeq.current) setJournalReadError(`Couldn't read the journal: ${String(e).replace(/^Error: /, "")}`);
+      if (n === journalSeq.current)
+        setJournalReadError(t("Couldn't read the journal: {error}", { error: String(e).replace(/^Error: /, "") }));
     }
   }, [journalDir, putJournal]);
   const reloadRef = useRef(reloadJournal);
@@ -854,6 +881,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSettings((s) => ({ ...s, bible: bibles[0].id }));
   }, [settingsLoaded, bibles, settings.bible, setSettings]);
 
+  // Moving to another language takes its Bible with it: the first of the target language in the
+  // picker's order — the most popular one the library has. Only on a change; startup keeps the
+  // saved Bible, and a language with no Bible in the library changes nothing.
   // A Claude model saved before the aliases ("claude-sonnet-5") becomes its family's ("claude:sonnet").
   useEffect(() => {
     if (settingsLoaded && claudeAlias(settings.model) !== settings.model) setSettings((s) => ({ ...s, model: claudeAlias(s.model) }));
@@ -871,6 +901,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       off.then((f) => f()).catch(() => {});
     };
   }, []);
+
+  // Moving to another language takes its Bible with it: the first of the target language in the
+  // picker's order — the most popular one the library has. Only on a change; startup keeps the
+  // saved Bible, and a language with no Bible in the library changes nothing. A Bible picked for
+  // this session only is dropped, so the new default shows. Clicking a Recent entry names the
+  // Bible to take instead (recentBible), so the passage comes back in the translation it was read in.
+  const langBefore = useRef<Lang | null>(null);
+  const recentBible = useRef<string | null>(null);
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    const was = langBefore.current;
+    langBefore.current = settings.language;
+    if (was === null || was === settings.language) return;
+    const want = recentBible.current;
+    recentBible.current = null;
+    const first = (want && bibles.find((b) => b.id === want)) || firstBibleFor(bibles, settings.language);
+    if (first) {
+      setSettings((s) => ({ ...s, bible: first.id }));
+      setSessionBible(null);
+    }
+  }, [settingsLoaded, settings.language, bibles, setSettings]);
   // Compare's columns for the current place when they aren't the saved ones (Place.compare).
   const [placeCompare, setPlaceCompare] = useState<string[] | null>(null);
   const view = useMemo(
@@ -924,9 +975,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     a.doc || b.doc ? a.doc?.module === b.doc?.module && a.doc?.title === b.doc?.title : a.book === b.book && a.chapter === b.chapter;
   const addRecent = (r: Recent) => setNav((n) => ({ ...n, recent: [r, ...n.recent.filter((x) => !sameRecent(x, r))].slice(0, 50) }));
 
-  const open = (l: Loc, s?: Screen, replace = false) => {
-    addRecent({ book: l.book, chapter: l.chapter, ...(l.verse ? { verse: l.verse, to: l.to } : {}), at: new Date().toISOString() });
+  const open = (l: Loc, s?: Screen, replace = false, seen?: { lang: Lang; bible: string }) => {
+    addRecent({
+      book: l.book,
+      chapter: l.chapter,
+      ...(l.verse ? { verse: l.verse, to: l.to } : {}),
+      at: new Date().toISOString(),
+      lang: seen?.lang ?? settings.language,
+      bible: seen?.bible ?? bibleNow.current,
+    });
     navigate({ loc: l, doc: null, ...(s ? { screen: s } : {}) }, replace);
+  };
+
+  /** Opens a Recent passage back the way it was read: its language and, if the library still has
+   *  it, its Bible; otherwise that language's usual Bible, as any language change brings. */
+  const openRecent = (r: Recent) => {
+    const lang = r.lang ?? settings.language;
+    const bible = r.bible && bibles.some((b) => b.id === r.bible) ? r.bible : undefined;
+    if (lang !== settings.language) {
+      recentBible.current = bible ?? null;
+      setSettings((s) => ({ ...s, language: lang }));
+    } else if (bible && bible !== bibleNow.current) setSessionBible(bible === settings.bible ? null : bible);
+    open(
+      { book: r.book, chapter: r.chapter, verse: r.verse, to: r.to },
+      "read",
+      false,
+      // What the re-added entry records: the Bible that will actually show, once the language settles.
+      { lang, bible: bible ?? (lang !== settings.language ? firstBibleFor(bibles, lang)?.id : undefined) ?? bibleNow.current },
+    );
   };
 
   // Seed the history with where the reader was last time, once the saved place has loaded.
@@ -972,7 +1048,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const readFailed = [f1, f2, f3, f4, f5, f6, f7].some(Boolean);
   useEffect(() => {
-    if (readFailed) toast("Couldn't read your saved data — changes this session won't be saved");
+    if (readFailed) toast(t("Couldn't read your saved data — changes this session won't be saved"));
   }, [readFailed, toast]);
 
   // Sync with the phone app (syncHub.ts, sync.ts; the server is sync.rs). The ledger notes when each
@@ -1093,12 +1169,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           .then(() => answer(rid, theirs)),
       ).catch((e) => {
         console.error("sync", e);
-        fail(rid, "The computer couldn't sync.");
+        fail(rid, t("The computer couldn't sync."));
       });
     });
     const answer = async (rid: number, raw: unknown) => {
       const checked = checkPayload(raw);
-      if (!checked) return fail(rid, "The computer couldn't read what the phone sent.");
+      if (!checked) return fail(rid, t("The computer couldn't read what the phone sent."));
       if (checked.dropped.length)
         console.error(`sync: dropped ${checked.dropped.length} malformed items from a phone (${checked.dropped.slice(0, 5).join(", ")})`);
       // A phone whose clock is ahead can't stamp its changes later than now.
@@ -1108,10 +1184,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         items: clamp(checked.payload.items, at),
         recent: checked.payload.recent.map((p) => (p.at > at ? { ...p, at } : p)),
       };
-      if (ledgerFailed.current) return fail(rid, "The computer couldn't read its sync records, so nothing was synced.", true);
-      if (readFailedRef.current) return fail(rid, "The computer couldn't read its saved data, so nothing was synced.", true);
+      if (ledgerFailed.current) return fail(rid, t("The computer couldn't read its sync records, so nothing was synced."), true);
+      if (readFailedRef.current) return fail(rid, t("The computer couldn't read its saved data, so nothing was synced."), true);
       if (!ledger.current || !syncReadyRef.current)
-        return fail(rid, "Two-edged Sword on the computer is still starting. Try again in a moment.");
+        return fail(rid, t("Two-edged Sword on the computer is still starting. Try again in a moment."));
       // Changed in another app while the window was hidden (and so not checked): read again first, so the
       // sync goes from what's in the files.
       const jdir = journalDirRef.current;
@@ -1124,10 +1200,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           journalStamp.current = st;
         } catch (e) {
           console.error("sync: reading the journal", e);
-          return fail(rid, "The computer couldn't read its journal, so nothing was synced.", true);
+          return fail(rid, t("The computer couldn't read its journal, so nothing was synced."), true);
         }
       }
-      if (!stampRef.current() || !ledger.current) return fail(rid, "The computer couldn't read its journal, so nothing was synced.", true);
+      if (!stampRef.current() || !ledger.current)
+        return fail(rid, t("The computer couldn't read its journal, so nothing was synced."), true);
       const cur = syncedNow();
       const now = itemsOf(cur);
       const mine = syncPayload(ledger.current, now, placesOf(cur.recent));
@@ -1189,7 +1266,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           await noteStamp(dir);
           return fail(
             rid,
-            `The computer couldn't save its journal, so the sync wasn't finished: ${String(e).replace(/^Error: /, "")}`,
+            t("The computer couldn't save its journal, so the sync wasn't finished: {error}", { error: String(e).replace(/^Error: /, "") }),
             true,
           );
         }
@@ -1281,6 +1358,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     loc: nav.loc,
     open,
+    openRecent,
     back: () => moveHist(-1),
     forward: () => moveHist(1),
     canBack: hist.current.i > 0,
@@ -1333,7 +1411,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // their turn with the other journal writes (journalWrite).
     saveEntry: (e) => {
       const dir = journalDir;
-      if (!dir) return Promise.reject(new Error(journalError ?? "The journal's folder isn't known yet."));
+      if (!dir) return Promise.reject(new Error(journalError ?? t("The journal's folder isn't known yet.")));
       return journalWrite(async () => {
         ++journalSeq.current; // a reload already under way would bring back the old copy
         await changedElsewhere(dir);
@@ -1345,7 +1423,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     deleteEntry: (id) => {
       const dir = journalDir;
-      if (!dir) return Promise.reject(new Error(journalError ?? "The journal's folder isn't known yet."));
+      if (!dir) return Promise.reject(new Error(journalError ?? t("The journal's folder isn't known yet.")));
       return journalWrite(async () => {
         ++journalSeq.current;
         await changedElsewhere(dir);
@@ -1402,7 +1480,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         gone = bookmarks[i];
       setBookmarks((bs) => bs.filter((b) => b.id !== id));
       if (gone)
-        toast("Bookmark removed", () =>
+        toast(t("Bookmark removed"), () =>
           setBookmarks((bs) => (bs.some((b) => b.id === id) ? bs : [...bs.slice(0, i), gone, ...bs.slice(i)])),
         );
     },
@@ -1411,7 +1489,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         gone = nav.recent[i];
       setNav((n) => ({ ...n, recent: n.recent.filter((x) => !sameRecent(x, r)) }));
       if (gone)
-        toast("Removed from Recent", () =>
+        toast(t("Removed from Recent"), () =>
           setNav((n) => ({
             ...n,
             recent: n.recent.some((x) => sameRecent(x, gone)) ? n.recent : [...n.recent.slice(0, i), gone, ...n.recent.slice(i)],

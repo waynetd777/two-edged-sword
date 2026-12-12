@@ -15,7 +15,7 @@ export function PickedSongs({ intro, note, songs }: Pick<Picked, "intro" | "note
         </div>
       )}
       {songs.length > 0 && (
-        <ol style={{ margin: 0, paddingLeft: 22, display: "flex", flexDirection: "column", gap: 8 }}>
+        <ol style={{ margin: 0, paddingInlineStart: 22, display: "flex", flexDirection: "column", gap: 8 }}>
           {songs.map((x) => (
             <li key={x.id}>
               <b style={{ fontWeight: 600 }}>{x.name}</b> <span className="n">— {x.artist}</span>

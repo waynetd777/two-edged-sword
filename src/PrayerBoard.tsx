@@ -11,6 +11,7 @@
 import { Fragment, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./prayer.css";
 import { fmtRef, parseRef, Ref } from "./bible";
+import { pn, t } from "./i18n";
 import { Icon } from "./icons";
 import { plainText } from "./esword";
 import {
@@ -36,26 +37,40 @@ import {
 
 type Change = (f: (l: PrayerList) => PrayerList) => void;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Built while rendering: a module-level list calling t() would freeze English at startup. */
+const months = () => [
+  t("Jan"),
+  t("Feb"),
+  t("Mar"),
+  t("Apr"),
+  t("May"),
+  t("Jun"),
+  t("Jul"),
+  t("Aug"),
+  t("Sep"),
+  t("Oct"),
+  t("Nov"),
+  t("Dec"),
+];
 /** "2026-11-02" → "2 Nov", with the year when it isn't this one. */
 export function fmtDay(ymd: string): string {
   const [y, m, d] = ymd.split("-").map(Number);
   if (!y || !m || !d) return ymd;
-  return `${d} ${MONTHS[m - 1]}${y === new Date().getFullYear() ? "" : ` ${y}`}`;
+  return `${d} ${months()[m - 1]}${y === new Date().getFullYear() ? "" : ` ${y}`}`;
 }
 
-const COLOUR_NAMES: Record<CatColour, string> = {
-  gold: "Gold",
-  green: "Green",
-  blue: "Blue",
-  purple: "Purple",
-  red: "Red",
-  teal: "Teal",
-  orange: "Orange",
-  grey: "Grey",
-};
+const colourNames = (): Record<CatColour, string> => ({
+  gold: t("Gold"),
+  green: t("Green"),
+  blue: t("Blue"),
+  purple: t("Purple"),
+  red: t("Red"),
+  teal: t("Teal"),
+  orange: t("Orange"),
+  grey: t("Grey"),
+});
 
-const SUGGESTED = ["Family", "Friends", "Church", "Work", "The world"];
+const suggested = () => [t("Family"), t("Friends"), t("Church"), t("Work"), t("The world")];
 
 /** The six-dot grip drawn on what can be dragged. */
 const Grip = () => (
@@ -265,13 +280,13 @@ export function PrayerBoard({
       if (p && (p.cat !== d.cat || was !== d.index)) {
         onChange((l) => movePoint(l, d.id, d.cat, d.index));
         const to = list.cats.find((c) => c.id === d.cat)?.name ?? "";
-        setSay(p.cat !== d.cat ? `Moved to ${to}.` : `Moved to position ${d.index + 1}.`);
+        setSay(p.cat !== d.cat ? t("Moved to {name}.", { name: to }) : t("Moved to position {n}.", { n: d.index + 1 }));
       }
     } else {
       const was = catsInOrder(list).findIndex((c) => c.id === d.id);
       if (was !== d.index) {
         onChange((l) => moveCat(l, d.id, d.index));
-        setSay(`Moved to position ${d.index + 1}.`);
+        setSay(t("Moved to position {n}.", { n: d.index + 1 }));
       }
     }
   };
@@ -396,7 +411,11 @@ export function PrayerBoard({
     if (!to) return;
     onChange((l) => movePoint(l, p.id, to.cat, to.index));
     const name = order.find((c) => c.id === to.cat)?.name ?? "";
-    setSay(to.cat === p.cat ? `${p.title}: position ${to.index + 1} of ${here.length}.` : `${p.title}: moved to ${name}.`);
+    setSay(
+      to.cat === p.cat
+        ? t("{title}: position {n} of {total}.", { title: p.title, n: to.index + 1, total: here.length })
+        : t("{title}: moved to {name}.", { title: p.title, name }),
+    );
     // The grip keeps the focus once it is drawn in its new place.
     requestAnimationFrame(() => board.current?.querySelector<HTMLElement>(`[data-pid="${p.id}"] .pr-grip`)?.focus());
   };
@@ -410,7 +429,7 @@ export function PrayerBoard({
     const to = i + d;
     if (to < 0 || to >= order.length) return;
     onChange((l) => moveCat(l, c.id, to));
-    setSay(`${c.name}: position ${to + 1} of ${order.length}.`);
+    setSay(t("{title}: position {n} of {total}.", { title: c.name, n: to + 1, total: order.length }));
     requestAnimationFrame(() => board.current?.querySelector<HTMLElement>(`[data-catcard="${c.id}"] .pr-grip`)?.focus());
   };
 
@@ -431,7 +450,7 @@ export function PrayerBoard({
           }}
           onAnswered={() => {
             setEditing(null);
-            undoable(`“${p.title}” answered.`, (l) => setAnswered(l, p.id, true), { cat: cat.id, index });
+            undoable(t("“{title}” answered.", { title: p.title }), (l) => setAnswered(l, p.id, true), { cat: cat.id, index });
           }}
           onDelete={() => {
             setEditing(null);
@@ -445,12 +464,12 @@ export function PrayerBoard({
         <ConfirmRow
           key={p.id}
           pid={p.id}
-          text={`Delete “${p.title}”?`}
+          text={t("Delete “{title}”?", { title: p.title })}
           onCancel={() => setAsking(null)}
           onDelete={() => {
             setAsking(null);
             onChange((l) => deletePoint(l, p.id));
-            setSay(`“${p.title}” deleted.`);
+            setSay(t("“{title}” deleted.", { title: p.title }));
           }}
         />
       );
@@ -459,9 +478,9 @@ export function PrayerBoard({
         <button
           type="button"
           className="pr-check"
-          aria-label={`Mark “${p.title}” answered`}
-          title="Answered"
-          onClick={() => undoable(`“${p.title}” answered.`, (l) => setAnswered(l, p.id, true), { cat: cat.id, index })}
+          aria-label={t("Mark “{title}” answered", { title: p.title })}
+          title={t("Answered")}
+          onClick={() => undoable(t("“{title}” answered.", { title: p.title }), (l) => setAnswered(l, p.id, true), { cat: cat.id, index })}
         >
           <Icon name="check" />
         </button>
@@ -481,7 +500,7 @@ export function PrayerBoard({
                 setEditing({ kind: "point", id: p.id });
               }
             }}
-            aria-label={`${p.title}${p.note ? `. ${p.note}` : ""}. Edit`}
+            aria-label={t("{title}{note}. Edit", { title: p.title, note: p.note ? `. ${p.note}` : "" })}
           >
             <span className="pr-title">{p.title}</span>
             {p.note && <span className="pr-note">{p.note}</span>}
@@ -494,10 +513,16 @@ export function PrayerBoard({
             </div>
           )}
         </div>
-        <button type="button" className="pr-ib pr-trash" aria-label={`Delete “${p.title}”`} title="Delete" onClick={() => setAsking(p.id)}>
+        <button
+          type="button"
+          className="pr-ib pr-trash"
+          aria-label={t("Delete “{title}”", { title: p.title })}
+          title={t("Delete")}
+          onClick={() => setAsking(p.id)}
+        >
           <Icon name="trash" />
         </button>
-        <button type="button" className="pr-grip" aria-label={`Move “${p.title}”: arrow keys`} onKeyDown={pointKeys(p)}>
+        <button type="button" className="pr-grip" aria-label={t("Move “{title}”: arrow keys", { title: p.title })} onKeyDown={pointKeys(p)}>
           <Grip />
         </button>
       </div>
@@ -515,7 +540,7 @@ export function PrayerBoard({
           onChange(() => was);
         }}
       >
-        Undo
+        {t("Undo")}
       </button>
     </div>
   );
@@ -540,14 +565,14 @@ export function PrayerBoard({
         aria-label={c.name}
       >
         <header className="pr-head" onPointerDown={renaming ? undefined : press("cat", c.id)}>
-          <button type="button" className="pr-grip" aria-label={`Move ${c.name}: arrow keys`} onKeyDown={catKeys(c)}>
+          <button type="button" className="pr-grip" aria-label={t("Move {name}: arrow keys", { name: c.name })} onKeyDown={catKeys(c)}>
             <Grip />
           </button>
           <span className="pr-dot" aria-hidden="true" />
           {renaming ? (
             <NameInput
               initial={c.name}
-              label="Category name"
+              label={t("Category name")}
               onDone={(name) => {
                 setEditing(null);
                 if (name && name !== c.name) onChange((l) => updateCat(l, c.id, { name }));
@@ -564,14 +589,14 @@ export function PrayerBoard({
               </button>
             </h3>
           )}
-          <span className="pr-count" aria-label={`${pointsIn(list, c.id).length} points`}>
+          <span className="pr-count" aria-label={pn(pointsIn(list, c.id).length, "{n} point", "{n} points")}>
             {pointsIn(list, c.id).length}
           </span>
           {!compact && (
             <button
               type="button"
               className="pr-ib"
-              aria-label={`${c.name}: more`}
+              aria-label={t("{name}: more", { name: c.name })}
               aria-haspopup="menu"
               aria-expanded={menu === c.id}
               onClick={() => setMenu(menu === c.id ? null : c.id)}
@@ -583,7 +608,7 @@ export function PrayerBoard({
             <button
               type="button"
               className={`pr-ib pr-fold${folded ? " folded" : ""}`}
-              aria-label={folded ? `Show ${c.name}` : `Fold ${c.name}`}
+              aria-label={folded ? t("Show {name}", { name: c.name }) : t("Fold {name}", { name: c.name })}
               onClick={() => onChange((l) => updateCat(l, c.id, { folded: !c.folded }))}
             >
               <Icon name="down" />
@@ -601,7 +626,7 @@ export function PrayerBoard({
               onColour={(colour) => onChange((l) => updateCat(l, c.id, { colour }))}
               onDelete={() => {
                 setMenu(null);
-                undoable(`${c.name} deleted.`, (l) => deleteCat(l, c.id));
+                undoable(t("{name} deleted.", { name: c.name }), (l) => deleteCat(l, c.id));
               }}
             />
           )}
@@ -613,7 +638,7 @@ export function PrayerBoard({
               <AddInput cat={c} onAdd={(title) => onChange((l) => addPoint(l, c.id, title).list)} onDone={() => setEditing(null)} />
             ) : (
               <button type="button" className="pr-add" onClick={() => setEditing({ kind: "add", cat: c.id })}>
-                <Icon name="plus" /> Add a point
+                <Icon name="plus" /> {t("Add a point")}
               </button>
             )}
           </>
@@ -627,8 +652,8 @@ export function PrayerBoard({
       <div className="pr-card pr-newform">
         <NameInput
           initial=""
-          label="New category's name"
-          placeholder="Name, e.g. Family"
+          label={t("New category's name")}
+          placeholder={t("Name, e.g. Family")}
           onDone={(name) => {
             if (!name) return setEditing(null);
             const { list: next, id } = addCat(list, name);
@@ -639,7 +664,7 @@ export function PrayerBoard({
       </div>
     ) : (
       <button type="button" className="pr-newcat" onClick={() => setEditing({ kind: "newcat" })}>
-        <Icon name="plus" /> New category
+        <Icon name="plus" /> {t("New category")}
       </button>
     );
 
@@ -649,7 +674,7 @@ export function PrayerBoard({
   return (
     <div className={`pr${touch ? " pr-touch" : ""}${drag ? " pr-dragging" : ""}`} ref={board}>
       <div className="pr-bar">
-        <div className="pr-seg" role="tablist" aria-label="Show">
+        <div className="pr-seg" role="tablist" aria-label={t("Show")}>
           <button
             type="button"
             role="tab"
@@ -657,7 +682,7 @@ export function PrayerBoard({
             className={view === "praying" ? "on" : ""}
             onClick={() => setView("praying")}
           >
-            Praying for <span>{nPraying}</span>
+            {t("Praying for")} <span>{nPraying}</span>
           </button>
           <button
             type="button"
@@ -666,16 +691,16 @@ export function PrayerBoard({
             className={view === "answered" ? "on" : ""}
             onClick={() => setView("answered")}
           >
-            Answered <span>{answered.length}</span>
+            {t("Answered")} <span>{answered.length}</span>
           </button>
         </div>
         <span className="pr-sp" />
         <button type="button" className="pr-btn" disabled={!nPraying} onClick={() => setPraying(true)}>
-          <Icon name="prayer" /> Pray through
+          <Icon name="prayer" /> {t("Pray through")}
         </button>
         {view === "praying" && !empty && (
           <button type="button" className="pr-btn pr-primary" onClick={() => setEditing({ kind: "newcat" })}>
-            <Icon name="plus" /> New category
+            <Icon name="plus" /> {t("New category")}
           </button>
         )}
       </div>
@@ -684,10 +709,10 @@ export function PrayerBoard({
         <Answered list={list} onChange={onChange} onOpenVerse={onOpenVerse} />
       ) : empty ? (
         <div className="pr-empty">
-          <h2>Who and what do you pray for?</h2>
-          <p>Make a category for each part of your life, then add the people and needs you pray for under it.</p>
+          <h2>{t("Who and what do you pray for?")}</h2>
+          <p>{t("Make a category for each part of your life, then add the people and needs you pray for under it.")}</p>
           <div className="pr-suggest">
-            {SUGGESTED.map((s) => (
+            {suggested().map((s) => (
               <button
                 key={s}
                 type="button"
@@ -789,17 +814,17 @@ function Scripture({ refs, chapter, onOpen }: { refs: string[]; chapter: Chapter
   return (
     <div className="pr-scripture">
       {refs.map((v) => {
-        const t = texts[v];
-        if (!t) return <VerseChip key={v} v={v} onOpen={onOpen} />;
+        const tx = texts[v];
+        if (!tx) return <VerseChip key={v} v={v} onOpen={onOpen} />;
         const r = parseRef(v);
         return (
           <blockquote key={v}>
             <p>
-              {t.text}
-              {t.more ? " …" : ""}
+              {tx.text}
+              {tx.more ? " …" : ""}
             </p>
             {onOpen && r ? (
-              <button type="button" className="pr-cite" title={`Read ${v}`} onClick={() => onOpen(r)}>
+              <button type="button" className="pr-cite" title={t("Read {ref}", { ref: v })} onClick={() => onOpen(r)}>
                 {v}
               </button>
             ) : (
@@ -819,10 +844,10 @@ function ConfirmRow({ pid, text, onCancel, onDelete }: { pid?: string; text: str
     <div className="pr-confirm" data-pid={pid} role="alertdialog" aria-label={text} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
       <span>{text}</span>
       <button type="button" className="pr-btn" autoFocus onClick={onCancel}>
-        Cancel
+        {t("Cancel")}
       </button>
       <button type="button" className="pr-btn pr-dangerfill" onClick={onDelete}>
-        Delete
+        {t("Delete")}
       </button>
     </div>
   );
@@ -832,7 +857,13 @@ function VerseChip({ v, onOpen }: { v: string; onOpen?: (r: Ref) => void }) {
   const r = parseRef(v);
   if (!onOpen) return <span className="pr-chip pr-chipstill">{v}</span>;
   return (
-    <button type="button" className="pr-chip" disabled={!r} onClick={() => r && onOpen(r)} title={r ? `Read ${v}` : undefined}>
+    <button
+      type="button"
+      className="pr-chip"
+      disabled={!r}
+      onClick={() => r && onOpen(r)}
+      title={r ? t("Read {ref}", { ref: v }) : undefined}
+    >
       {v}
     </button>
   );
@@ -885,8 +916,8 @@ function AddInput({ cat, onAdd, onDone }: { cat: PrayerCat; onAdd: (title: strin
         className="pr-input"
         autoFocus
         value={v}
-        aria-label={`New point for ${cat.name}`}
-        placeholder={`Pray for…`}
+        aria-label={t("New point for {name}", { name: cat.name })}
+        placeholder={t("Pray for…")}
         maxLength={200}
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
@@ -986,7 +1017,7 @@ function PointEditor({
         className="pr-input pr-edittitle"
         autoFocus
         value={title}
-        aria-label="Prayer point"
+        aria-label={t("Prayer point")}
         maxLength={200}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && save()}
@@ -994,8 +1025,8 @@ function PointEditor({
       <input
         className="pr-input"
         value={note}
-        aria-label="Note"
-        placeholder="A note (optional)"
+        aria-label={t("Note")}
+        placeholder={t("A note (optional)")}
         maxLength={300}
         onChange={(e) => setNote(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && save()}
@@ -1004,7 +1035,7 @@ function PointEditor({
         {verses.map((v) => (
           <span key={v} className="pr-chipx">
             <VerseChip v={v} onOpen={onOpenVerse} />
-            <button type="button" aria-label={`Remove ${v}`} onClick={() => setVerses(verses.filter((x) => x !== v))}>
+            <button type="button" aria-label={t("Remove {name}", { name: v })} onClick={() => setVerses(verses.filter((x) => x !== v))}>
               <Icon name="x" />
             </button>
           </span>
@@ -1012,9 +1043,9 @@ function PointEditor({
         <input
           className={`pr-input pr-verseinput${bad ? " bad" : ""}`}
           value={verse}
-          aria-label="Add a verse"
+          aria-label={t("Add a verse")}
           aria-invalid={bad}
-          placeholder="Add a verse, e.g. Phil 4:6"
+          placeholder={t("Add a verse, e.g. Phil 4:6")}
           onChange={(e) => {
             setVerse(e.target.value);
             setBad(false);
@@ -1027,16 +1058,16 @@ function PointEditor({
           }}
         />
       </div>
-      {bad && <p className="pr-err">That isn't a verse the app knows. Try “Phil 4:6” or “Psalm 23”.</p>}
+      {bad && <p className="pr-err">{t("That isn't a verse the app knows. Try “Phil 4:6” or “Psalm 23”.")}</p>}
       <div className="pr-editbar">
         <button type="button" className="pr-btn" onClick={onAnswered}>
-          <Icon name="check" /> Answered
+          <Icon name="check" /> {t("Answered")}
         </button>
         <button type="button" className="pr-btn pr-danger" onClick={onDelete}>
-          <Icon name="trash" /> Delete
+          <Icon name="trash" /> {t("Delete")}
         </button>
         <span className="pr-sp" />
-        <span className="pr-since">Added {fmtDay(point.created)}</span>
+        <span className="pr-since">{t("Added {date}", { date: fmtDay(point.created) })}</span>
         <button
           type="button"
           className="pr-btn pr-primary"
@@ -1045,7 +1076,7 @@ function PointEditor({
             save();
           }}
         >
-          Done
+          {t("Done")}
         </button>
       </div>
     </div>
@@ -1086,37 +1117,39 @@ function CatMenu({
       {asking ? (
         <div className="pr-ask">
           <p>
-            Delete {cat.name}
-            {points ? ` and its ${points === 1 ? "point" : `${points} points`}` : ""}?
+            {t("Delete {name}{points}?", {
+              name: cat.name,
+              points: points ? ` ${pn(points, "and its {n} point", "and its {n} points")}` : "",
+            })}
           </p>
           <div>
             <button type="button" className="pr-btn" onClick={() => setAsking(false)}>
-              Cancel
+              {t("Cancel")}
             </button>
             <button type="button" className="pr-btn pr-dangerfill" onClick={onDelete}>
-              Delete
+              {t("Delete")}
             </button>
           </div>
         </div>
       ) : (
         <>
           <button type="button" role="menuitem" onClick={onRename}>
-            Rename
+            {t("Rename")}
           </button>
-          <div className="pr-swatches" role="group" aria-label="Colour">
+          <div className="pr-swatches" role="group" aria-label={t("Colour")}>
             {CAT_COLOURS.map((c) => (
               <button
                 key={c}
                 type="button"
                 className={`pr-swatch pc-${c}`}
-                aria-label={COLOUR_NAMES[c]}
+                aria-label={colourNames()[c]}
                 aria-pressed={cat.colour === c}
                 onClick={() => onColour(c)}
               />
             ))}
           </div>
           <button type="button" role="menuitem" className="pr-menudanger" onClick={() => setAsking(true)}>
-            Delete category…
+            {t("Delete category…")}
           </button>
         </>
       )}
@@ -1132,8 +1165,8 @@ function Answered({ list, onChange, onOpenVerse }: { list: PrayerList; onChange:
   if (!pts.length)
     return (
       <div className="pr-empty pr-emptysmall">
-        <h2>Nothing answered yet</h2>
-        <p>Tick a point when God answers it. It comes here, with the day, to look back on.</p>
+        <h2>{t("Nothing answered yet")}</h2>
+        <p>{t("Tick a point when God answers it. It comes here, with the day, to look back on.")}</p>
       </div>
     );
   return (
@@ -1144,7 +1177,7 @@ function Answered({ list, onChange, onOpenVerse }: { list: PrayerList; onChange:
           return (
             <li key={p.id} className="pr-ansconfirm">
               <ConfirmRow
-                text={`Delete “${p.title}”?`}
+                text={t("Delete “{title}”?", { title: p.title })}
                 onCancel={() => setAsking(null)}
                 onDelete={() => {
                   setAsking(null);
@@ -1169,7 +1202,7 @@ function Answered({ list, onChange, onOpenVerse }: { list: PrayerList; onChange:
                   </span>
                 )}
                 <span>
-                  Answered {fmtDay(p.answered!)} · prayed for since {fmtDay(p.created)}
+                  {t("Answered {answered} · prayed for since {created}", { answered: fmtDay(p.answered!), created: fmtDay(p.created) })}
                 </span>
               </span>
               {p.verses.length > 0 && (
@@ -1182,9 +1215,15 @@ function Answered({ list, onChange, onOpenVerse }: { list: PrayerList; onChange:
             </div>
             <div className="pr-ansact">
               <button type="button" className="pr-btn" onClick={() => onChange((l) => setAnswered(l, p.id, false))}>
-                Pray again
+                {t("Pray again")}
               </button>
-              <button type="button" className="pr-ib" aria-label={`Delete “${p.title}”`} title="Delete" onClick={() => setAsking(p.id)}>
+              <button
+                type="button"
+                className="pr-ib"
+                aria-label={t("Delete “{title}”", { title: p.title })}
+                title={t("Delete")}
+                onClick={() => setAsking(p.id)}
+              >
                 <Icon name="trash" />
               </button>
             </div>
@@ -1202,7 +1241,7 @@ export function PrayThrough({
   onChange,
   onClose,
   onOpenVerse,
-  doneLabel = "Close",
+  doneLabel = t("Close"),
   touch = false,
   chapter,
 }: {
@@ -1260,7 +1299,7 @@ export function PrayThrough({
   }, [onClose]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => panel.current?.focus(), [i]);
   return (
-    <div className={`pr pr-pray${touch ? " pr-touch" : ""}`} role="dialog" aria-modal="true" aria-label="Pray through">
+    <div className={`pr pr-pray${touch ? " pr-touch" : ""}`} role="dialog" aria-modal="true" aria-label={t("Pray through")}>
       <div className="pr-prayscrim" onClick={onClose} />
       <div
         className={`pr-praypanel${cat ? ` pc-${cat.colour}` : ""}`}
@@ -1271,24 +1310,24 @@ export function PrayThrough({
         onTouchCancel={() => (swipe.current = null)}
       >
         <div className="pr-praytop">
-          <span className="pr-prayprog" aria-label={end ? "Finished" : `${i + 1} of ${ids.length}`}>
-            {end ? `${ids.length} of ${ids.length}` : `${i + 1} of ${ids.length}`}
+          <span className="pr-prayprog" aria-label={end ? t("Finished") : t("{n} of {total}", { n: i + 1, total: ids.length })}>
+            {t("{n} of {total}", { n: end ? ids.length : i + 1, total: ids.length })}
           </span>
           <div className="pr-praytrack" aria-hidden="true">
             <div style={{ width: `${(Math.min(i + (end ? 0 : 1), ids.length) / Math.max(1, ids.length)) * 100}%` }} />
           </div>
-          <button type="button" className="pr-ib" aria-label="Close" onClick={onClose}>
+          <button type="button" className="pr-ib" aria-label={t("Close")} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
         {end || !p ? (
           <div className="pr-praybody pr-prayend">
-            <p className="pr-praycat">Finished</p>
-            <h2>You have prayed through your list.</h2>
-            <p className="pr-praynote">“Pray without ceasing.” 1 Thessalonians 5:17</p>
+            <p className="pr-praycat">{t("Finished")}</p>
+            <h2>{t("You have prayed through your list.")}</h2>
+            <p className="pr-praynote">{t("“Pray without ceasing.”")} 1 Thessalonians 5:17</p>
             <div className="pr-praybar">
               <button type="button" className="pr-btn" onClick={() => setI(0)}>
-                Start again
+                {t("Start again")}
               </button>
               <button type="button" className="pr-btn pr-primary" onClick={onClose}>
                 {doneLabel}
@@ -1333,10 +1372,10 @@ export function PrayThrough({
                 ))}
               </div>
             )}
-            {done.has(p.id) && <p className="pr-praydone">Marked answered.</p>}
+            {done.has(p.id) && <p className="pr-praydone">{t("Marked answered.")}</p>}
             <div className="pr-praybar">
               <button type="button" className="pr-btn" disabled={i === 0} onClick={() => step(-1)}>
-                <Icon name="back" /> Back
+                <Icon name="back" /> {t("Back")}
               </button>
               <span className="pr-sp" />
               {done.has(p.id) ? (
@@ -1348,7 +1387,7 @@ export function PrayThrough({
                     setDone((s) => new Set([...s].filter((x) => x !== p.id)));
                   }}
                 >
-                  Undo answered
+                  {t("Undo answered")}
                 </button>
               ) : (
                 <button
@@ -1360,11 +1399,11 @@ export function PrayThrough({
                     step(1);
                   }}
                 >
-                  <Icon name="check" /> Answered
+                  <Icon name="check" /> {t("Answered")}
                 </button>
               )}
               <button type="button" className="pr-btn pr-primary" onClick={() => step(1)}>
-                {i === ids.length - 1 ? "Finish" : "Next"} <Icon name="fwd" />
+                {i === ids.length - 1 ? t("Finish") : t("Next")} <Icon name="fwd" />
               </button>
             </div>
           </div>

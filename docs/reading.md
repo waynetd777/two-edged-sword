@@ -29,6 +29,9 @@ The screensaver and lock don't come on while the app's window is in front showin
 - **ⓘ About**: the Bible you're reading: its edition, where it comes from and its terms (public domain, open licence,
   non-commercial or personal use), with its cover. Click the cover to see it full screen.
 
+Drag the grip at the pane's edge to make it wider or narrower; drag the line under the commentary or dictionary
+buttons to give the text more room than the buttons. Both are remembered.
+
 <a href="images/index.md#reading"><picture><source media="(prefers-color-scheme: dark)" srcset="images/maps-place-dark.png"><img alt="John 4 beside the Maps tab, Capernaum clicked: its verses in each Gospel" src="images/maps-place-light.png"></picture></a>
 
 ⌘\ shows or hides the pane.
@@ -148,13 +151,42 @@ On Windows the app uses Windows' voices. To add more, including Hebrew, Greek an
    | Italian (for Latin Bibles) | Elsa, Cosimo |
    | English | others, such as Hazel or George (UK) |
 
-3. Restart the app, then choose them in Settings › Listening.
+3. Windows 11 also has **natural** voices, far better sounding: Windows Settings › Time & language ›
+   Speech & writing › get the online voices. They stream from the internet, so the app lists them
+   under **Natural (needs internet)** and everything installed on the computer under **Built-in (offline)**.
+4. Restart the app, then choose them in Settings › Listening.
 
-Windows' "natural" voices are only for Narrator, so the app can't use them. The Syriac Peshitta is read in the
-Hebrew voice. A language with no voice is read in your English voice, and the app says so the first time.
+The Syriac Peshitta is read in the Hebrew voice. A language with no voice is read in your English voice, and the app says so the first time.
 <!-- /windows -->
 
+### Natural voices without the internet
+
+**Kokoro** is a set of natural voices the app runs on the computer itself, for English, Chinese,
+Spanish, French, Italian, Japanese, Portuguese and Hindi:
+
+1. Open Settings › Listening and download it under **Natural offline voices** (about 126 MB, once).
+2. Choose one in the player's voice menu or in Settings › Listening, under **Neural (offline)**.
+
+**Greek (Pocket)** is eight natural Greek voices under the same heading (about 400 MB, once). It
+reads polytonic and monotonic Greek and ranks ahead of the computer's own Greek voices. It reads
+at its own natural pace, so the speed control does not change it.
+
+**Hebrew (BlueTTS)** is fifteen natural Hebrew voices under the same heading (about 450 MB, once).
+It reads the unpointed text Bibles show, and ranks ahead of the computer's own Hebrew voices.
+
 The speaker beside a Hebrew or Greek word uses the voice chosen for that language in Settings › Listening.
+
+### A word said your way
+
+If a voice says a name wrong, write it the way it should say it in Settings › Listening, under
+**Pronunciations**: one "word = how to say it" per line, e.g. `Sanhedrin = san-HED-rin`. Every
+voice obeys it — the app's own and the computer's.
+
+### Save the reading as audio
+
+While listening, the player's **Export audio** button writes the chapter being read to a WAV file.
+It appears for the app's own neural voices; the computer's own voices speak through the system,
+which gives back no audio.
 
 ## Songs for the chapter
 
@@ -166,10 +198,13 @@ suit the chapter you're reading, in the Bible or in a book or devotional.
 1. Click ♫ and choose how many songs.
 2. Click **Choose songs**. A card says what the chapter is about and why each song suits it.
 3. Click **Play songs** to play them in Music. Their words show in the reading column, as in
-   [Worship music](quiet-time.md#worship-music), with Pause and Next song in the top bar. Reading
-   aloud stops and its player closes.
+   [Worship music](quiet-time.md#worship-music). Reading aloud stops and its player closes.
+   While a song plays, its name and a pause button sit in the top bar on every screen: the way
+   back to pause it, or to the words with their Pause and Next song.
 
 - **Choose again** picks different songs.
+- **Browse all songs** lists the whole library instead of leaving the choosing to the assistant:
+  sort by song, artist, year or type, narrow by type, decade or a word, and click a song to play it.
 - Quiet time leaves out songs it played in the last 14 days. Songs played from here don't count
   towards that.
 - A song chosen for one chapter isn't chosen for another until the app is next opened.

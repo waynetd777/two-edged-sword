@@ -3,14 +3,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
-import { book, fmtRef, parseRef } from "./bible";
+import { fmtRef, parseRef } from "./bible";
 import { plainText } from "./esword";
 import { Icon } from "./icons";
 import { mdPlain } from "./md";
+import { intlLocale, t } from "./i18n";
 import { Screen, useApp } from "./state";
 import { useAssistant } from "./assistant";
 import { ClearButton } from "./ui";
 import { shortcut } from "./keys";
+import { bookName, fmtRefUI } from "./booknames";
 
 interface Item {
   id: string;
@@ -59,9 +61,9 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
       const l = { book: ref.book, chapter: ref.chapter, verse: ref.verse, to: ref.to };
       out.push({
         id: "go",
-        group: "Go to",
+        group: t("Go to"),
         icon: "read",
-        label: fmtRef(ref),
+        label: fmtRefUI(ref),
         sub: preview || undefined,
         kbd: "⏎",
         run: () => {
@@ -72,10 +74,10 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
       if (ref.verse)
         out.push({
           id: "ch",
-          group: "Go to",
+          group: t("Go to"),
           icon: "read",
-          label: `${book(ref.book).name} ${ref.chapter}`,
-          sub: "whole chapter",
+          label: `${bookName(ref.book)} ${ref.chapter}`,
+          sub: t("whole chapter"),
           run: () => {
             app.open({ book: ref.book, chapter: ref.chapter }, "read");
             onClose();
@@ -83,9 +85,12 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
         });
       out.push({
         id: "cmp",
-        group: "Do",
+        group: t("Do"),
         icon: "compare",
-        label: `Compare ${fmtRef(ref)} in ${app.settings.compare.map((c) => app.mod("bible", c)?.abbrev ?? c).join(", ")}`,
+        label: t("Compare {ref} in {bibles}", {
+          ref: fmtRefUI(ref),
+          bibles: app.settings.compare.map((c) => app.mod("bible", c)?.abbrev ?? c).join(", "),
+        }),
         run: () => {
           app.open(l, "compare");
           onClose();
@@ -93,9 +98,9 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
       });
       out.push({
         id: "note",
-        group: "Do",
+        group: t("Do"),
         icon: "note",
-        label: `New journal entry on ${fmtRef(ref)}`,
+        label: t("New journal entry on {ref}", { ref: fmtRef(ref) }),
         run: () => {
           app.startEntry({ verses: [fmtRef(ref)] });
           onClose();
@@ -104,9 +109,9 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
       if (canAsk)
         out.push({
           id: "ask",
-          group: "Do",
+          group: t("Do"),
           icon: "chat",
-          label: `Ask about ${fmtRef(ref)}`,
+          label: t("Ask about {ref}", { ref: fmtRef(ref) }),
           kbd: "⌘L",
           run: () => {
             app.open(l, "read");
@@ -120,9 +125,9 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
       if (/^[GH]\d+$/.test(up))
         out.push({
           id: "ws",
-          group: "Do",
+          group: t("Do"),
           icon: "word",
-          label: `Word study ${up}`,
+          label: t("Word study {code}", { code: up }),
           run: () => {
             app.studyWord(up);
             onClose();
@@ -130,9 +135,9 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
         });
       out.push({
         id: "s",
-        group: "Do",
+        group: t("Do"),
         icon: "search",
-        label: `Search everything for “${q.trim()}”`,
+        label: t("Search everything for “{q}”", { q: q.trim() }),
         kbd: "⌘3",
         run: () => {
           app.searchText(q.trim());
@@ -146,10 +151,10 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
         .forEach((e) =>
           out.push({
             id: "j" + e.id,
-            group: "Journal",
+            group: t("Journal"),
             icon: "journal",
-            label: e.title || "Untitled",
-            sub: `${new Date(e.created).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${e.verses.join(", ") || mdPlain(e.body).slice(0, 60)}`,
+            label: e.title || t("Untitled"),
+            sub: `${new Date(e.created).toLocaleDateString(intlLocale(), { day: "numeric", month: "short" })} · ${e.verses.join(", ") || mdPlain(e.body).slice(0, 60)}`,
             run: () => {
               app.startEntry({ openId: e.id });
               onClose();
@@ -171,7 +176,7 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
           ["settings", "Settings", "⌘,"],
         ] as [Screen, string, string][]
       ).forEach(([s, l, k]) =>
-        out.push({ id: s, group: "Screens", icon: s === "history" ? "lineage" : s, label: l, kbd: k, run: () => go(s) }),
+        out.push({ id: s, group: t("Screens"), icon: s === "history" ? "lineage" : s, label: t(l), kbd: k, run: () => go(s) }),
       );
     }
     return out;
@@ -202,7 +207,7 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div role="dialog" aria-label="Go to or search" className="dialog" style={{ width: 640 }}>
+      <div role="dialog" aria-label={t("Go to or search")} className="dialog" style={{ width: 640 }}>
         <label
           style={{ display: "flex", alignItems: "center", gap: 12, height: 58, padding: "0 18px", borderBottom: "1px solid var(--border)" }}
         >
@@ -212,8 +217,8 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={key}
-            placeholder="Reference, word, Strong's number or command"
-            aria-label="Reference, word or command"
+            placeholder={t("Reference, word, Strong's number or command")}
+            aria-label={t("Reference, word or command")}
             style={{ border: 0, outline: 0, background: "transparent", flexGrow: 1, font: "400 20px var(--ui)", color: "var(--text)" }}
           />
           <ClearButton show={!!q} onClear={() => setQ("")} />
@@ -275,11 +280,11 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
           }}
         >
           <span>
-            Try <b style={{ color: "var(--text)" }}>jn 3 16</b>, <b style={{ color: "var(--text)" }}>ps 23</b>,{" "}
+            {t("Try")} <b style={{ color: "var(--text)" }}>jn 3 16</b>, <b style={{ color: "var(--text)" }}>ps 23</b>,{" "}
             <b style={{ color: "var(--text)" }}>G25</b>, <b style={{ color: "var(--text)" }}>nicodemus</b>
           </span>
-          <span style={{ marginLeft: "auto" }}>
-            <span className="kbd">↑</span> <span className="kbd">↓</span> move
+          <span style={{ marginInlineStart: "auto" }}>
+            <span className="kbd">↑</span> <span className="kbd">↓</span> {t("move")}
           </span>
         </div>
       </div>

@@ -1,0 +1,2 @@
+# Strings i18ncheck never flags: proper nouns and codes, one substring per line.
+Two-edged Sword

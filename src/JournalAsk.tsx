@@ -9,6 +9,7 @@ import { api, JournalEntry } from "./api";
 import { AskPanel } from "./Ask";
 import { parseRef, Ref } from "./bible";
 import { Icon } from "./icons";
+import { pn, t } from "./i18n";
 import { useApp } from "./state";
 import { Seg } from "./ui";
 
@@ -60,24 +61,31 @@ export function JournalAsk({
         <Seg
           value={scope}
           options={[
-            ["entry", "This entry"],
-            ["journal", "Whole journal"],
+            ["entry", t("This entry")],
+            ["journal", t("Whole journal")],
           ]}
           onChange={setScope}
         />
-        <button className="ibtn" type="button" aria-label="Close" title="Close" style={{ marginLeft: "auto" }} onClick={onClose}>
+        <button
+          className="ibtn"
+          type="button"
+          aria-label={t("Close")}
+          title={t("Close")}
+          style={{ marginInlineStart: "auto" }}
+          onClick={onClose}
+        >
           <Icon name="x" />
         </button>
         {scope === "entry" && picked && (
           <span className="chip" style={{ maxWidth: "100%", cursor: "default" }} title={picked}>
             <span className="t" style={{ minWidth: 0 }}>
-              On “{picked}”
+              {t("On “{picked}”", { picked })}
             </span>
             <button
               className="ibtn"
               type="button"
-              aria-label="Ask about the whole entry"
-              title="Ask about the whole entry"
+              aria-label={t("Ask about the whole entry")}
+              title={t("Ask about the whole entry")}
               style={{ width: 16, height: 16 }}
               onClick={() => setPicked("")}
             >
@@ -87,16 +95,16 @@ export function JournalAsk({
         )}
         {scope === "journal" && (
           <span className="n" style={{ flexBasis: "100%" }}>
-            Searches {listedLabel} ({listed.length} {listed.length === 1 ? "entry" : "entries"}).
+            {t("Searches {label} ({count}).", { label: listedLabel, count: pn(listed.length, "{n} entry", "{n} entries") })}
           </span>
         )}
       </div>
       {scope === "entry" ? (
         <AskPanel
           key={`entry|${entry.id}`}
-          source="Journal"
+          source={t("Journal")}
           opened={{ entry: entry.id }}
-          label={entry.title || "this entry"}
+          label={entry.title || t("this entry")}
           style={{ border: 0, background: "transparent", boxShadow: "none" }}
           passage={passage}
           journal={others}
@@ -135,7 +143,7 @@ export function JournalAsk({
       ) : (
         <AskPanel
           key={`journal|${listedLabel}`}
-          source="Journal"
+          source={t("Journal")}
           label={listedLabel}
           style={{ border: 0, background: "transparent", boxShadow: "none" }}
           journalDir={(id) =>

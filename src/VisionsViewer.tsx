@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { setSceneVision, Visions } from "./Visions";
 import { Flames } from "./Flames";
+import { t } from "./i18n";
 import { VISIONS } from "./pictures";
 import { KJV_VERSES } from "./pictures/kjv-verses";
 import type { Verse } from "./pictures/kit";
@@ -18,13 +19,14 @@ import type { Verse } from "./pictures/kit";
 /** Each picture's verse in the KJV (the app uses the Bible chosen in Settings). */
 const VERSES = new Map<string, Verse>(VISIONS.filter((v) => v.verse).map((v) => [v.name, [KJV_VERSES[v.verse!] ?? "", v.verse!]]));
 
-/** Artwork to take the colours from: none (warm gold and soft blue), or a made-up cover of two. */
-const ARTS: { name: string; colours: [string, string] | null }[] = [
-  { name: "no artwork", colours: null },
-  { name: "red and purple", colours: ["#c0392b", "#6c3483"] },
-  { name: "green and teal", colours: ["#2e8b57", "#17a2b8"] },
-  { name: "orange and blue", colours: ["#e67e22", "#2c5aa0"] },
-  { name: "pink and gold", colours: ["#d63384", "#d4a017"] },
+/** Artwork to take the colours from: none (warm gold and soft blue), or a made-up cover of two.
+ *  Built while rendering: a module-level list calling t() would freeze English at startup. */
+const arts = (): { name: string; colours: [string, string] | null }[] => [
+  { name: t("no artwork"), colours: null },
+  { name: t("red and purple"), colours: ["#c0392b", "#6c3483"] },
+  { name: t("green and teal"), colours: ["#2e8b57", "#17a2b8"] },
+  { name: t("orange and blue"), colours: ["#e67e22", "#2c5aa0"] },
+  { name: t("pink and gold"), colours: ["#d63384", "#d4a017"] },
 ];
 function cover(colours: [string, string]) {
   const c = document.createElement("canvas");
@@ -63,7 +65,7 @@ function Viewer() {
   const [bpm, setBpm] = useState(72);
   const [verses, setVerses] = useState(true);
   const v = VISIONS[i];
-  const artUrl = useMemo(() => (ARTS[art].colours ? cover(ARTS[art].colours!) : null), [art]);
+  const artUrl = useMemo(() => (arts()[art].colours ? cover(arts()[art].colours!) : null), [art]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -80,7 +82,7 @@ function Viewer() {
       else if (e.key === " ") setPlaying((p) => !p);
       else if (e.key === "t") setDark((d) => !d);
       else if (e.key === "w") setWords((w) => !w);
-      else if (e.key === "c") setArt((a) => (a + 1) % ARTS.length);
+      else if (e.key === "c") setArt((a) => (a + 1) % arts().length);
       else if (e.key === "r") setRun((r) => r + 1);
       else if (e.key === "b") setBpm((b) => (b === 72 ? 120 : b === 120 ? 0 : 72));
       else if (e.key === "v") setVerses((x) => !x);
@@ -144,8 +146,8 @@ function Viewer() {
       <div className="bar">
         <input
           type="search"
-          placeholder="find a picture"
-          aria-label="Find a picture"
+          placeholder={t("find a picture")}
+          aria-label={t("Find a picture")}
           size={14}
           onChange={(e) => {
             // Typing jumps to the first picture whose name has what's typed; a theme word will do too.
@@ -156,7 +158,11 @@ function Viewer() {
             if (m >= 0) setI(m);
           }}
         />
-        <button onClick={() => setI((x) => (x - 1 + VISIONS.length) % VISIONS.length)}>←</button>
+        <button onClick={() => setI((x) => (x - 1 + VISIONS.length) % VISIONS.length)}>
+          <span className="flip-x" style={{ display: "inline-block" }}>
+            ←
+          </span>
+        </button>
         <select value={i} onChange={(e) => setI(Number(e.target.value))}>
           {VISIONS.map((p, n) => (
             <option key={p.name} value={n}>
@@ -164,15 +170,23 @@ function Viewer() {
             </option>
           ))}
         </select>
-        <button onClick={() => setI((x) => (x + 1) % VISIONS.length)}>→</button>
+        <button onClick={() => setI((x) => (x + 1) % VISIONS.length)}>
+          <span className="flip-x" style={{ display: "inline-block" }}>
+            →
+          </span>
+        </button>
         <span>
-          {i + 1}/{VISIONS.length} · {v.lane === "back" ? "backdrop" : "passing"} · {v.dur[0]}–{v.dur[1]}s · {ARTS[art].name} ·{" "}
-          {bpm || "no"} bpm
-          {playing ? "" : " · paused"}
+          {i + 1}/{VISIONS.length} · {v.lane === "back" ? t("backdrop") : t("passing")} · {v.dur[0]}–{v.dur[1]}s · {arts()[art].name} ·{" "}
+          {bpm ? `${bpm} bpm` : t("no bpm")}
+          {playing ? "" : ` ${t("· paused")}`}
         </span>
-        {v.themes && <span style={{ opacity: 0.6 }}>themes: {v.themes.join(", ")}</span>}
+        {v.themes && (
+          <span style={{ opacity: 0.6 }}>
+            {t("themes:")} {v.themes.join(", ")}
+          </span>
+        )}
         <span className="keys">
-          ← → pictures · space pause · t theme · w words (flames without) · v verses · c colours · b beat · r restart
+          {t("← → pictures · space pause · t theme · w words (flames without) · v verses · c colours · b beat · r restart")}
         </span>
       </div>
     </div>

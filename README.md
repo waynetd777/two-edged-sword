@@ -55,6 +55,45 @@ licence.
 | Devotionals | Spurgeon's Morning and Evening, Daily Light |
 | Maps | Bible Maps: fifteen maps drawn for the app |
 
+## Free resources for your library
+
+The app reads e-Sword X's Mac formats (`.bbli`, `.cmti`, `.dcti`, `.lexi`, `.refi`, `.devi`): copy a file
+into your modules folder and press **Rescan**. Free sources:
+
+| Source | What's there |
+|---|---|
+| [e-Sword X](https://www.e-sword.net/)'s Download window (Mac) | Thousands of free Bibles, commentaries, dictionaries, books and devotionals; the app reads e-Sword X's library directly |
+| [Bible Support](https://www.biblesupport.com) (free sign-in) | The largest store of e-Sword X modules: Bibles in dozens of languages, commentaries, dictionaries, atlases and maps |
+| [eBible.org](https://www.ebible.org) | Bibles in over 2,000 languages, nearly all free; most offer an e-Sword download |
+| [NET Bible](https://bible.org/netbible) | The NET Bible with its 60,000 notes, free in e-Sword format |
+| [CCEL](https://www.ccel.org) | Public-domain classics — the church fathers, Calvin, Owen, commentaries — as plain text to convert to `.refi` |
+| [CrossWire](https://www.crosswire.org) and [SWORD.info](https://www.sword.info) | Free SWORD modules; not read directly — the source's scripts build some of them (see [Building modules](docs/library.md#building-modules)) |
+| [OpenBible.info](https://openbible.info) | Free Bible places and map data (CC BY) — what the built-in maps are drawn from |
+
+- Get the Mac format even on Windows: e-Sword for Windows encrypts its modules, and the app can't read them
+  ([Formats](docs/library.md#formats)).
+- [Free modules worth having](docs/library.md#free-modules-worth-having) picks a few favourites;
+  [eStudySource](https://estudysource.com/) sells licensed modern ones.
+
+## Getting resources automatically
+
+`tools/get-resources.py` knows the free sources above and works with switches for language, kind and name:
+
+```
+python3 tools/get-resources.py --list --lang es --type bible   # Spanish Bibles on eBible.org
+python3 tools/get-resources.py --list --lang zh-Hans           # Chinese, every kind
+python3 tools/get-resources.py --module web --install          # download and install into your Modules folder
+python3 tools/get-resources.py --type commentary               # where the Spanish commentaries live
+```
+
+`--lang` takes interface codes (`en`, `es`, `zh-Hans`, `pt-BR`, `ar`…; repeatable or comma-separated),
+`--type` one of `bible commentary dictionary book devotional map all`, `--module` a name to match,
+`--dest` another folder, `--yes` to skip the prompt. Bibles are listed live from eBible.org's catalog
+(hundreds of languages); anything published in e-Sword X's format installs by copying it in — checked
+against its size, never over an existing file — and the rest are pointed at the store that has their
+e-Sword X form (Bible Support, e-Sword X's Download window, CCEL, CrossWire). Press **Rescan** in the
+app's Library afterwards.
+
 ## What it does
 
 - **Read** a chapter beside every commentary on the verse, cross-references, dictionaries and
@@ -69,6 +108,8 @@ licence.
   or Hebrew word.
 - **Journal** entries linked to their verses, saved as Markdown files, so a notes app that works with Markdown, such as [Brainstead](https://brainstead.davies.co.za/), can open them too.
 - **Quiet time** plans, with worship songs chosen for the day and a daily reminder. Songs can be chosen for any chapter too.
+- **Fifty-six interface languages**, from English to 简体中文, العربية and עברית (right to left); book names and
+  section headings follow the language you choose, and changing language opens that language's most-used Bible.
 - **Build more modules** from free sources, such as the Targums, the Talmud and Beza's Greek New Testament.
 - **KJV History**: the manuscripts and editions behind the KJV, and which of them you have.
 
