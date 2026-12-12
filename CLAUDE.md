@@ -28,3 +28,7 @@ To see a screen, check a UI change, or reproduce a bug, use screenshot mode rath
 # Docs and help
 
 When a feature is added or changed, update its guide in `docs/` in the same change: the app's help drawer (`?`, ⌘?) shows those guides, so this keeps both current. Write it the way `docs/development.md` › "Writing the docs" says: only the facts needed to use the feature, short plain sentences, a `##` section per topic (each is a folding section in the help), lists and tables rather than paragraphs, developer detail in `docs/development.md`. Then run `make help`, which checks every link and each screen's section resolve.
+
+# Four places
+
+A reading feature lives in four places: the Bible and books, on the desktop (`src/Read.tsx`, `src/DocReader.tsx`) and on phones and tablets (`mobile/src/Read.tsx`, `mobile/src/DocView.tsx`). Any change to one (an action like highlight, bookmark, note, copy, listen from here, ask; or how it's stored, labelled or copied) is checked in all four, and made in each where it fits. Where one is left out on purpose (Compare and Strong's are Bible-only; a phone row may have no room), the commit message says which and why. Behaviour goes in shared code under `src/` when it can (`docref.ts`, `sync.ts`, `esword.tsx` already are); only layout and interaction stay per app.
