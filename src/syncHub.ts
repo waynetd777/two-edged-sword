@@ -38,7 +38,8 @@ export interface Synced {
   worshipPicks: Record<string, DayPicks>;
 }
 
-const toMark = (b: Bookmark): Mark =>
+/** A bookmark as sync keeps it (and passage.ts compares). */
+export const toMark = (b: Bookmark): Mark =>
   b.doc
     ? { module: b.doc.module, title: b.doc.title, para: b.doc.para, ...(b.doc.kind ? { kind: b.doc.kind } : {}), created: b.created }
     : {

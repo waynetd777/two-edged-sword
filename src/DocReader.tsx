@@ -12,7 +12,9 @@ import { Icon } from "./icons";
 import { useListenKey, usePlayer } from "./speech";
 import { AskPanel, withheld } from "./Ask";
 import { HighlightsButton, TextSizeButton, textToken, WordPick } from "./Read";
-import { FocusHints, HighlightDots, useCopySelection } from "./ReaderTools";
+import { FocusHints, useCopySelection } from "./ReaderTools";
+import { PassageToolbar } from "./PassageToolbar";
+import { copyOf, hlKeys, noteOf, type ParaPassage } from "./passage";
 import { docHlKey, docLabel, parseDocLabel } from "./docref";
 import { WordLookup } from "./WordLookup";
 import { SearchField, Topbar } from "./Shell";
@@ -180,14 +182,11 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   const [sel, setSel] = useState<{ from: number; to: number } | null>(null);
   useEffect(() => setSel(null), [doc.module, doc.title]);
   const bookTitle = mod?.title ?? doc.module;
-  const selLabel = sel ? docLabel(bookTitle, doc.title, sel.from, sel.to) : "";
-  const selText = () =>
-    sel
-      ? segs
-          .slice(sel.from - 1, sel.to)
-          .map((h) => plainText(h))
-          .join("\n\n")
-      : "";
+  // The paragraphs chosen, as passage.ts acts on them (the same on the phone, and for verses).
+  const passage: ParaPassage | null = sel
+    ? { kind: "para", module: doc.module, book: bookTitle, chapter: doc.title, docKind: kind, from: sel.from, to: sel.to }
+    : null;
+  const selTexts = () => (sel ? segs.slice(sel.from - 1, sel.to).map((h) => plainText(h)) : []);
   const clickPara = (n: number, shift: boolean) => {
     if (shift && sel) setSel({ from: Math.min(sel.from, n), to: Math.max(sel.to, n) });
     else if (sel && sel.from === n && sel.to === n) setSel(null);
@@ -195,31 +194,19 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   };
   const hlOf = (n: number) => app.highlights[docHlKey(doc.module, doc.title, n)];
   const setHl = (c: HlColor | null) => {
-    if (sel) for (let n = sel.from; n <= sel.to; n++) app.setHighlight(docHlKey(doc.module, doc.title, n), c);
+    if (passage) for (const k of hlKeys(passage)) app.setHighlight(k, c);
   };
   const curHl = sel && hlOf(sel.from) ? hlName(hlOf(sel.from)) : undefined;
   const copySel = () => {
-    const t = selText();
-    if (!t || !sel) return;
-    copyText(
-      `${t}\n— ${selLabel}`,
-      `Copied ${sel.from === sel.to ? "paragraph" : "paragraphs"} ${sel.from}${sel.to !== sel.from ? `–${sel.to}` : ""}`,
-      app.toast,
-    );
+    const t = selTexts();
+    if (!t.join("") || !passage) return;
+    const c = copyOf(passage, t);
+    copyText(c.text, c.said, app.toast);
   };
   // ⌘C copies the selected paragraphs, unless text is selected with the mouse or a field has focus.
-  useCopySelection(() => (sel ? { text: `${selText()}\n— ${selLabel}`, label: "Copied" } : null), app.toast);
+  useCopySelection(() => (passage ? { text: copyOf(passage, selTexts()).text, label: "Copied" } : null), app.toast);
   const noteOnSel = () => {
-    if (!sel) return;
-    const quote = selText()
-      .split("\n\n")
-      .map((p) => `> ${p}`)
-      .join("\n>\n");
-    app.startEntry({
-      verses: [selLabel],
-      title: `${doc.title} ¶${sel.from}${sel.to !== sel.from ? `–${sel.to}` : ""}`,
-      body: `${quote}\n\n`,
-    });
+    if (passage) app.startEntry(noteOf(passage, selTexts()));
   };
   const selMarked = !!sel && marked(sel.from - 1);
   // The whole chapter bookmarked, as the phone does it: a bookmark on paragraph 0 (sync.ts markKey).
@@ -238,47 +225,23 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
       />
     </button>
   );
-  const toolbar = sel && (
-    <div
-      className="vtool fold-doc"
-      role="toolbar"
-      aria-label="Paragraph actions"
-      style={{ top: -44, left: 44 }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <HighlightDots current={curHl} names={app.settings.hlNames} onPick={setHl} />
-      <span className="sep" />
-      {/* Labels show when the column has room, and fold to icons when it doesn't (.lbl, styles.css). */}
-      <button
-        type="button"
-        className="tb"
-        title={selMarked ? "Remove the bookmark" : "Bookmark this paragraph"}
-        onClick={() => app.toggleDocBookmark({ module: doc.module, title: doc.title, kind, para: sel.from })}
-      >
-        <Icon name="bookmark" style={{ fill: selMarked ? "currentColor" : "none" }} />
-        <span className="lbl">{selMarked ? "Bookmarked" : "Bookmark"}</span>
-      </button>
-      <button type="button" className="tb" title="Note: a journal entry quoting this, linked to it" onClick={noteOnSel}>
-        <Icon name="note" />
-        <span className="lbl">Note</span>
-      </button>
-      <button type="button" className="tb" title="Listen from here" onClick={() => listen(sel.from - 1)}>
-        <Icon name="speaker" />
-        <span className="lbl">Listen from here</span>
-      </button>
-      {canAsk && (
-        <button type="button" className="tb" title="Ask about this" onClick={() => askAbout(sel.from - 1)}>
-          <Icon name="chat" />
-          <span className="lbl">Ask</span>
-        </button>
-      )}
-      <button type="button" className="tb" title={shortcut("Copy, with where it's from (⌘C)")} onClick={copySel}>
-        <Icon name="copy" />
-        <span className="lbl">
-          Copy<span style={{ opacity: 0.6 }}> {shortcut("⌘C")}</span>
-        </span>
-      </button>
-    </div>
+  const toolbar = sel && passage && (
+    <PassageToolbar
+      p={passage}
+      current={curHl}
+      onHighlight={setHl}
+      bookmarked={selMarked}
+      does={{
+        highlight: () => {}, // the colours, drawn by the toolbar itself
+        bookmark: () => app.toggleDocBookmark({ module: doc.module, title: doc.title, kind, para: sel.from }),
+        note: noteOnSel,
+        compare: null, // the Bible's translations: not for a book
+        listen: () => listen(sel.from - 1),
+        // Hidden with no assistant installed (assistant.ts).
+        ask: canAsk ? () => askAbout(sel.from - 1) : null,
+        copy: copySel,
+      }}
+    />
   );
 
   // Journal entries linked to this chapter (any of its paragraphs), for the Notes tab.

@@ -12,7 +12,11 @@ import { useListenKey, usePlayer, voicesFor } from "./speech";
 import { DictAt, HL_COLOURS, HlColor, hlName, useApp, vkey } from "./state";
 import { StudyPane, StudyTab } from "./StudyPane";
 import { ApoPill, copyText, Popover, RefPicker, scrollToThird, Seg, SideNav, useBibleBooks, useBibleSizes, useDrag } from "./ui";
-import { FocusHints, HighlightDots, useCopySelection } from "./ReaderTools";
+import { FocusHints, useCopySelection } from "./ReaderTools";
+import { PassageToolbar } from "./PassageToolbar";
+import { copyOf, hlKeys, noteOf, passageMarkKey, type VersePassage } from "./passage";
+import { markKey } from "./sync";
+import { toMark } from "./syncHub";
 import { WordLookup } from "./WordLookup";
 import { BooksButton } from "./DocReader";
 import { useAssistant } from "./assistant";
@@ -467,16 +471,20 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
     return () => window.removeEventListener("keydown", k);
   }, [go, focus, setFocus, selRef, app, player, bible, loc.book, loc.chapter, sel]);
 
+  // The verses chosen, as passage.ts acts on them (the same on the phone, and for a book's paragraphs).
+  const passage: VersePassage | null = sel
+    ? { kind: "verse", bible, abbrev: bmod?.abbrev, book: loc.book, chapter: loc.chapter, from: sel.from, to: sel.to }
+    : null;
   // The selected verses as they are copied, and what the toast says.
   const selectionCopy = () => {
-    if (!sel) return null;
-    const vs = verses.filter((v) => v.v >= sel.from && v.v <= sel.to);
-    const nums = settings.copyNumbers;
-    const r = { book: loc.book, chapter: loc.chapter, verse: sel.from, to: sel.to !== sel.from ? sel.to : undefined };
-    return {
-      text: `${vs.map((v) => (nums ? `${v.v} ` : "") + plainText(v.text)).join(" ")}\n${fmtRef(r)} ${bmod?.abbrev ?? ""}`.trim(),
-      label: `Copied ${fmtRef(r)}${nums ? " with verse numbers" : ""}`,
-    };
+    if (!passage) return null;
+    const vs = verses.filter((v) => v.v >= passage.from && v.v <= passage.to);
+    const c = copyOf(
+      passage,
+      vs.map((v) => plainText(v.text)),
+      settings.copyNumbers,
+    );
+    return { text: c.text, label: c.said };
   };
   const copy = () => {
     const c = selectionCopy();
@@ -493,14 +501,9 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
     return on;
   }, [app.bookmarks, loc.book, loc.chapter]);
   const isBookmarked = (v: number) => bookmarked.has(v);
-  const selBookmarked =
-    !!sel &&
-    app.bookmarks.some(
-      (b) => b.ref.book === loc.book && b.ref.chapter === loc.chapter && b.ref.verse === sel.from && (b.ref.to ?? b.ref.verse) === sel.to,
-    );
+  const selBookmarked = !!passage && app.bookmarks.some((b) => !b.doc && markKey(toMark(b)) === passageMarkKey(passage));
   const setHl = (c: HlColor | null) => {
-    if (!sel) return;
-    for (let v = sel.from; v <= sel.to; v++) app.setHighlight(vkey(loc.book, loc.chapter, v), c);
+    if (passage) for (const k of hlKeys(passage)) app.setHighlight(k, c);
   };
   const saved = sel ? app.highlights[vkey(loc.book, loc.chapter, sel.from)] : undefined;
   const curHl = saved ? hlName(saved) : undefined;
@@ -520,24 +523,27 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
     return f;
   };
 
-  const toolbar = sel && selRef && (
-    <VerseToolbar
+  const toolbar = sel && selRef && passage && (
+    <PassageToolbar
+      p={passage}
       current={curHl}
       onHighlight={setHl}
       bookmarked={selBookmarked}
-      onBookmark={() => app.toggleBookmark(selRef, bible)}
-      onNote={() => app.startEntry({ verses: [fmtRef(selRef)] })}
-      onCompare={() => app.open({ ...loc, verse: sel.from, to: sel.to }, "compare")}
-      onListen={() => player.play(bible, loc.book, loc.chapter, sel.from)}
-      onAsk={
-        canAsk
+      does={{
+        highlight: () => {},
+        bookmark: () => app.toggleBookmark(selRef, bible),
+        note: () => app.startEntry(noteOf(passage, [])),
+        compare: () => app.open({ ...loc, verse: sel.from, to: sel.to }, "compare"),
+        listen: () => player.play(bible, loc.book, loc.chapter, sel.from),
+        // Hidden with no assistant installed (assistant.ts).
+        ask: canAsk
           ? () => {
               setTab("ask");
               setAskSeed(null);
             }
-          : undefined
-      }
-      onCopy={copy}
+          : null,
+        copy,
+      }}
     />
   );
 
@@ -997,84 +1003,6 @@ function ChapterNav({ onGo, sizes }: { onGo: (d: 1 | -1) => void; sizes: BookSiz
       prev={p && { label: `Previous chapter: ${book(p[0]).name} ${p[1]} (←)`, go: () => onGo(-1) }}
       next={n && { label: `Next chapter: ${book(n[0]).name} ${n[1]} (→)`, go: () => onGo(1) }}
     />
-  );
-}
-
-/** The toolbar over the selected verses: highlight, bookmark, note, compare, listen, ask and copy. */
-function VerseToolbar(p: {
-  current: HlColor | undefined;
-  onHighlight: (c: HlColor | null) => void;
-  bookmarked: boolean;
-  onBookmark: () => void;
-  onNote: () => void;
-  onCompare: () => void;
-  onListen: () => void;
-  /** Absent when no assistant is installed. */ onAsk?: () => void;
-  onCopy: () => void;
-}) {
-  const app = useApp();
-  const { settings } = app;
-  return (
-    <div
-      className="vtool fold-bible"
-      dir="ltr"
-      role="toolbar"
-      aria-label="Verse actions"
-      style={{ top: -44, left: 44 }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <HighlightDots current={p.current} names={settings.hlNames} onPick={p.onHighlight} />
-      <span className="sep" />
-      <button type="button" className="tb" title={p.bookmarked ? "Remove the bookmark" : "Bookmark these verses"} onClick={p.onBookmark}>
-        <Icon name="bookmark" style={{ fill: p.bookmarked ? "currentColor" : "none" }} />
-        <span className="lbl">{p.bookmarked ? "Bookmarked" : "Bookmark"}</span>
-      </button>
-      <button type="button" className="tb" title="Note: a journal entry on these verses (N)" onClick={p.onNote}>
-        <Icon name="note" />
-        <span className="lbl">
-          Note<span style={{ opacity: 0.6 }}> N</span>
-        </span>
-      </button>
-      <button type="button" className="tb" title="Compare these verses in other translations" onClick={p.onCompare}>
-        <Icon name="compare" />
-        <span className="lbl">Compare</span>
-      </button>
-      <button type="button" className="tb" title="Listen from here" onClick={p.onListen}>
-        <Icon name="speaker" />
-        <span className="lbl">Listen from here</span>
-      </button>
-      {p.onAsk && (
-        <button type="button" className="tb" title="Ask about these verses" onClick={p.onAsk}>
-          <Icon name="chat" />
-          <span className="lbl">Ask</span>
-        </button>
-      )}
-      <button
-        type="button"
-        className="tb"
-        title={shortcut(settings.copyNumbers ? "Copy with verse numbers (⌘C)" : "Copy without verse numbers (⌘C)")}
-        onClick={p.onCopy}
-      >
-        <Icon name="copy" />
-        <span className="lbl">
-          Copy<span style={{ opacity: 0.6 }}> {shortcut("⌘C")}</span>
-        </span>
-      </button>
-      <button
-        type="button"
-        className="tb"
-        aria-pressed={settings.copyNumbers}
-        title="Include verse numbers when copying"
-        onClick={() => app.set({ copyNumbers: !settings.copyNumbers })}
-        style={{
-          padding: "0 7px",
-          opacity: settings.copyNumbers ? 1 : 0.5,
-          textDecoration: settings.copyNumbers ? undefined : "line-through",
-        }}
-      >
-        #
-      </button>
-    </div>
   );
 }
 
