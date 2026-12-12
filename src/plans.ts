@@ -170,6 +170,30 @@ export function stepNote(x: PlanStep, n: StepNames & { points: number }): string
 /** A new step's id. */
 export const stepId = () => `st${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+/** Ready-made orders of Quiet time's steps to start from, on the desktop and the phone. */
+export const QUIET_PRESETS: { name: string; steps: () => PlanStep[] }[] = [
+  {
+    name: "Songs, reading, songs",
+    steps: () => [
+      { id: stepId(), kind: "worship", songs: 1 },
+      { id: stepId(), kind: "prayer" },
+      { id: stepId(), kind: "reading" },
+      { id: stepId(), kind: "worship", songs: 2 },
+      { id: stepId(), kind: "closing" },
+    ],
+  },
+  { name: "Reading only", steps: () => [{ id: stepId(), kind: "reading" }] },
+  {
+    name: "Prayer and reading",
+    steps: () => [
+      { id: stepId(), kind: "still", minutes: 2 },
+      { id: stepId(), kind: "prayer" },
+      { id: stepId(), kind: "reading" },
+      { id: stepId(), kind: "closing" },
+    ],
+  },
+];
+
 /** Quiet time's steps: the plan's own, or for a plan from before they could be laid out, the order its
  *  settings made: prayer, songs, the reading, devotionals, songs, closing verse, favourite passage. */
 export function planSteps(p: Plan): PlanStep[] {

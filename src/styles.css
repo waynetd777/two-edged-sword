@@ -1371,6 +1371,11 @@ body:has(.viewer) .popover {
   box-shadow: 0 2px 0 var(--accent);
   border-radius: 3px;
 }
+/* Highlight each word off: found (to follow it through a long verse), not shown. */
+.nohl .w.speaking:not(.on) {
+  background: none;
+  box-shadow: none;
+}
 /* The same in a book, as a box behind the word (DocReader): its paragraph's text is a layer of its
    own, so the box sits under the words but over the paragraph's own background. */
 .dsegtext {

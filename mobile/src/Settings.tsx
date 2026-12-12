@@ -4,7 +4,7 @@
 import { READ_FONTS, READ_SIZE, READ_START, type ReadFont } from "../../src/reading";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
-import { player, sample, usePlayer, Voice, voices } from "./player";
+import { continueEntry, player, sample, usePlayer, Voice, voices } from "./player";
 import { Module, save, saved, scene } from "./api";
 import { Reminder } from "./Reminder";
 import { SyncSettings } from "./SyncSettings";
@@ -199,6 +199,7 @@ function ListenSettings() {
   const [voice, setVoice] = useState<string | null>(() => saved("listenVoice", null));
   const [list, setList] = useState<Voice[] | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [readOn, setReadOn] = useState(continueEntry);
   useEffect(() => {
     voices().then(setList);
     scene.then((sc) => sc.includes("voices") && setChoosing(true));
@@ -219,6 +220,18 @@ function ListenSettings() {
         <span className="grow">Speed</span>
         <span className="m">{pl.speed}× ›</span>
       </button>
+      <label className="row switch" style={{ justifyContent: "space-between" }}>
+        <span className="grow">Continue into the next journal entry</span>
+        <input
+          type="checkbox"
+          checked={readOn}
+          onChange={(e) => {
+            setReadOn(e.target.checked);
+            save("continueEntry", e.target.checked);
+          }}
+        />
+        <span className="knob" aria-hidden="true" />
+      </label>
       {choosing && (
         <>
           <div className="scrim" onClick={() => setChoosing(false)} />

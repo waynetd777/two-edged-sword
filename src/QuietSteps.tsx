@@ -17,6 +17,7 @@ import {
   Plan,
   PlanStep,
   planSteps,
+  QUIET_PRESETS,
   refPart,
   STEP_KINDS,
   stepId,
@@ -50,30 +51,6 @@ export const KINDS = Object.fromEntries(
   (Object.keys(STEP_KINDS) as StepKind[]).map((k) => [k, { ...STEP_KINDS[k], icon: ICONS[k] }]),
 ) as Record<StepKind, (typeof STEP_KINDS)[StepKind] & { icon: string }>;
 const ORDER: StepKind[] = ["prayer", "worship", "reading", "devotional", "closing", "passage", "still"];
-
-/** Ready-made orders to start from. */
-const PRESETS: { name: string; steps: () => PlanStep[] }[] = [
-  {
-    name: "Songs, reading, songs",
-    steps: () => [
-      { id: stepId(), kind: "worship", songs: 1 },
-      { id: stepId(), kind: "prayer" },
-      { id: stepId(), kind: "reading" },
-      { id: stepId(), kind: "worship", songs: 2 },
-      { id: stepId(), kind: "closing" },
-    ],
-  },
-  { name: "Reading only", steps: () => [{ id: stepId(), kind: "reading" }] },
-  {
-    name: "Prayer and reading",
-    steps: () => [
-      { id: stepId(), kind: "still", minutes: 2 },
-      { id: stepId(), kind: "prayer" },
-      { id: stepId(), kind: "reading" },
-      { id: stepId(), kind: "closing" },
-    ],
-  },
-];
 
 type Names = StepNames;
 
@@ -233,7 +210,7 @@ export function StepsCard({ plan, update }: { plan: Plan; update: (p: Plan) => v
             aria-label="Start from a ready-made order"
             value=""
             onChange={(e) => {
-              const p = PRESETS[+e.target.value];
+              const p = QUIET_PRESETS[+e.target.value];
               if (!p) return;
               const xs = p.steps();
               set(xs);
@@ -241,7 +218,7 @@ export function StepsCard({ plan, update }: { plan: Plan; update: (p: Plan) => v
             }}
           >
             <option value="">Start from…</option>
-            {PRESETS.map((p, i) => (
+            {QUIET_PRESETS.map((p, i) => (
               <option key={p.name} value={i}>
                 {p.name}
               </option>

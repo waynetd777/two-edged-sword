@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { DICTIONARY_ORDER, orderModules } from "../../src/study";
 import { useEffect, useMemo, useState } from "react";
 import { Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
@@ -76,7 +77,8 @@ export function DictionaryPanel({
   start?: string;
   onGo: (r: Ref) => void;
 }) {
-  const dicts = useMemo(() => modules.filter((m) => m.kind === "dictionary"), [modules]);
+  // In the desktop's order (study.ts).
+  const dicts = useMemo(() => orderModules(modules.filter((m) => m.kind === "dictionary"), DICTIONARY_ORDER), [modules]);
   const [module, setModule] = useState<string>(() => {
     const s = saved<string>("dictionary", "easton");
     return dicts.some((d) => d.id === s) ? s : (dicts[0]?.id ?? "");

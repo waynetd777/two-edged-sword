@@ -50,3 +50,17 @@ export function diffWords(a: string[], b: string[]): Set<number> {
   for (let k = 0; k < m; k++) if (!keep.has(k)) out.add(k);
   return out;
 }
+
+/** The order commentaries and dictionaries come in: the desktop's to start with (Settings › Library
+ *  changes it there); the phone keeps to these. */
+export const COMMENTARY_ORDER = ["barnes", "henry", "clarke", "gill", "jfb", "wesley", "darby", "meyer"];
+export const DICTIONARY_ORDER = ["isbe", "smith", "nave", "cyclopedia"];
+
+/** Modules in `order`, those it doesn't name after them as they came. */
+export function orderModules<T extends { id: string }>(ms: T[], order: string[]): T[] {
+  const pos = (id: string) => {
+    const i = order.indexOf(id);
+    return i < 0 ? 999 : i;
+  };
+  return [...ms].sort((a, b) => pos(a.id) - pos(b.id));
+}

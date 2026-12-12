@@ -1,7 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { mapHint } from "./study";
+import { mapHint, orderModules } from "./study";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cover, JUSTIFIED, licenceOf, SOURCE, splitCover } from "./About";
 import { api, Article, Commentary, Coverage, isMapBook, ModuleInfo, Verse } from "./api";
@@ -222,13 +222,7 @@ export function rangeLabel(r: [number, number, number, number], ch: number) {
   return `${cb}:${vb}–${ce}:${ve}`;
 }
 
-export function orderModules<T extends { id: string }>(ms: T[], order: string[]): T[] {
-  const pos = (id: string) => {
-    const i = order.indexOf(id);
-    return i < 0 ? 999 : i;
-  };
-  return [...ms].sort((a, b) => pos(a.id) - pos(b.id));
-}
+export { orderModules };
 
 export function StudyPane(p: Props) {
   const app = useApp();

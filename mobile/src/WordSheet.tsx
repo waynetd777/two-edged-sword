@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { DICTIONARY_ORDER, orderModules } from "../../src/study";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fmtRef } from "../../src/bible";
@@ -333,7 +334,8 @@ function TextWordSheet({
       for (const h of headwords(word)) {
         const t = await api.findTopics(h).catch(() => []);
         if (t.length) {
-          if (live) setTopics(t.slice(0, 6));
+          // In the desktop's dictionary order (study.ts), as its look-up lists them.
+          if (live) setTopics(orderModules(t.map((x) => ({ ...x, id: x.module })), DICTIONARY_ORDER).slice(0, 6));
           return;
         }
       }

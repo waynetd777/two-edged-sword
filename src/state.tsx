@@ -60,7 +60,7 @@ import { Plan, WebDevotional } from "./plans";
 import { forgetSizes } from "./sizes";
 import type { StudyTab } from "./StudyPane";
 import { HL_COLOURS, toggled, withHighlights, type HlColor } from "./marks";
-import { isXref } from "./study";
+import { COMMENTARY_ORDER, DICTIONARY_ORDER, isXref } from "./study";
 
 export type Theme = "auto" | "light" | "dark";
 /** A model id; which CLI answers follows from it (see assistant.ts). */
@@ -170,9 +170,9 @@ const DEFAULTS: Settings = {
   historyView: "before",
   favBibles: [],
   hiddenBibles: [],
-  commentaryOrder: ["barnes", "henry", "clarke", "gill", "jfb", "wesley", "darby", "meyer"],
+  commentaryOrder: COMMENTARY_ORDER,
   crossRefs: "",
-  dictionaryOrder: ["isbe", "smith", "nave", "cyclopedia"],
+  dictionaryOrder: DICTIONARY_ORDER,
   voice: "",
   voiceHebrew: "",
   voiceGreek: "",

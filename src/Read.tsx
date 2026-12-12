@@ -717,7 +717,7 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
                 <VerseText
                   tokens={tokens.get(v.v) ?? NO_TOKENS}
                   red={settings.redLetters}
-                  speakingChar={reading && player.state.verse === v.v && settings.highlightWords ? player.state.char : undefined}
+                  speakingChar={reading && player.state.verse === v.v ? player.state.char : undefined}
                   onWord={onWordOf(v.v)}
                   activeWi={word?.verse === v.v ? word.token.wi : undefined}
                   showNums={!!bmod?.strongs}
@@ -775,7 +775,7 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
                 <VerseText
                   tokens={tokens.get(v.v) ?? NO_TOKENS}
                   red={settings.redLetters}
-                  speakingChar={reading && player.state.verse === v.v && settings.highlightWords ? player.state.char : undefined}
+                  speakingChar={reading && player.state.verse === v.v ? player.state.char : undefined}
                   onWord={onWordOf(v.v)}
                   activeWi={word?.verse === v.v ? word.token.wi : undefined}
                   showNums={!!bmod?.strongs && !focus}
@@ -895,7 +895,9 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
         <div className="sidenav-wrap">
           <main
             ref={scroller}
-            className="scroll readcol"
+            // The word being read is always found, so a long verse can follow it; it's only marked when
+            // Settings says (.nohl hides it).
+            className={`scroll readcol ${settings.highlightWords ? "" : "nohl"}`}
             style={{ position: "relative", padding: focus ? "0 10% 120px" : "0 40px 120px 36px" }}
             onClick={() => setSel(null)}
           >

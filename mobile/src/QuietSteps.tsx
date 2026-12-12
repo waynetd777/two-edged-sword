@@ -22,6 +22,7 @@ import {
   psalmLabel,
   refPart,
   STEP_KINDS,
+  QUIET_PRESETS,
   stepId,
   StepKind,
   stepName,
@@ -212,6 +213,25 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
                 <p className="m" style={{ margin: "4px 4px 0" }}>
                   Worship and Closing verse are added on your Mac: they need its Music library and AI assistant.
                 </p>
+                {/* The desktop's ready-made orders (plans.ts), in place of the steps there are. */}
+                <p className="label" style={{ margin: "14px 4px 6px" }}>
+                  Or start from
+                </p>
+                {QUIET_PRESETS.map((p) => (
+                  <button
+                    key={p.name}
+                    className="qsheet-kind"
+                    onClick={() => {
+                      set(p.steps());
+                      setOpen(null);
+                    }}
+                  >
+                    <span className="qstep-text">
+                      <b>{p.name}</b>
+                      <span>{p.steps().map((x) => KINDS[x.kind].name).join(" · ")}</span>
+                    </span>
+                  </button>
+                ))}
               </>
             ) : chosen ? (
               <>

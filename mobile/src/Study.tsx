@@ -1,7 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { isXref } from "../../src/study";
+import { COMMENTARY_ORDER, isXref, orderModules } from "../../src/study";
 import { ReactNode, TouchEvent, useEffect, useRef, useState } from "react";
 import { fmtRef, Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
@@ -110,7 +110,8 @@ export function Study({
       .coverage(at.book, at.chapter, at.verse)
       .then((c) => {
         if (!live) return;
-        setCoverage(c.filter((x) => !isXref(x)));
+        // In the desktop's order (study.ts).
+        setCoverage(orderModules(c.filter((x) => !isXref(x)), COMMENTARY_ORDER));
         setXrefs(c.filter(isXref).sort((a, b) => Number(b.id === "tsk") - Number(a.id === "tsk")));
       })
       .catch(() => {});

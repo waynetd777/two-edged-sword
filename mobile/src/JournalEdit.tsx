@@ -199,6 +199,15 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
     if (s.on && s.doc?.module === "journal" && s.doc.id === entry.id) player.stop();
   };
   useEffect(() => stopHere, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Read on into the next entry (Settings › Listen): that one is shown, as on the desktop.
+  const wasListening = useRef(false);
+  useEffect(() => {
+    if (listening) wasListening.current = true;
+    else if (wasListening.current && pl.on && pl.doc?.module === "journal" && pl.doc.id) {
+      keep();
+      openEntry(pl.doc.id);
+    }
+  }, [listening, pl.on, pl.doc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const block = listening && prose.current ? speechBlocks(prose.current)[pl.verse - 1] : undefined;
   useEffect(() => {
     if (!prose.current) return;

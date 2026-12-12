@@ -12,7 +12,12 @@ import { fmtRef, stepChapter } from "../../src/bible";
 import { isLatin, scriptOf, speakable, speechText, spokenChapter } from "../../src/spoken";
 import { plainText } from "../../src/esword";
 import { bookTitles, docHtml, docParas, isDevotional } from "./DocView";
+import { entryParas, entrySpoken } from "../../src/entries";
+import { journal } from "./journal";
 import { api, save, saved, Verse } from "./api";
+
+/** Settings › Listen: whether a journal entry read aloud goes on into the next (the desktop's continueEntry). */
+export const continueEntry = () => saved("continueEntry", false);
 
 export type Sleep = "off" | "15" | "30" | "60" | "chapter";
 
@@ -293,6 +298,18 @@ function listen() {
     else if (e.kind === "end" && state.doc) {
       // A book goes on to its next chapter; a devotional stops at the end of the day.
       const d = state.doc;
+      // A journal entry goes on to the next one in the list, when Settings says so, as on the desktop
+      // (speech.tsx); JournalEdit then shows that one.
+      if (d.module === "journal" && !then && continueEntry() && state.sleep !== "chapter" && !over()) {
+        const all = journal.get();
+        for (let k = all.findIndex((x) => x.id === d.id) + 1; k > 0 && k < all.length; k++) {
+          const paras = entryParas(all[k].body);
+          if (!paras.length) continue;
+          const e = all[k];
+          setTimeout(() => state.on && speakWeb({ module: "journal", title: entrySpoken(e), id: e.id }, paras), 600);
+          return;
+        }
+      }
       if (then || d.web) return ended();
       if (state.sleep === "chapter" || isDevotional(d.module) || over()) return stop();
       bookTitles(d.module).then((t) => {
