@@ -7,26 +7,12 @@
 import { useState } from "react";
 import { HL, HL_DOT, hlLabel } from "./Read";
 import { useSpelling } from "./spelling";
-import { HlColor, HlTheme } from "./state";
+import { HlColor } from "./state";
+import type { TagOption as TagOptionOf } from "./entries";
 import { Popover } from "./ui";
 
-export type TagOption = { tag: string; name?: string; colour?: HlColor; add?: boolean };
-/** Tags to offer for what has been typed: the highlight themes first, then the journal's own tags,
- *  most used first, leaving out those the entry has; and a new tag when nothing matches exactly. */
-export function tagOptions(q: string, themes: HlTheme[], counts: Map<string, number>, has: string[]): TagOption[] {
-  const x = q.trim().replace(/^#/, "").toLowerCase().replace(/\s+/g, "-");
-  const fits = (t: string, name = "") => !x || t.includes(x) || name.toLowerCase().includes(x.replace(/-/g, " "));
-  const themed = themes
-    .filter((t) => !has.includes(t.tag) && fits(t.tag, t.name))
-    .map((t) => ({ tag: t.tag, name: t.name, colour: t.colour }));
-  const own = [...counts.entries()]
-    .filter(([t]) => !has.includes(t) && !themes.some((h) => h.tag === t) && fits(t))
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([tag]) => ({ tag }));
-  const all: TagOption[] = [...themed, ...own].slice(0, 12);
-  if (x && !all.some((o) => o.tag === x) && !has.includes(x)) all.push({ tag: x, add: true });
-  return all;
-}
+/** A tag offered, with its highlight theme's colour (entries.ts tagOptions, which the phone offers from too). */
+export type TagOption = TagOptionOf<HlColor>;
 
 /** The list of tags to pick from: under the caret after # in the entry, or with its own box (the Tag button). */
 export function TagPicker({

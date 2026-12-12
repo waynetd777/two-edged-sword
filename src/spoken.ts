@@ -210,3 +210,10 @@ function asHebrew(text: string, at: number[]): { spoken: string; at: number[] } 
   spoken = spoken.replace(/[כמנפצ](?![\u05D0-\u05EA])/g, (c) => FINAL[c]);
   return { spoken, at: out };
 }
+
+/** Listen's speeds as both apps offer them (the desktop's slider goes between), and its sleep timer's minutes. */
+export const LISTEN_SPEEDS = [0.75, 1, 1.1, 1.25, 1.5, 2];
+export const SLEEP_MINUTES = [15, 30, 60] as const;
+/** The sleep timer as its button says it: the minutes left, or that it stops with the chapter. */
+export const sleepLabel = (minutes: number | null, endOfChapter: boolean) =>
+  minutes ? `${minutes} min` : endOfChapter ? "End of ch." : "";

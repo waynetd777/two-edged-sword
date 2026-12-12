@@ -1,6 +1,8 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { zoomed } from "./plans";
+import { useIdle } from "./idle";
 import { useEffect, useRef, useState } from "react";
 import { CompareScreen } from "./Compare";
 import { JournalScreen } from "./Journal";
@@ -55,34 +57,16 @@ function Screens() {
   // scrolling (or a new part of Quiet time), so a window left overnight lets the Mac sleep; closing
   // the window counts as idle at once. Reading aloud and our songs playing in Music keep it awake on
   // their own (speech.tsx, below).
-  const [idle, setIdle] = useState(false);
-  const pokeRef = useRef(() => {});
+  const { idle, poke, rest } = useIdle(USE);
   useEffect(() => {
-    let t = 0;
-    const poke = () => {
-      setIdle(false);
-      window.clearTimeout(t);
-      t = window.setTimeout(() => setIdle(true), 10 * 60_000);
-    };
-    const evs = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"];
-    evs.forEach((e) => window.addEventListener(e, poke, { capture: true, passive: true }));
-    window.addEventListener("focus", poke);
-    pokeRef.current = poke;
-    poke();
-    const closed = listen("main-window-closed", () => {
-      window.clearTimeout(t);
-      setIdle(true);
-    });
+    const closed = listen("main-window-closed", rest);
     return () => {
-      window.clearTimeout(t);
-      evs.forEach((e) => window.removeEventListener(e, poke, { capture: true }));
-      window.removeEventListener("focus", poke);
       closed.then((f) => f());
     };
-  }, []);
+  }, [rest]);
   // A part of Quiet time moving on by itself (a timer, a reading finishing) counts as use.
   useEffect(() => {
-    if (app.session) pokeRef.current();
+    if (app.session) poke();
   }, [app.session?.i, app.session?.started]); // eslint-disable-line react-hooks/exhaustive-deps
   useKeepAwake("reading", front && !idle && (app.screen === "read" || app.screen === "compare"));
   useKeepAwake("Quiet time", !!app.session && !idle);
@@ -159,8 +143,7 @@ function Screens() {
       } else if ((e.key === "=" || e.key === "+" || e.key === "-") && app.screen === "read" && app.doc?.url) {
         // An online devotional's page: its own size, kept for that site.
         const id = app.doc.module;
-        const z = Math.round(((app.settings.webZoom[id] ?? 1) + (e.key === "-" ? -0.1 : 0.1)) * 10) / 10;
-        if (z >= 0.5 && z <= 2.5) app.set({ webZoom: { ...app.settings.webZoom, [id]: z } });
+        app.set({ webZoom: { ...app.settings.webZoom, [id]: zoomed(app.settings.webZoom[id] ?? 1, e.key === "-" ? -1 : 1) } });
         e.preventDefault();
       } else if (e.key === "=" || e.key === "+" || e.key === "-") {
         const size = app.settings.readSize + (e.key === "-" ? -1 : 1);
@@ -261,6 +244,9 @@ function Screens() {
     </div>
   );
 }
+
+/** What counts as using the app, for the screen kept awake (idle.ts). */
+const USE = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "focus"] as const;
 
 export default function App() {
   return (

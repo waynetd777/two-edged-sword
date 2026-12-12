@@ -20,7 +20,11 @@ check:
 	node --experimental-strip-types tools/sync_test.ts
 	node --experimental-strip-types tools/passage_test.ts
 	node --experimental-strip-types tools/marks_test.ts
+	node --experimental-strip-types tools/words_test.ts
+	node --experimental-strip-types tools/study_test.ts
 	node --experimental-strip-types tools/entries_test.ts
+	node --experimental-strip-types tools/plans_test.ts
+	node --experimental-strip-types tools/searching_test.ts
 
 test: check
 

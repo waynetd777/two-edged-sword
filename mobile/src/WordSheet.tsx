@@ -1,12 +1,14 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { DICTIONARY_ORDER, orderModules } from "../../src/study";
+import { DICTIONARY_ORDER, studyModules } from "../../src/study";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { fmtRef } from "../../src/bible";
-import { guessStrongs, headwords, lexiconParts, renderHtml, Token } from "../../src/esword";
-import { api, Article, TopicHit } from "./api";
+import { renderHtml, Token } from "../../src/esword";
+import { Guess, guessWord, Lex, loadLex, wordTopics } from "../../src/lexicon";
+import { studyTarget, WORD_LIMITS, WORDS } from "../../src/words";
+import { api, Module, TopicHit } from "./api";
 import { wordAtPoint } from "../../src/wordAt";
 import { Icon } from "./icons";
 
@@ -64,6 +66,117 @@ export function SayButton({ word, num, pron, size = 20 }: { word: string; num: s
 /** The words of a verse, as indexes into its tokens. */
 export const taggedWords = (tokens: Token[]) => tokens.flatMap((t, i) => (t.word ? [i] : []));
 
+// ---- What the two sheets share: the desktop's look-up (src/WordLookup.tsx), laid out for a phone ----
+
+/** What App.tsx gives both sheets, through TextWordHost: the library, and where Dictionary and Search go. */
+interface Host {
+  modules: Module[];
+  onDictionary: (module: string, topic: string) => void;
+  onLookUp: (word: string) => void;
+  onSearch: (word: string) => void;
+}
+let host: Host | null = null;
+const hostWatchers = new Set<() => void>();
+const useHost = () =>
+  useSyncExternalStore(
+    (f) => {
+      hostWatchers.add(f);
+      return () => hostWatchers.delete(f);
+    },
+    () => host,
+  );
+
+/** A number's entry with the KJV's renderings, read as the desktop reads it (lexicon.ts): undefined
+ *  while it's read (or, `waiting`, while the number is still being guessed), null when there is none. */
+function useEntry(num: string | undefined, waiting: boolean): Lex | null | undefined {
+  const modules = useHost()?.modules;
+  const { lexicon, concordance } = useMemo(() => studyModules(modules ?? []), [modules]);
+  const [entry, setEntry] = useState<Lex | null | undefined>(undefined);
+  useEffect(() => {
+    if (!num) {
+      setEntry(waiting ? undefined : null);
+      return;
+    }
+    let live = true;
+    setEntry(undefined);
+    loadLex(lexicon, concordance, num).then((l) => live && setEntry(l));
+    return () => {
+      live = false;
+    };
+  }, [num, waiting, lexicon, concordance]);
+  return entry;
+}
+
+/** The dictionaries' entries for a word, in the desktop's order, and the form of it they have. */
+function useTopics(word: string | undefined) {
+  const [found, setFound] = useState<{ head: string; topics: TopicHit[] }>({ head: (word ?? "").toLowerCase(), topics: [] });
+  useEffect(() => {
+    let live = true;
+    setFound({ head: (word ?? "").toLowerCase(), topics: [] });
+    if (word) wordTopics(word, api.findTopics, DICTIONARY_ORDER).then((t) => live && setFound(t));
+    return () => {
+      live = false;
+    };
+  }, [word]);
+  return found;
+}
+
+/** An entry: the word, how it's said, what it means, and how the KJV translates it (`word`'s own rendering marked). */
+function LexEntry({ num, entry, word, onStrongs }: { num: string; entry: Lex; word: string; onStrongs: (num: string) => void }) {
+  return (
+    <>
+      <div className="head">
+        <span className="orig" lang={num.startsWith("H") ? "he" : "el"}>
+          {entry.word}
+        </span>
+        <span style={{ display: "flex", flexDirection: "column" }}>
+          <i className="translit">{entry.translit}</i>
+          <span className="m">{entry.pron}</span>
+        </span>
+        <SayButton word={entry.word} num={num} pron={entry.pron} />
+        <span className="spacer" />
+        <span className="tag">{num}</span>
+      </div>
+      <div className="prose">{renderHtml(entry.rest, { inlineNums: true, onStrongs })}</div>
+      {entry.renderings.length > 0 ? (
+        <p className="m renderings">
+          {WORDS.renderings}{" "}
+          {entry.renderings.slice(0, WORD_LIMITS.lookupRenderings).map(([w, n], i) => (
+            <span key={w}>
+              {i > 0 && " · "}
+              <b className={w.toLowerCase() === word.toLowerCase() ? "on" : undefined}>{w}</b> {n}
+            </span>
+          ))}
+        </p>
+      ) : (
+        entry.total !== undefined && <p className="m">{entry.total} times in the KJV</p>
+      )}
+    </>
+  );
+}
+
+/** The dictionaries' entries for the word. */
+function Dictionaries({ topics, onOpen }: { topics: TopicHit[]; onOpen: (module: string, topic: string) => void }) {
+  if (!topics.length) return null;
+  return (
+    <>
+      <p className="label" style={{ marginTop: 14 }}>
+        {WORDS.dictionaries}
+      </p>
+      <div className="card flush">
+        {topics.map((t) => (
+          <button key={`${t.module}|${t.topic}`} className="row" onClick={() => onOpen(t.module, t.topic)}>
+            <span className="grow">
+              {t.topic} <span className="m">· {t.title}</span>
+            </span>
+            <span className="m">›</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** A tapped word or Strong's number: its lexicon entry, with the verse's previous and next words. */
 export function WordSheet({
   at,
@@ -77,8 +190,8 @@ export function WordSheet({
   onWordStudy,
   onClose,
 }: {
-  /** Opens the number's full Word Study. */
-  onWordStudy: (num: string) => void;
+  /** Opens Word Study: at a number, or an English word to list the Greek and Hebrew words behind it. */
+  onWordStudy: (target: string) => void;
   /** In a Bible without Strong's numbers: the Strong's Bible to guess a word's number from. */
   guessFrom?: string;
   /** The same verse in that Bible: a word found there takes its numbers. */
@@ -93,6 +206,7 @@ export function WordSheet({
   onStudy: () => void;
   onClose: () => void;
 }) {
+  const h = useHost();
   const t = tokens[index];
   const words = taggedWords(tokens);
   const at_ = words.indexOf(index);
@@ -100,65 +214,28 @@ export function WordSheet({
   const next = at_ >= 0 && at_ < words.length - 1 ? words[at_ + 1] : undefined;
   // A number followed from inside an entry ("from G756") replaces the word's own.
   const [follow, setFollow] = useState<string | null>(null);
-  // A word with no number of its own: the numbers the KJV most often uses it for, as the desktop
-  // guesses them (WordLookup.tsx). undefined while looking.
-  const [guess, setGuess] = useState<string[] | undefined>(undefined);
+  // A word with no number of its own: guessed as every device guesses (lexicon.ts), the same verse of
+  // the KJV first. undefined while looking.
+  const [guess, setGuess] = useState<Guess | undefined>(undefined);
   const own = t?.strongs ?? [];
-  const nums = own.length ? own : (guess ?? []);
+  const nums = own.length ? own : (guess?.nums ?? []);
   const shown = follow ?? num ?? nums[0];
   useEffect(() => {
     let live = true;
-    setGuess(own.length || !guessFrom ? [] : undefined);
+    const none: Guess = { nums: [], from: "usage" };
+    setGuess(own.length || !guessFrom || !t ? none : undefined);
     if (own.length || !guessFrom || !t) return;
-    const forms = headwords(t.text);
-    // First the same verse in the KJV: the word, or a form of it, with its numbers there.
-    const there = guessVerse?.find((k) => k.word && k.strongs.length && headwords(k.text).some((f) => forms.includes(f)));
-    if (there) {
-      setGuess(there.strongs);
-      return;
-    }
-    // Otherwise what the KJV most often translates it from, in this testament's language.
-    const lang = at.book >= 40 && at.book <= 66 ? "G" : "H";
-    (async () => {
-      for (const h of forms) {
-        const ns = (await api.strongsForWord(guessFrom, h).catch(() => [])).filter((n) => n.num.startsWith(lang));
-        if (ns.length) {
-          if (live)
-            setGuess(
-              ns
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 2)
-                .map((n) => n.num),
-            );
-          return;
-        }
-      }
-      if (live) setGuess([]);
-    })();
+    guessWord(t.text, (hw) => api.strongsForWord(guessFrom, hw), { book: at.book, verse: guessVerse }).then((g) => live && setGuess(g));
     return () => {
       live = false;
     };
-  }, [index, guessFrom, t?.text, guessVerse?.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [entry, setEntry] = useState<Article | null | undefined>(undefined);
-
+  }, [index, guessFrom, t?.text, guessVerse?.length, at.book]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setFollow(null), [index, num]);
-  useEffect(() => {
-    if (!shown) {
-      setEntry(guess === undefined ? undefined : null);
-      return;
-    }
-    let live = true;
-    setEntry(undefined);
-    api
-      .article("lexicon", "strong", shown)
-      .then((a) => live && setEntry(a))
-      .catch(() => live && setEntry(null));
-    return () => {
-      live = false;
-    };
-  }, [shown, guess]);
-
-  const parts = entry ? lexiconParts(entry.html) : null;
+  const entry = useEntry(shown, guess === undefined);
+  const { head, topics } = useTopics(t?.text);
+  const guessed = !own.length && !follow && !num;
+  // Its number is known when it is its own, was tapped or followed, or is the same verse's in the KJV.
+  const known = !guessed || guess?.from === "verse";
   const word = (i?: number) => (i === undefined ? "" : tokens[i].text);
 
   return (
@@ -205,30 +282,17 @@ export function WordSheet({
           {entry === undefined ? (
             <p className="empty">Opening…</p>
           ) : !shown ? (
-            <p className="empty">No Strong's number found for “{t?.text}”.</p>
-          ) : !entry || !parts ? (
-            <p className="empty">{shown} isn't in Strong's lexicon.</p>
+            <p className="empty">{WORDS.none(t?.text ?? "")}</p>
+          ) : !entry ? (
+            <p className="empty">{WORDS.noEntry(shown)}</p>
           ) : (
             <>
-              {!own.length && !follow && !num && (
+              {guessed && (
                 <p className="m" style={{ margin: "0 0 8px" }}>
-                  A guess: this Bible has no Strong's numbers, so this is how the KJV translates “{t?.text}”.
+                  {guess?.from === "verse" ? WORDS.fromVerse(t?.text ?? "") : WORDS.guessed(t?.text ?? "")}
                 </p>
               )}
-              <div className="head">
-                <span className="orig" lang={shown?.startsWith("H") ? "he" : "el"}>
-                  {parts.word}
-                </span>
-                <span style={{ display: "flex", flexDirection: "column" }}>
-                  <i className="translit">{parts.translit}</i>
-                  <span className="m">{parts.pron}</span>
-                </span>
-                {shown && <SayButton word={parts.word} num={shown} pron={parts.pron} />}
-                <span className="spacer" />
-                <span className="tag">{shown}</span>
-              </div>
-              <div className="prose">{renderHtml(parts.rest, { inlineNums: true, onStrongs: (n) => setFollow(n) })}</div>
-              {parts.total !== undefined && <p className="m">{parts.total} times in the KJV</p>}
+              <LexEntry num={shown} entry={entry} word={t?.text ?? ""} onStrongs={setFollow} />
               {follow && (
                 <button className="fold" onClick={() => setFollow(null)}>
                   ‹ Back to {num ?? nums[0]}
@@ -236,16 +300,28 @@ export function WordSheet({
               )}
             </>
           )}
+          {h && <Dictionaries topics={topics} onOpen={(m, topic) => (onClose(), h.onDictionary(m, topic))} />}
+          {/* The desktop's buttons (Search, Word study, Dictionary), and the verse's study pane. */}
           <div className="actions">
-            {shown && entry && (
-              <button className="primary" onClick={() => onWordStudy(shown)}>
-                Study this word
+            {t && (
+              <button className="primary" onClick={() => onWordStudy(studyTarget(t.text, entry ? shown : undefined, known))}>
+                {WORDS.wordStudy}
               </button>
             )}
             <button className="secondary" onClick={onStudy}>
-              Study this verse
+              {WORDS.studyVerse}
             </button>
           </div>
+          {h && t && (
+            <div className="actions more">
+              <button className="secondary" onClick={() => (onClose(), h.onSearch(t.text))}>
+                {WORDS.search}
+              </button>
+              <button className="secondary" onClick={() => (onClose(), h.onLookUp(head))}>
+                {WORDS.dictionary}
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </>
@@ -270,19 +346,42 @@ export const tapWord = (context: string) => (e: React.MouseEvent) => {
   if (w) setTapped({ word: w.word, context });
 };
 
-/** The sheet for a tapped word, mounted once (App.tsx): the Greek and Hebrew words the KJV most often
- *  translates it with, the dictionaries' entries for it, and Word Study, Search and Dictionary. */
+/** Mounted once (App.tsx). It shows the sheet for a word tapped in text: the Greek and Hebrew words the
+ *  KJV most often translates it with, the dictionaries' entries for it, and Word study, Search and
+ *  Dictionary. It also gives both sheets the library and where Dictionary and Search go. */
 export function TextWordHost({
-  strongsBible,
+  modules,
   onWordStudy,
   onDictionary,
+  onLookUp,
   onSearch,
 }: {
-  strongsBible?: string;
-  onWordStudy: (num: string) => void;
+  modules: Module[];
+  /** Opens Word Study: at a number, or an English word to list the Greek and Hebrew words behind it. */
+  onWordStudy: (target: string) => void;
+  /** Opens a dictionary's entry. */
   onDictionary: (module: string, topic: string) => void;
+  /** Opens the dictionary at a word, in whichever dictionary was last open. */
+  onLookUp: (word: string) => void;
   onSearch: (word: string) => void;
 }) {
+  // The newest handlers, without telling the sheets every time App draws.
+  const go = useRef({ onDictionary, onLookUp, onSearch });
+  useEffect(() => {
+    go.current = { onDictionary, onLookUp, onSearch };
+  });
+  useEffect(() => {
+    host = {
+      modules,
+      onDictionary: (m, t) => go.current.onDictionary(m, t),
+      onLookUp: (w) => go.current.onLookUp(w),
+      onSearch: (w) => go.current.onSearch(w),
+    };
+    hostWatchers.forEach((f) => f());
+    return () => {
+      host = null;
+    };
+  }, [modules]);
   const w = useSyncExternalStore(
     (f) => {
       tappedWatchers.add(f);
@@ -296,10 +395,11 @@ export function TextWordHost({
     <TextWordSheet
       key={`${w.word}|${w.context}`}
       {...w}
-      strongsBible={strongsBible}
+      strongsBible={studyModules(modules).strongsBible}
       onClose={close}
       onWordStudy={(n) => (close(), onWordStudy(n))}
       onDictionary={(m, t) => (close(), onDictionary(m, t))}
+      onLookUp={(s) => (close(), onLookUp(s))}
       onSearch={(s) => (close(), onSearch(s))}
     />
   );
@@ -312,55 +412,31 @@ function TextWordSheet({
   onClose,
   onWordStudy,
   onDictionary,
+  onLookUp,
   onSearch,
 }: TextWord & {
-  strongsBible?: string;
+  strongsBible: string | null;
   onClose: () => void;
-  onWordStudy: (num: string) => void;
+  onWordStudy: (target: string) => void;
   onDictionary: (module: string, topic: string) => void;
+  onLookUp: (word: string) => void;
   onSearch: (word: string) => void;
 }) {
-  // The numbers the KJV most often translates it from (the desktop's guess, WordLookup.tsx); undefined while looking.
-  const [guess, setGuess] = useState<string[] | undefined>(strongsBible && word.length >= 3 ? undefined : []);
+  // The numbers the KJV most often translates it from, guessed as every device guesses (lexicon.ts); undefined while looking.
+  const [guess, setGuess] = useState<Guess | undefined>(strongsBible ? undefined : { nums: [], from: "usage" });
+  // A number chosen from the guesses, or followed from inside an entry.
   const [pick, setPick] = useState<string | null>(null);
-  const [topics, setTopics] = useState<TopicHit[]>([]);
-  const [entry, setEntry] = useState<Article | null | undefined>(undefined);
   useEffect(() => {
+    if (!strongsBible) return;
     let live = true;
-    (async () => {
-      // Guessed as the desktop guesses (esword.tsx).
-      const g = strongsBible ? await guessStrongs(word, (h) => api.strongsForWord(strongsBible, h)) : [];
-      if (live) setGuess(g);
-      for (const h of headwords(word)) {
-        const t = await api.findTopics(h).catch(() => []);
-        if (t.length) {
-          // In the desktop's dictionary order (study.ts), as its look-up lists them.
-          if (live) setTopics(orderModules(t.map((x) => ({ ...x, id: x.module })), DICTIONARY_ORDER).slice(0, 6));
-          return;
-        }
-      }
-    })();
+    guessWord(word, (h) => api.strongsForWord(strongsBible, h)).then((g) => live && setGuess(g));
     return () => {
       live = false;
     };
   }, [word, strongsBible]);
-  const shown = pick ?? guess?.[0];
-  useEffect(() => {
-    if (!shown) {
-      setEntry(guess === undefined ? undefined : null);
-      return;
-    }
-    let live = true;
-    setEntry(undefined);
-    api
-      .article("lexicon", "strong", shown)
-      .then((a) => live && setEntry(a))
-      .catch(() => live && setEntry(null));
-    return () => {
-      live = false;
-    };
-  }, [shown, guess]);
-  const parts = entry ? lexiconParts(entry.html) : null;
+  const shown = pick ?? guess?.nums[0];
+  const entry = useEntry(shown, guess === undefined);
+  const { head, topics } = useTopics(word);
 
   return (
     <>
@@ -380,9 +456,9 @@ function TextWordSheet({
             Done
           </button>
         </div>
-        {(guess?.length ?? 0) > 1 && (
+        {(guess?.nums.length ?? 0) > 1 && (
           <div className="nums">
-            {guess!.map((n) => (
+            {guess!.nums.map((n) => (
               <button key={n} className={n === shown ? "on" : undefined} onClick={() => setPick(n)}>
                 {n}
               </button>
@@ -392,54 +468,27 @@ function TextWordSheet({
         <div className="sbody">
           {entry === undefined ? (
             <p className="empty">Opening…</p>
-          ) : !shown || !entry || !parts ? (
-            <p className="empty">No Greek or Hebrew word found for “{word}”.</p>
+          ) : !shown || !entry ? (
+            <p className="empty">{WORDS.none(word)}</p>
           ) : (
             <>
               <p className="m" style={{ margin: "0 0 8px" }}>
-                The Greek and Hebrew words the KJV most often translates “{word.toLowerCase()}”:
+                {WORDS.guessed(word)}
               </p>
-              <div className="head">
-                <span className="orig" lang={shown.startsWith("H") ? "he" : "el"}>
-                  {parts.word}
-                </span>
-                <span style={{ display: "flex", flexDirection: "column" }}>
-                  <i className="translit">{parts.translit}</i>
-                  <span className="m">{parts.pron}</span>
-                </span>
-                <SayButton word={parts.word} num={shown} pron={parts.pron} />
-                <span className="spacer" />
-                <span className="tag">{shown}</span>
-              </div>
-              <div className="prose">{renderHtml(parts.rest, { inlineNums: true, onStrongs: (n) => setPick(n) })}</div>
-              {parts.total !== undefined && <p className="m">{parts.total} times in the KJV</p>}
+              <LexEntry num={shown} entry={entry} word={word} onStrongs={setPick} />
             </>
           )}
-          {topics.length > 0 && (
-            <>
-              <p className="label" style={{ marginTop: 14 }}>
-                In the dictionaries
-              </p>
-              <div className="card flush">
-                {topics.map((t) => (
-                  <button key={`${t.module}|${t.topic}`} className="row" onClick={() => onDictionary(t.module, t.topic)}>
-                    <span className="grow">
-                      {t.topic} <span className="m">· {t.title}</span>
-                    </span>
-                    <span className="m">›</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          <Dictionaries topics={topics} onOpen={onDictionary} />
+          {/* The desktop's three: a word that isn't a Bible's looks up the Greek and Hebrew words behind it. */}
           <div className="actions">
-            {shown && entry && (
-              <button className="primary" onClick={() => onWordStudy(shown)}>
-                Study this word
-              </button>
-            )}
+            <button className="primary" onClick={() => onWordStudy(studyTarget(word, undefined, false))}>
+              {WORDS.wordStudy}
+            </button>
             <button className="secondary" onClick={() => onSearch(word)}>
-              Search
+              {WORDS.search}
+            </button>
+            <button className="secondary" onClick={() => onLookUp(head)}>
+              {WORDS.dictionary}
             </button>
           </div>
         </div>

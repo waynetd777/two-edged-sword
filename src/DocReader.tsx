@@ -15,7 +15,7 @@ import { HighlightsButton, TextSizeButton, textToken, WordPick } from "./Read";
 import { FocusHints, useCopySelection } from "./ReaderTools";
 import { PassageToolbar } from "./PassageToolbar";
 import { chapterNotes, copyOf, hlKeys, listenFrom, notedParas as notedParasIn, noteOf, type ParaPassage } from "./passage";
-import { docHlKey, docLabel, parseDocLabel } from "./docref";
+import { docHlKey, docLabel, paraName, parseDocLabel } from "./docref";
 import { WordLookup } from "./WordLookup";
 import { SearchField, Topbar } from "./Shell";
 import { HlColor, hlName, useApp } from "./state";
@@ -106,7 +106,10 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   );
   const ps = player.state;
   const reading = ps.on && ps.doc?.module === doc.module && ps.doc.title === doc.title;
-  const listen = (from = 0) => player.playDoc(doc.module, doc.title, segs, from, kind);
+  /** Reads from paragraph `from` (its index in segs); with none given, from the paragraphs chosen, as the
+   *  Bible reads from the verse chosen, or else the top. */
+  const selFrom = useRef(0);
+  const listen = (from?: number) => player.playDoc(doc.module, doc.title, segs, from ?? selFrom.current, kind);
   useListenKey(() => {
     if (segs.length) listen();
   });
@@ -184,6 +187,9 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   // ⇧-click a run; the toolbar above offers highlight, bookmark, note, listen, ask and copy.
   const [sel, setSel] = useState<{ from: number; to: number } | null>(null);
   useEffect(() => setSel(null), [doc.module, doc.title]);
+  useEffect(() => {
+    selFrom.current = sel ? sel.from - 1 : 0;
+  }, [sel]);
   const bookTitle = mod?.title ?? doc.module;
   // The paragraphs chosen, as passage.ts acts on them (the same on the phone, and for verses).
   const passage: ParaPassage | null = sel
@@ -206,8 +212,13 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
     const c = copyOf(passage, t);
     copyText(c.text, c.said, app.toast);
   };
-  // ⌘C copies the selected paragraphs, unless text is selected with the mouse or a field has focus.
-  useCopySelection(() => (passage ? { text: copyOf(passage, selTexts()).text, label: "Copied" } : null), app.toast);
+  // ⌘C copies the selected paragraphs, unless text is selected with the mouse or a field has focus,
+  // and says what it copied as the toolbar's Copy does.
+  useCopySelection(() => {
+    if (!passage) return null;
+    const c = copyOf(passage, selTexts());
+    return { text: c.text, label: c.said };
+  }, app.toast);
   const noteOnSel = () => {
     if (passage) app.startEntry(noteOf(passage, selTexts()));
   };
@@ -783,7 +794,7 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
                   full
                   source="Reader"
                   opened={asking === null ? undefined : { para: asking + 1 }}
-                  about={asking === null ? doc.title : `${doc.title} ¶${asking + 1}`}
+                  about={asking === null ? doc.title : `${doc.title} ${paraName(asking + 1)}`}
                   {...(withheld(app.settings.allowLicensed, mod)
                     ? {
                         context: () =>
@@ -897,7 +908,7 @@ function DocNotes({
     <div className="scroll" style={{ flexGrow: 1, padding: "14px 18px", display: "flex", flexDirection: "column", gap: 10 }}>
       <button className="btn" type="button" style={{ alignSelf: "flex-start" }} onClick={onNew}>
         <Icon name="plus" size={13} />
-        {sel ? `New note on ¶${sel.from}${sel.to !== sel.from ? `–${sel.to}` : ""}` : `New note on this ${unit}`}
+        {sel ? `New note on ${paraName(sel.from, sel.to)}` : `New note on this ${unit}`}
       </button>
       {notes.length === 0 && (
         <div className="hint">No journal entries on this {unit} yet. Select a paragraph and choose Note, or start one here.</div>
@@ -906,7 +917,7 @@ function DocNotes({
         const where = e.verses
           .map(parseDocLabel)
           .filter((l) => l && l.book === bookTitle && l.chapter === title)
-          .map((l) => (l!.from ? `¶${l!.from}${l!.to !== l!.from ? `–${l!.to}` : ""}` : `whole ${unit}`))
+          .map((l) => (l!.from ? paraName(l!.from, l!.to) : `whole ${unit}`))
           .join(", ");
         return (
           <button

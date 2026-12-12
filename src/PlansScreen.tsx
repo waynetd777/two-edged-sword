@@ -11,12 +11,14 @@ import {
   type PlanChoice,
   withPlanStarted,
   addDays,
+  applyBehind,
   balanced,
+  type BehindChoice,
+  behindChoices,
   behind,
   chaptersOf,
   dateOf,
   dayLabel,
-  dueBefore,
   firstUndone,
   fmtDay,
   fmtLong,
@@ -29,6 +31,7 @@ import {
   unmarkDayRead,
   parseYmd,
   partRef,
+  partTicked,
   perDay,
   Plan,
   PpoPlan,
@@ -38,10 +41,15 @@ import {
   ppoPreview,
   ppoUpcoming,
   SequencePlan,
+  shownPlan,
   Sizes,
+  skipMissed,
+  movedLater,
+  streakWords,
   today,
   todayFor,
   todayIfOngoing,
+  WORDS,
   ymd,
 } from "./plans";
 import { BibleSelect, SearchField, Topbar } from "./Shell";
@@ -60,7 +68,7 @@ function readInPlanBible(app: ReturnType<typeof useApp>, plan: Plan) {
 
 export function PlansScreen({ openPalette }: { openPalette: () => void }) {
   const app = useApp();
-  const plan = app.plans.find((p) => p.active) ?? app.plans[0];
+  const plan = shownPlan(app.plans);
   const [picker, setPicker] = useState(false);
   const [builder, setBuilder] = useState(false);
   const [behindOpen, setBehindOpen] = useState(false);
@@ -78,15 +86,8 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
     if (plan?.kind !== "sequence" || late <= 0 || !plan.active) return;
     const w = app.settings.whenBehind;
     if (w === "ask") return;
-    if (w === "move") update({ ...plan, shift: plan.shift + late });
-    if (w === "skip")
-      update({
-        ...plan,
-        skipped: [
-          ...plan.skipped,
-          ...plan.days.map((_, i) => i).filter((i) => i < dueBefore(plan, today()) && !plan.done.includes(i) && !plan.skipped.includes(i)),
-        ],
-      });
+    if (w === "move") update(movedLater(plan));
+    if (w === "skip") update(skipMissed(plan));
   }, [plan?.id, late]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!plan) {
@@ -172,7 +173,7 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
                     style={{ color: "var(--pufg)", borderColor: "var(--pufg)" }}
                     onClick={() => setBehindOpen(true)}
                   >
-                    {late} behind · catch up…
+                    {WORDS.behind(late)}
                   </button>
                 ) : (
                   <span className="chip" style={{ color: "var(--good)", borderColor: "var(--good)", cursor: "default" }}>
@@ -185,11 +186,11 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
                     className="chip"
                     style={{ color: "var(--pufg)", borderColor: "var(--pufg)", background: "var(--pubg)", cursor: "default" }}
                   >
-                    Paused
+                    {WORDS.paused}
                   </span>
                   <button className="btn primary small" type="button" onClick={() => update({ ...plan, active: true })}>
                     <Play size={11} />
-                    Resume plan
+                    {WORDS.resume}
                   </button>
                 </>
               )}
@@ -238,7 +239,7 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
             <div style={{ display: "flex", gap: 8, marginTop: "auto", flexWrap: "wrap" }}>
               {plan.active && (
                 <button className="btn" type="button" onClick={() => update({ ...plan, active: false })}>
-                  Pause plan
+                  {WORDS.pause}
                 </button>
               )}
               {seq && (
@@ -737,53 +738,27 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
 
 function BehindDialog({ plan, onClose, onApply }: { plan: SequencePlan; onClose: () => void; onApply: (p: SequencePlan) => void }) {
   const app = useApp();
-  const late = behind(plan);
-  const [choice, setChoice] = useState<"move" | "catchup" | "skip">("move");
+  const [choice, setChoice] = useState<BehindChoice>("move");
   const [always, setAlways] = useState(false);
-  const due = dueBefore(plan, today());
-  const missed = plan.days.map((_, i) => i).filter((i) => i < due && !plan.done.includes(i) && !plan.skipped.includes(i));
-  const oldEnd = dateOf(plan, plan.days.length - 1);
-  const newEnd = dateOf({ ...plan, shift: plan.shift + late }, plan.days.length - 1);
+  // The choices and their wording are every app's (plans.ts).
+  const { title, missed, choices } = behindChoices(plan);
   const apply = () => {
     if (always && choice !== "catchup") app.set({ whenBehind: choice });
-    if (choice === "move") onApply({ ...plan, shift: plan.shift + late });
-    else if (choice === "skip") onApply({ ...plan, skipped: [...plan.skipped, ...missed] });
-    else onClose();
+    if (choice === "catchup") onClose();
+    else onApply(applyBehind(plan, choice));
   };
-  const opts: [typeof choice, string, string][] = [
-    [
-      "move",
-      "Move the rest later",
-      late
-        ? `Carry on from ${dayLabel(plan.days[missed[0]])} today. The plan now finishes ${fmtLong(newEnd)} instead of ${fmtLong(oldEnd)}.`
-        : "You're up to date. Nothing to move.",
-    ],
-    ["catchup", "Catch up", "Keep the dates and read the missed days alongside today's. Tick them off as you go."],
-    [
-      "skip",
-      "Skip them",
-      `Mark ${missed.length} missed reading${missed.length === 1 ? "" : "s"} as skipped. They stay in the calendar so you can read them any time.`,
-    ],
-  ];
   return (
     <Dialog onClose={onClose} width={600} label="Behind on a reading plan">
       <div style={{ padding: "20px 24px 8px" }}>
-        <div style={{ font: "500 26px/1.15 var(--display)" }}>
-          {late ? `You're ${late} reading${late === 1 ? "" : "s"} behind` : "You're up to date"}
-        </div>
+        <div style={{ font: "500 26px/1.15 var(--display)" }}>{title}</div>
         <div style={{ color: "var(--muted)" }}>
           {plan.name}
-          {missed.length
-            ? ` · missed ${missed
-                .slice(0, 4)
-                .map((i) => dayLabel(plan.days[i]))
-                .join(", ")}${missed.length > 4 ? "…" : ""}`
-            : ""}
+          {missed ? ` · ${missed}` : ""}
         </div>
       </div>
       <div style={{ padding: "8px 18px", display: "flex", flexDirection: "column", gap: 6 }}>
-        {opts.map(([id, t, m]) => (
-          <ChoiceCard key={id} on={choice === id} title={t} meta={m} onClick={() => setChoice(id)} />
+        {choices.map((c) => (
+          <ChoiceCard key={c.id} on={choice === c.id} title={c.name} meta={c.meta} onClick={() => setChoice(c.id)} />
         ))}
       </div>
       <div
@@ -805,10 +780,10 @@ function BehindDialog({ plan, onClose, onApply }: { plan: SequencePlan; onClose:
           Always do this
         </label>
         <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={onClose}>
-          Not now
+          {WORDS.notNow}
         </button>
         <button className="btn primary" type="button" onClick={apply}>
-          {opts.find((o) => o[0] === choice)![1]}
+          {choices.find((c) => c.id === choice)!.name}
         </button>
       </div>
     </Dialog>
@@ -821,8 +796,8 @@ function NextPlanDialog({ onClose, onChoose }: { onClose: () => void; onChoose: 
   return (
     <Dialog onClose={onClose} width={480} label="Choose your current plan">
       <div style={{ padding: "20px 24px 8px" }}>
-        <div style={{ font: "500 26px/1.15 var(--display)" }}>Carry on with another plan?</div>
-        <div style={{ color: "var(--muted)" }}>Choose one to make it your current plan. The others stay paused.</div>
+        <div style={{ font: "500 26px/1.15 var(--display)" }}>{WORDS.nextPlan}</div>
+        <div style={{ color: "var(--muted)" }}>{WORDS.nextPlanNote}</div>
       </div>
       <div style={{ padding: "6px 24px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
         {app.plans.map((p) => (
@@ -834,7 +809,7 @@ function NextPlanDialog({ onClose, onChoose }: { onClose: () => void; onChoose: 
       </div>
       <div className="foot">
         <button className="btn" type="button" style={{ marginLeft: "auto" }} onClick={onClose}>
-          Not now
+          {WORDS.notNow}
         </button>
       </div>
     </Dialog>
@@ -877,19 +852,19 @@ function TryQuietTime({ plan }: { plan: Plan }) {
 /** Under the progress bar: the streak, the best one, and the last week. */
 function StreakLine({ plan }: { plan: Plan }) {
   const st = streak(plan);
-  const unit = plan.kind === "sequence" && plan.weekdaysOnly ? "weekday" : "day";
-  const days = (n: number) => `${n} ${n === 1 ? unit : unit + "s"}`;
+  // The same words as the phone's line (plans.ts).
+  const w = streakWords(plan, st);
   return (
     <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12.5, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
       <span title={st.today || !st.current ? undefined : "Read today to keep it going"}>
-        <b style={{ color: st.current ? "var(--text)" : undefined }}>{days(st.current)}</b> in a row
-        {st.current && !st.today ? " · read today to keep it going" : ""}
+        <b style={{ color: st.current ? "var(--text)" : undefined }}>{w.current}</b> in a row
+        {w.keep ? " · read today to keep it going" : ""}
       </span>
       <span>
-        Best <b style={{ color: "var(--text)" }}>{days(st.best)}</b>
+        Best <b style={{ color: "var(--text)" }}>{w.best}</b>
       </span>
       <span>
-        <b style={{ color: "var(--text)" }}>{st.week}</b> of the last 7 {unit}s
+        <b style={{ color: "var(--text)" }}>{st.week}</b> {w.week}
       </span>
     </div>
   );
@@ -945,7 +920,7 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
       {/* Side by side, wrapping, so a day of three readings doesn't make the card three lines taller. */}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 }}>
         {t?.parts.map((x, i) => {
-          const read = Array.from({ length: (x.c2 ?? x.c) - x.c + 1 }, (_, k) => `${x.b}.${x.c + k}`).every((k) => partsDone.includes(k));
+          const read = partTicked(x, partsDone);
           return (
             <button
               key={i}
@@ -990,7 +965,7 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
           onClick={() => t && startQuiet(plan, t.parts, false)}
         >
           <Icon name="read" />
-          Read
+          {partsDone.length ? WORDS.carryOn : WORDS.read}
         </button>
         <button
           className="btn"
@@ -1000,7 +975,7 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
           onClick={() => t && startQuiet(plan, t.parts, true)}
         >
           <Play size={12} />
-          Read with audio
+          {WORDS.readAudio}
         </button>
         {/* Once today is marked, the button undoes it. A sequence plan can still mark another
             day read (catching up), so it keeps both. */}
@@ -1013,7 +988,7 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
             onClick={unmarkRead}
           >
             <Icon name="x" />
-            Mark as unread
+            {WORDS.markUnread}
           </button>
         )}
         {!(plan.kind === "ppo" && plan.doneDates.includes(tk)) && (
@@ -1024,7 +999,7 @@ function TodayCard({ plan, update }: { plan: Plan; update: (p: Plan) => void }) 
             onClick={markRead}
           >
             <Icon name="check" />
-            Mark as read
+            {WORDS.markRead}
           </button>
         )}
       </div>

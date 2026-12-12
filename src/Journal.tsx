@@ -13,18 +13,33 @@ import { HL_PAINT, htmlToMd, mdPlain, mdToHtml } from "./md";
 import { HighlightsButton, HL_DOT, hlLabel } from "./Read";
 import { SearchField, Topbar } from "./Shell";
 import { HlColor, HlTheme, nowLocal, onFlush, themesOf, useApp } from "./state";
-import { entryHay, entryMatches, entrySpoken, newEntry, toKeep, withLink } from "./entries";
+import {
+  entryHay,
+  entryListDate,
+  entryLongDate,
+  entryMatches,
+  entryMonth,
+  entryPreview,
+  entrySpoken,
+  entryWords,
+  JOURNAL_TEXT,
+  linkTarget,
+  newEntry,
+  tagCounts as countTags,
+  tagOptions,
+  tagsByUse,
+  toKeep,
+  withLink,
+} from "./entries";
 import { ClearButton, confirmDelete, scrollToThird } from "./ui";
 import { useAssistant } from "./assistant";
-import { docModule, parseDocLabel } from "./docref";
 import { useRefPreview } from "./StudyPane";
 import { useSpelling } from "./spelling";
 import { useFind } from "./find";
 import { journalParas, speechBlocks, useListenKey, usePlayer } from "./speech";
-import { MONTH_NAMES } from "./plans";
-import { longDate, PrintDialog } from "./JournalPrint";
+import { PrintDialog } from "./JournalPrint";
 import { JournalAsk } from "./JournalAsk";
-import { HighlightPicker, RefPrompt, SpellMenu, tagOptions, TagPicker } from "./JournalPickers";
+import { HighlightPicker, RefPrompt, SpellMenu, TagPicker } from "./JournalPickers";
 import { useEscExitsFocus } from "./ReadingColumn";
 import { cmdKey, FILES_APP, shortcut } from "./keys";
 
@@ -60,7 +75,6 @@ const sameAsSaved = (j: JournalEntry, d: JournalEntry) =>
 
 /** One entry in the list; drawn again only when it or its selection changes. */
 const EntryRow = memo(function EntryRow({ e, selected, onSelect }: { e: JournalEntry; selected: boolean; onSelect: (id: string) => void }) {
-  const d = new Date(e.created);
   return (
     <button
       type="button"
@@ -75,9 +89,9 @@ const EntryRow = memo(function EntryRow({ e, selected, onSelect }: { e: JournalE
         boxShadow: selected ? "inset 0 0 0 1px var(--ring)" : undefined,
       }}
     >
-      <b style={{ fontSize: 13.5 }}>{e.title || "Untitled"}</b>
+      <b style={{ fontSize: 13.5 }}>{e.title || JOURNAL_TEXT.untitled}</b>
       <span className="n">
-        {d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+        {entryListDate(e.created)}
         {e.verses.length ? ` · ${e.verses.join(", ")}` : ""}
       </span>
       <span
@@ -90,7 +104,7 @@ const EntryRow = memo(function EntryRow({ e, selected, onSelect }: { e: JournalE
           overflow: "hidden",
         }}
       >
-        {plain(e).slice(0, 180)}
+        {entryPreview(e, plain(e))}
       </span>
     </button>
   );
@@ -158,15 +172,8 @@ export function JournalScreen({
   }, [app.journal, draft, filter, tag]);
   // How often each tag is used: the filter's tags, most used first (past the first five they wait
   // behind "more"; the chosen one always shows), and the editor's tag suggestions.
-  const tagCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const e of app.journal) for (const t of e.tags) m.set(t, (m.get(t) ?? 0) + 1);
-    return m;
-  }, [app.journal]);
-  const tags = useMemo(
-    () => [...tagCounts.keys()].sort((a, b) => tagCounts.get(b)! - tagCounts.get(a)! || a.localeCompare(b)),
-    [tagCounts],
-  );
+  const tagCounts = useMemo(() => countTags(app.journal), [app.journal]);
+  const tags = useMemo(() => tagsByUse(tagCounts), [tagCounts]);
   const [allTags, setAllTags] = useState(false);
   const shownTags = allTags ? tags : tags.slice(0, 5).concat(tag && tags.indexOf(tag) >= 5 ? [tag] : []);
   const listedLabel = tag ? `entries tagged #${tag}` : filter.trim() ? `entries matching “${filter.trim()}”` : "your whole journal";
@@ -346,15 +353,15 @@ export function JournalScreen({
                   setFilter("");
                 }
               }}
-              placeholder="Filter entries, tags or verses"
-              aria-label="Filter entries"
+              placeholder={JOURNAL_TEXT.filter}
+              aria-label={JOURNAL_TEXT.filterLabel}
             />
             <ClearButton show={!!filter} onClear={() => setFilter("")} />
           </label>
           {tags.length > 0 && (
             <div style={{ display: "flex", gap: 5, padding: "0 4px", flexWrap: "wrap" }}>
               <button type="button" className={`chip ${!tag ? "on" : ""}`} onClick={() => setTag(null)}>
-                All
+                {JOURNAL_TEXT.allTags}
               </button>
               {shownTags.map((t) => (
                 <button key={t} type="button" className={`chip ${tag === t ? "on" : ""}`} onClick={() => setTag(tag === t ? null : t)}>
@@ -371,12 +378,11 @@ export function JournalScreen({
           <div className="scroll" style={{ flexGrow: 1, paddingBottom: 20 }}>
             {!entries.length && (
               <div className="empty">
-                {app.journal.length ? "Nothing matches." : "No entries yet. Start one with New entry, or press N on a verse."}
+                {app.journal.length ? JOURNAL_TEXT.noMatch : "No entries yet. Start one with New entry, or press N on a verse."}
               </div>
             )}
             {entries.map((e) => {
-              const d = new Date(e.created);
-              const m = `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+              const m = entryMonth(e.created);
               const head =
                 m !== lastMonth ? (
                   <div className="label" style={{ padding: "10px 12px 4px" }}>
@@ -643,7 +649,7 @@ function Editor({
   };
   // Typing # in the entry offers tags; the one picked joins the entry's tags and the #text goes.
   const hashTag = useHashTag(ed, entry, themes, tagCounts, tagIdx, setTagIdx, (body, tags) => putBody(body, { tags }));
-  const words = mdPlain(entry.body).split(/\s+/).filter(Boolean).length;
+  const words = entryWords(entry.body);
 
   const { reading, wrap, boxes } = useReadAloud(ed, entry.id, sync);
 
@@ -684,14 +690,14 @@ function Editor({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span className="label">{longDate(entry.created)}</span>
+            <span className="label">{entryLongDate(entry.created)}</span>
             <span style={{ marginLeft: "auto", display: "flex", gap: 5, flexWrap: "wrap" }}>
               {entry.tags.map((t) => (
                 <button
                   key={t}
                   type="button"
                   className="chip"
-                  title="Remove tag"
+                  title={JOURNAL_TEXT.removeTag}
                   disabled={reading}
                   onClick={() => onChange({ tags: entry.tags.filter((x) => x !== t) })}
                 >
@@ -712,8 +718,8 @@ function Editor({
                 ed.current?.focus();
               }
             }}
-            placeholder="Title"
-            aria-label="Title"
+            placeholder={JOURNAL_TEXT.title}
+            aria-label={JOURNAL_TEXT.title}
             style={{
               border: 0,
               outline: 0,
@@ -724,17 +730,22 @@ function Editor({
             }}
           />
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-            <span className="n">{entry.verses.length ? "Linked to" : "No verses linked"}</span>
+            <span className="n">{entry.verses.length ? JOURNAL_TEXT.linked : JOURNAL_TEXT.notLinked}</span>
             {entry.verses.map((v) => {
-              const r = parseRef(v);
-              const d = r ? null : parseDocLabel(v);
-              const dm = d && docModule(d, app.lib?.modules ?? []);
+              const to = linkTarget(v, app.lib?.modules ?? []);
               return (
                 <span key={v} className="rchip" style={{ gap: 6 }}>
                   <a
                     onClick={() => {
-                      if (r) app.open({ book: r.book, chapter: r.chapter, verse: r.verse, to: r.to }, "read");
-                      else if (d && dm) app.openDoc(dm.id, d.chapter, dm.kind === "devotional" ? "devotional" : "reference", d.from);
+                      if (!to) return;
+                      if ("ref" in to) app.open({ book: to.ref.book, chapter: to.ref.chapter, verse: to.ref.verse, to: to.ref.to }, "read");
+                      else
+                        app.openDoc(
+                          to.doc.module.id,
+                          to.doc.chapter,
+                          to.doc.module.kind === "devotional" ? "devotional" : "reference",
+                          to.doc.para,
+                        );
                     }}
                   >
                     {v}
@@ -743,7 +754,7 @@ function Editor({
                     className="ibtn"
                     type="button"
                     disabled={reading}
-                    aria-label={`Unlink ${v}`}
+                    aria-label={JOURNAL_TEXT.unlink(v)}
                     style={{ width: 16, height: 16 }}
                     onClick={() => onChange({ verses: entry.verses.filter((x) => x !== v) })}
                   >
@@ -797,7 +808,7 @@ function Editor({
                 e.preventDefault();
                 document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
               }}
-              data-placeholder="Write here…"
+              data-placeholder={JOURNAL_TEXT.write}
               style={{ font: "400 calc(var(--read-size) - 2px)/1.7 var(--serif)", outline: "none", minHeight: 300 }}
             />
             {/* After the editor: drawn over a quote's card, under the words (styles.css, .editor blockquote). */}
@@ -834,9 +845,7 @@ function Editor({
           fontSize: 12,
         }}
       >
-        <span>
-          {words} word{words === 1 ? "" : "s"}
-        </span>
+        <span>{JOURNAL_TEXT.words(words)}</span>
         {entry.verses.length > 0 && (
           <>
             <span>·</span>

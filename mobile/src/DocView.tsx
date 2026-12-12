@@ -9,6 +9,7 @@ import { docSegments, plainText, renderHtml, titleSkip } from "../../src/esword"
 import { api, Article } from "./api";
 import { useBookmarks } from "./bookmarks";
 import { Icon } from "./icons";
+import { dayTitle, today } from "../../src/plans";
 
 /** Which books are devotionals (their "chapters" are days), told by Read from the module list. */
 const devotionals = new Set<string>();
@@ -18,8 +19,8 @@ export const setDevotionals = (ids: string[]) => {
 };
 export const isDevotional = (module: string) => devotionals.has(module);
 
-/** Today as a devotional's day title: "November 6". */
-export const todayTitle = () => new Date().toLocaleDateString("en-GB", { month: "long", day: "numeric" }).split(" ").reverse().join(" ");
+/** Today as a devotional's day title ("November 6"), the reading day turning at 4am as on the desktop. */
+export const todayTitle = () => dayTitle(today());
 
 /** A book's chapters (a devotional's days), asked once per book. */
 const titles = new Map<string, Promise<string[]>>();
@@ -55,6 +56,8 @@ export function DocView({
   onRef,
   onImage,
   onChapter,
+  noted,
+  onNote,
   reading,
   readingAt,
   sel,
@@ -87,13 +90,18 @@ export function DocView({
   onRef: (r: Ref) => void;
   onImage: (src: string) => void;
   onChapter: (c: string) => void;
+  /** Whether the journal has entries on this chapter, and what its note button does. */
+  noted: boolean;
+  onNote: () => void;
 }) {
   const [a, setA] = useState<Article | null | undefined>(undefined);
   /** Which chapter `a` is, as it's still the last one for a moment after the chapter changes. */
   const loadedFor = useRef("");
   const [list, setList] = useState<string[]>([]);
   const b = useBookmarks();
-  const mark = { doc: { module, chapter, title } };
+  /** A devotional's days are readings, a book's are chapters: the desktop's word for each. */
+  const unit = isDevotional(module) ? "reading" : "chapter";
+  const mark = { doc: { module, chapter, title, kind: isDevotional(module) ? "devotional" : "reference" } };
   const marked = b.has(mark);
   useEffect(() => {
     let live = true;
@@ -165,17 +173,25 @@ export function DocView({
         </h1>
         <button
           className={`bmk ${marked ? "on" : ""}`}
-          aria-label={marked ? "Remove the bookmark" : "Bookmark this chapter"}
+          aria-label={marked ? "Remove the bookmark" : `Bookmark this ${unit}`}
           aria-pressed={marked}
           onClick={() => b.toggle(mark)}
         >
           <Icon name="bookmark" size={22} fill={marked ? "currentColor" : undefined} />
         </button>
+        {/* Notes on the whole chapter, as the desktop's Notes tab has them: its entries, or a new one. */}
+        <button
+          className={`bmk ${noted ? "on" : ""}`}
+          aria-label={noted ? `Journal entries on this ${unit}` : `Write in the journal on this ${unit}`}
+          onClick={onNote}
+        >
+          <Icon name="note" size={22} />
+        </button>
       </div>
       {a === undefined ? (
         <p className="loading">Opening…</p>
       ) : !a ? (
-        <p className="loading">This chapter couldn't be read.</p>
+        <p className="loading">This {unit} isn’t in the book.</p>
       ) : (
         // In paragraphs, as Listen reads it, so the one being read can be marked and followed.
         <div className="prose doc" ref={body} onClick={tapWord(`${title}, ${chapter}`)}>
@@ -226,7 +242,7 @@ export function DocView({
       {next && a && (
         <button className="next" onClick={() => onChapter(next)}>
           <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="lab">Next chapter</span>
+            <span className="lab">Next {unit}</span>
             <span className="ref">{next}</span>
           </span>
           <span className="go" aria-hidden="true">

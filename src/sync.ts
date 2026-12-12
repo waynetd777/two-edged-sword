@@ -150,8 +150,11 @@ export function mergeItems(a: Items, b: Items): Items {
 
 const placeKey = (p: Place) => (p.module ? `d|${p.module}|${p.title}` : `v|${p.book}.${p.chapter}`);
 
+/** How many places Recent keeps, on both apps. */
+export const RECENT_MAX = 50;
+
 /** Two Recent lists as one: once per chapter, the latest read first. */
-export function mergeRecent(a: Place[], b: Place[], max = 50): Place[] {
+export function mergeRecent(a: Place[], b: Place[], max = RECENT_MAX): Place[] {
   const by = new Map<string, Place>();
   for (const p of [...a, ...b]) {
     const k = placeKey(p);

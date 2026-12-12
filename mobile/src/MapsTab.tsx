@@ -4,47 +4,27 @@
 import { mapHint } from "../../src/study";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useState } from "react";
-import { book, fmtRef, parseRef, Ref } from "../../src/bible";
+import { book, fmtRef, Ref } from "../../src/bible";
+import { pagePictures, Place, placeNote, placesIn, rankMaps, refInBook, refsByBook } from "../../src/places";
 import { api, Module, Offer, saved } from "./api";
 import { bookTitles } from "./DocView";
 import { downloadsBase } from "./Library";
 
-/** A marked place on a map: the circle round it, in the picture's pixels, and the verses naming it. */
-export interface Spot {
-  name: string;
-  x: number;
-  y: number;
-  r: number;
-  refs: Ref[];
-}
+/** A marked place on a map (places.ts): the circle round it, in the picture's pixels, and the verses naming it. */
+export type Spot = Place;
 
-/** One map: its picture and its places. */
+/** One map: its pictures, each with its places, and all its places together. */
 interface MapPage {
   module: string;
   title: string;
-  src: string;
-  spots: Spot[];
+  pictures: { src: string; places: Place[] }[];
+  places: Place[];
 }
 
-/** A map chapter's first picture and its image map's places, read with patterns rather than parsed:
- *  the pictures are megabytes of base64. */
+/** A map chapter's pictures and their places (places.ts pagePictures, as the desktop reads them). */
 function readMap(module: string, title: string, html: string): MapPage | null {
-  const img = html.match(/<img[^>]+src="(data:image\/[^"]+)"[^>]*>/i);
-  if (!img) return null;
-  const usemap = img[0].match(/usemap="#([^"]+)"/i)?.[1];
-  const map = usemap ? html.match(new RegExp(`<map name="${usemap}">([\\s\\S]*?)</map>`, "i"))?.[1] : undefined;
-  const spots: Spot[] = [];
-  for (const a of map?.matchAll(/<area\b[^>]*>/gi) ?? []) {
-    const at = (k: string) => a[0].match(new RegExp(`${k}="([^"]*)"`, "i"))?.[1] ?? "";
-    const c = at("coords").split(",").map(Number);
-    if (at("shape").toLowerCase() !== "circle" || c.length !== 3 || c.some(isNaN)) continue;
-    const refs = at("data-refs")
-      .split(";")
-      .map((t) => parseRef(t))
-      .filter((r): r is Ref => !!r);
-    if (refs.length) spots.push({ name: at("title") || at("alt"), x: c[0], y: c[1], r: c[2], refs });
-  }
-  return { module, title, src: img[1], spots };
+  const pictures = pagePictures(html);
+  return pictures.length ? { module, title, pictures, places: pictures.flatMap((x) => x.places) } : null;
 }
 
 /** Every map in the maps books, read once a session. */
@@ -68,11 +48,33 @@ function loadMaps(books: Module[]) {
   return allMaps;
 }
 
-const names = (r: Ref, at: { book: number; chapter: number; verse: number }) =>
-  r.book === at.book && r.chapter === at.chapter && (r.verse === at.verse || (r.verse! <= at.verse && (r.to ?? r.verse!) >= at.verse));
+/** A place's card: its name, whether its site is sure, and its verses by book, as the desktop's card has them. */
+export function PlaceVerses({ place, onGo }: { place: Place; onGo?: (r: Ref) => void }) {
+  return (
+    <>
+      <p className="label">
+        {place.name} · {placeNote(place)}
+      </p>
+      <div className="prose" style={{ fontSize: 14 }}>
+        {refsByBook(place.refs).map((rs) => (
+          <div key={rs[0].book}>
+            {rs.map((r, i) => (
+              <span key={i}>
+                {i > 0 && ", "}
+                <a className="ref" onClick={() => onGo?.(r)}>
+                  {refInBook(r, i === 0)}
+                </a>
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
 
 /** A map with rings round some of its places, in the picture's own pixels so they scale with it. */
-export function RingedMap({ page, ring, onTap }: { page: { src: string; spots: Spot[] }; ring: Spot[]; onTap?: () => void }) {
+export function RingedMap({ page, ring, onTap }: { page: { src: string }; ring: Spot[]; onTap?: () => void }) {
   const [size, setSize] = useState<[number, number] | null>(null);
   return (
     <div className="ringed" onClick={onTap}>
@@ -121,20 +123,11 @@ export function MapsTab({
     setPlace(null);
   }, [at.book, at.chapter, at.verse]);
 
-  // Maps with a place this verse names first, then this chapter's, then the ones for the book.
-  const ranked = useMemo(() => {
-    if (!maps) return [];
-    const hint = mapHint(at.book);
-    const score = (p: MapPage) =>
-      p.spots.filter((s) => s.refs.some((r) => names(r, at))).length * 100 +
-      p.spots.filter((s) => s.refs.some((r) => r.book === at.book && r.chapter === at.chapter)).length +
-      (hint.test(p.title) ? 0.5 : 0);
-    return maps
-      .map((p) => ({ p, s: score(p) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .map((x) => x.p);
-  }, [maps, at.book, at.chapter, at.verse]); // eslint-disable-line react-hooks/exhaustive-deps -- at's fields, not the object made anew each render
+  // Maps with a place this verse names first, then this chapter's, then the ones for the book (places.ts).
+  const ranked = useMemo(
+    () => (maps ? rankMaps(maps, at, mapHint(at.book)) : []),
+    [maps, at.book, at.chapter, at.verse], // eslint-disable-line react-hooks/exhaustive-deps -- at's fields, not the object made anew each render
+  );
 
   if (!books.length) return <GetMaps onChanged={onChanged} />;
   if (!maps) return <p className="empty">Opening the maps…</p>;
@@ -142,7 +135,7 @@ export function MapsTab({
   const list = all ? maps : ranked;
   const page = maps.find((p) => `${p.module}|${p.title}` === chosen) ?? ranked[0] ?? maps[0];
   if (!page) return <p className="empty">The maps book has no maps.</p>;
-  const here = page.spots.filter((s) => s.refs.some((r) => names(r, at)));
+  const here = placesIn(page.places, at);
 
   return (
     <>
@@ -163,8 +156,16 @@ export function MapsTab({
           {all ? "Fewer" : `All ${maps.length} maps`}
         </button>
       </div>
-      {!ranked.length && !all && <p className="m">No map marks a place in {book(at.book).name}; here's the first.</p>}
-      <RingedMap page={page} ring={place ? [place] : here} onTap={() => onOpen(page.src, place ? [place] : here, page.spots)} />
+      {!ranked.length && !all && <p className="m">No map is suggested for {book(at.book).name}; here's the first.</p>}
+      {/* Every picture of the map, each with its own places ringed. */}
+      {page.pictures.map((pic, i) => {
+        const ring = (place ? [place] : here).filter((s) => pic.places.includes(s));
+        return (
+          <div key={i} style={i ? { marginTop: 8 } : undefined}>
+            <RingedMap page={pic} ring={ring} onTap={() => onOpen(pic.src, ring, pic.places)} />
+          </div>
+        );
+      })}
       <p className="m" style={{ margin: "6px 0 12px" }}>
         Tap the map to zoom in, then tap a dot to see its verses.
       </p>
@@ -178,24 +179,7 @@ export function MapsTab({
           ))}
         </div>
       )}
-      {place && (
-        <>
-          <p className="label">
-            {place.name} · {place.refs.length} {place.refs.length === 1 ? "verse" : "verses"}
-          </p>
-          <div className="prose" style={{ fontSize: 14 }}>
-            {place.refs.slice(0, 80).map((r, i) => (
-              <span key={i}>
-                {i > 0 && " · "}
-                <a className="ref" onClick={() => onGo(r)}>
-                  {fmtRef(r, "short")}
-                </a>
-              </span>
-            ))}
-            {place.refs.length > 80 && <span className="m"> and {place.refs.length - 80} more</span>}
-          </div>
-        </>
-      )}
+      {place && <PlaceVerses place={place} onGo={onGo} />}
     </>
   );
 }

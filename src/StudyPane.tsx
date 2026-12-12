@@ -1,16 +1,18 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { mapHint, orderModules } from "./study";
+import { commentariesHere, commentaryShown, mapHint, nothingHere, noXrefs, orderModules, rangeLabel, short, xrefCount } from "./study";
+import { dictionariesWith, dictionaryEmpty, seeTopic, topicIndex, topicNames, Topics } from "./dictionary";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Cover, JUSTIFIED, licenceOf, SOURCE, splitCover } from "./About";
+import { Cover, JUSTIFIED, licenceOf, noDescription, SOURCE, splitCover } from "./About";
 import { api, Article, Commentary, Coverage, isMapBook, ModuleInfo, Verse } from "./api";
 import { book, BOOKS, fmtRef, mentionsPassage, Ref } from "./bible";
 import { AskPanel } from "./Ask";
 import { plainText, renderHtml, docSegments } from "./esword";
 import { Icon } from "./icons";
 import { ImageViewer } from "./ImageViewer";
-import { imagePlaces, Place, PlacePopover } from "./MapPlaces";
+import { Place, PlacePopover } from "./MapPlaces";
+import { pagePictures, rankMaps } from "./places";
 import { findRefs } from "./md";
 import { DictAt, useApp } from "./state";
 import { ClearButton, Popover, TrailButtons, useTrail, wordAt, wordHover } from "./ui";
@@ -139,48 +141,24 @@ export function useRefPreview(bible: string, side: "below" | "right" = "below") 
   };
 }
 
-// A dictionary's entry names, lower-cased to the real name; loaded once per module for "See X" links.
-const topicCache = new Map<string, Promise<Map<string, string>>>();
-/** Resolves a name to an entry of the dictionary (not `self`), once its names have loaded. */
-/** A dictionary's topics by the names a cross-reference may use ("See EKRON", "See PARABLE"): each topic's own name,
- *  then the parts of a combined one ("Ekron; Ekronite"), without a numbered or bracketed qualifier ("Absalom (1)",
- *  "Enon (Aenon)"), and singular or plural. A topic's own name always wins; else the first topic to claim a name. */
-export function topicNames(ts: string[]): Map<string, string> {
-  const m = new Map(ts.map((t) => [t.toLowerCase(), t]));
-  const add = (k: string, t: string) => k && !m.has(k) && m.set(k, t);
-  for (const t of ts)
-    for (const part of t.toLowerCase().split(/\s*;\s*/)) {
-      const bare = part.replace(/\s*\([^)]*\)\s*$/, "").trim();
-      for (const k of [part, bare]) {
-        add(k, t);
-        add(k.endsWith("s") ? k.slice(0, -1) : k + "s", t);
-      }
-    }
-  return m;
-}
+// The names "See X" may use, and their cache, are the phone's too (dictionary.ts).
+export { topicNames };
+const dictTopics: Topics = (module, prefix, limit) => api.topics("dictionary", module, prefix, limit);
 
+/** Resolves a name to an entry of the dictionary (not `self`), once its names have loaded. */
 export function useTopics(module: string | undefined, self?: string) {
   const [names, setNames] = useState<Map<string, string> | null>(null);
   useEffect(() => {
     setNames(null);
     if (!module) return;
-    let p = topicCache.get(module);
-    if (!p) {
-      p = api.topics("dictionary", module, "", 200000).then(topicNames);
-      p.catch(() => topicCache.delete(module));
-      topicCache.set(module, p);
-    }
+    const p = topicIndex(module, dictTopics);
     let live = true;
     p.then((m) => live && setNames(m)).catch(() => {});
     return () => {
       live = false;
     };
   }, [module]);
-  if (!names) return undefined;
-  return (name: string) => {
-    const t = names.get(name.toLowerCase());
-    return t && t !== self ? t : undefined;
-  };
+  return names ? seeTopic(names, self) : undefined;
 }
 
 /** Questions that suit the passage: its kind of writing, who is speaking, whether a verse or a chapter is in view. */
@@ -207,21 +185,8 @@ function bibleSuggestions(r: Ref, verses: Verse[]): string[] {
   return Array.from(new Set(out)).slice(0, 4);
 }
 
-/** A commentary's name, short enough for a chip: "Barnes", "JFB", "Pulpit". */
-export function short(c: { abbrev: string; title: string }): string {
-  const a = c.abbrev.replace(/^(Albert|Adam|John|Matthew|Joseph|C\. ?I\.|F\. ?B\.) /, "");
-  if (a === "Jamieson-Fausset-Brown") return "JFB";
-  return a.length > 18 ? a.split(/[\s-]/)[0] : a;
-}
-
-/** A commentary note's span, as a chip shows it: "3–5", or "2:3–5" outside chapter `ch`; nothing for one verse. */
-export function rangeLabel(r: [number, number, number, number], ch: number) {
-  const [cb, vb, ce, ve] = r;
-  if (cb === ce && vb === ve) return "";
-  if (cb === ce) return `${cb === ch ? "" : cb + ":"}${vb}–${ve}`;
-  return `${cb}:${vb}–${ce}:${ve}`;
-}
-
+// How a commentary is named on a chip, and its note's span, are the phone's too (study.ts).
+export { rangeLabel, short };
 export { orderModules };
 
 export function StudyPane(p: Props) {
@@ -279,7 +244,7 @@ export function StudyPane(p: Props) {
         <DictionaryTab dict={p.dict} setDict={p.setDict} onWord={p.onWord && ((w, rect, where) => p.onWord!(w, rect, vref, where))} />
       )}
       {p.tab === "notes" && <NotesTab vref={vref} selRef={p.selRef} />}
-      {p.tab === "maps" && <MapsTab bookN={p.book} />}
+      {p.tab === "maps" && <MapsTab bookN={p.book} chapter={p.chapter} verse={p.verse} />}
       {p.tab === "about" && <AboutTab m={app.mod("bible", app.settings.bible)} what="Bible" />}
       {p.tab === "ask" && (
         <AskPanel
@@ -346,7 +311,7 @@ export function AboutTab({ m, what }: { m: ModuleInfo | undefined; what: string 
           })}
         </div>
       ) : (
-        <div className="hint">This {what} has no description.</div>
+        <div className="hint">{noDescription(what)}</div>
       )}
       {preview}
     </div>
@@ -382,15 +347,11 @@ function CommentaryTab(p: Props & { vref: Ref }) {
       dead = true;
     };
   }, [at.book, at.chapter, at.verse]);
-  const list = useMemo(
-    () =>
-      orderModules(
-        cov.filter((c) => !app.xrefs.includes(c.id) && c.range),
-        app.settings.commentaryOrder,
-      ),
+  const { list, others } = useMemo(
+    () => commentariesHere(cov, app.xrefs, app.settings.commentaryOrder),
     [cov, app.xrefs, app.settings.commentaryOrder],
   );
-  const current = (p.commentary && list.find((c) => c.id === p.commentary)) || list[0];
+  const current = commentaryShown(list, p.commentary);
   useEffect(() => {
     if (!current) {
       setData(null);
@@ -424,7 +385,6 @@ function CommentaryTab(p: Props & { vref: Ref }) {
     app.open({ book: r.book, chapter: r.chapter, verse: r.verse, to: r.to });
   };
   const html = intro === "chapter" ? data?.chapter : intro === "book" ? data?.book : data?.verse.map((e) => e.html).join("");
-  const others = cov.filter((c) => !app.xrefs.includes(c.id) && !c.range);
   return (
     <>
       <div style={{ display: "flex", gap: 6, padding: "10px 18px 0", flexWrap: "wrap" }}>
@@ -445,7 +405,7 @@ function CommentaryTab(p: Props & { vref: Ref }) {
         ))}
         {others.length > 0 && (
           <span className="n" style={{ alignSelf: "center" }} title={others.map((o) => o.title).join(", ")}>
-            {others.length} with nothing here
+            {nothingHere(others.length)}
           </span>
         )}
       </div>
@@ -574,7 +534,7 @@ function CrossRefs({
     };
   }, [cur?.id, vref.book, vref.chapter, vref.verse]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null;
-  const count = (html?.match(/<ref>/g) || []).length;
+  const count = xrefCount(html);
   return (
     <section
       aria-label="Cross-references"
@@ -635,7 +595,7 @@ function CrossRefs({
             {renderHtml(html, { onRef: onOpen, onRefHover })}
           </div>
         ) : (
-          <div className="n">None in {cur.title} for this verse.</div>
+          <div className="n">{noXrefs(cur.title)}</div>
         ))}
     </section>
   );
@@ -741,15 +701,12 @@ export function DictionaryTab({
     let dead = false;
     const t = window.setTimeout(
       () =>
-        Promise.all(
-          dicts.map((d) =>
-            api.topics("dictionary", d.id, w, 1).then(
-              (ts) => ts.length > 0,
-              () => false,
-            ),
-          ),
+        dictionariesWith(
+          dicts.map((d) => d.id),
+          w,
+          dictTopics,
         ).then((has) => {
-          if (!dead) setHits(new Set(dicts.filter((_, i) => has[i]).map((d) => d.id)));
+          if (!dead) setHits(has);
         }),
       // A search in every dictionary: once typing pauses, not on each key.
       300,
@@ -833,7 +790,7 @@ export function DictionaryTab({
         ))}
         {others.length > 0 && (
           <span className="n" style={{ alignSelf: "center" }} title={others.map((o) => o.title).join(", ")}>
-            {others.length} with nothing here
+            {nothingHere(others.length)}
           </span>
         )}
       </div>
@@ -870,7 +827,7 @@ export function DictionaryTab({
             </div>
           </>
         ) : (
-          <div className="empty">Click a word in the text, or type one above.</div>
+          <div className="empty">{dictionaryEmpty("Click")}</div>
         )}
       </div>
       {preview}
@@ -939,7 +896,21 @@ function NotesTab({ vref, selRef }: { vref: Ref; selRef: Ref | null }) {
   );
 }
 
-function MapsTab({ bookN }: { bookN: number }) {
+// Each map's places, read once a session, to find the maps a verse's places are on. Only the places are kept:
+// the pictures are megabytes.
+const mapPlaces = new Map<string, Promise<Place[]>>();
+function placesOfMap(module: string, title: string): Promise<Place[]> {
+  const key = `${module}|${title}`;
+  let p = mapPlaces.get(key);
+  if (!p) {
+    p = api.article("reference", module, title).then((a) => (a ? pagePictures(a.html).flatMap((x) => x.places) : []));
+    p.catch(() => mapPlaces.delete(key));
+    mapPlaces.set(key, p);
+  }
+  return p;
+}
+
+function MapsTab({ bookN, chapter, verse }: { bookN: number; chapter: number; verse: number }) {
   const app = useApp();
   const refs = (app.lib?.modules ?? []).filter(isMapBook);
   const [all, setAll] = useState<{ module: ModuleInfo; title: string }[]>([]);
@@ -976,8 +947,34 @@ function MapsTab({ bookN }: { bookN: number }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.lib]);
-  const hint = mapHint(bookN);
-  const suggested = all.filter((x) => /map|atlas/i.test(x.module.title) && hint.test(x.title));
+  // The maps' places, one map after another so the rest of the app isn't held up; until they are all read
+  // the maps are suggested by their titles alone.
+  const [places, setPlaces] = useState<Map<string, Place[]>>(new Map());
+  const maps = useMemo(() => all.filter((x) => /map|atlas/i.test(x.module.title)), [all]);
+  useEffect(() => {
+    let dead = false;
+    (async () => {
+      const found = new Map<string, Place[]>();
+      for (const x of maps) {
+        if (dead) return;
+        found.set(`${x.module.id}|${x.title}`, await placesOfMap(x.module.id, x.title).catch(() => []));
+      }
+      if (!dead && found.size) setPlaces(found);
+    })();
+    return () => {
+      dead = true;
+    };
+  }, [maps]);
+  // Maps marking a place this verse names first, then its chapter's, then those for the book (places.ts).
+  const suggested = useMemo(
+    () =>
+      rankMaps(
+        maps.map((x) => ({ ...x, places: places.get(`${x.module.id}|${x.title}`) ?? [] })),
+        { book: bookN, chapter, verse },
+        mapHint(bookN),
+      ),
+    [maps, places, bookN, chapter, verse],
+  );
   const chosen = cur ?? (suggested[0] ? { module: suggested[0].module.id, title: suggested[0].title } : null);
   useEffect(() => {
     if (!chosen) {
@@ -1000,22 +997,15 @@ function MapsTab({ bookN }: { bookN: number }) {
       dead = true;
     };
   }, [chosen?.module, chosen?.title]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The map's pictures, for the viewer's ← and → when a map has more than one.
-  const mapImages = useMemo(() => (art ? Array.from(art.html.matchAll(/<img[^>]+src="(data:image\/[^"]+)"/gi), (m) => m[1]) : []), [art]);
-  // Each picture's places, for the full-screen viewer.
-  const mapPlaces = useMemo(() => {
-    if (!art) return [];
-    const doc = new DOMParser().parseFromString(art.html, "text/html");
-    return Array.from(doc.querySelectorAll("img"))
-      .filter((im) => (im.getAttribute("src") || "").startsWith("data:image/"))
-      .map(imagePlaces);
-  }, [art]);
+  // The map's pictures, for the viewer's ← and → when a map has more than one, and each picture's places.
+  const pictures = useMemo(() => (art ? pagePictures(art.html) : []), [art]);
+  const mapImages = useMemo(() => pictures.map((x) => x.src), [pictures]);
   if (!refs.length) return <div className="empty">No maps in your library.</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flexGrow: 1 }}>
       <div style={{ padding: "12px 18px 0", display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span className="label">Maps for {book(bookN).name}</span>
+          <span className="label">Maps for {fmtRef({ book: bookN, chapter, verse })}</span>
           <a style={{ marginLeft: "auto", fontSize: 12 }} onClick={(e) => setShowAll(e.currentTarget.getBoundingClientRect())}>
             All {all.length} maps and charts
           </a>
@@ -1032,7 +1022,7 @@ function MapsTab({ bookN }: { bookN: number }) {
               <span className="n">{x.module.abbrev.replace(/ Maps?$/, "")}</span>
             </button>
           ))}
-          {!suggested.length && <span className="n">No map is suggested for this book. Choose from all maps.</span>}
+          {!suggested.length && <span className="n">No map is suggested for this verse. Choose from all maps.</span>}
         </div>
       </div>
       <div
@@ -1065,7 +1055,7 @@ function MapsTab({ bookN }: { bookN: number }) {
           images={mapImages}
           start={Math.max(0, mapImages.indexOf(full))}
           onClose={() => setFull(null)}
-          places={mapPlaces}
+          places={pictures.map((x) => x.places)}
           onRef={openRef}
           onRefHover={onRefHover}
         />

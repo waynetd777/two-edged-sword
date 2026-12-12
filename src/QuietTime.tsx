@@ -11,7 +11,6 @@
 // closing verse is chosen to wrap up the day (closing.ts); a favourite passage is read every day; Be
 // still is a timed pause ending with a bell.
 
-import { chime } from "./chime";
 import { useEffect, useRef, useState } from "react";
 import { Working } from "./Ask";
 import { api, isReadOnly, MusicState } from "./api";
@@ -32,10 +31,18 @@ import {
   tickPart,
   today as startOfToday,
   todayIfOngoing,
+  partKeys,
   partLabel,
   planSteps,
+  mmss,
+  readingPartsByStep,
+  readTime,
+  withPartKeys,
+  WORDS,
   ymd,
 } from "./plans";
+import { useStill } from "./still";
+import { useReadingDay } from "./readingDay";
 import type { DayPicks } from "./sync";
 import { checkMusic, playingOurs, useMusicState } from "./music";
 import { usePlayer } from "./speech";
@@ -52,8 +59,6 @@ import { prayingNow } from "./prayer";
 
 const FIRST_DELAY = 900; // let the first part's screen open before reading starts
 const NEXT_DELAY = 2000;
-/** Seconds to read a card before what follows starts: about three words a second, 8 to 40. */
-const readTime = (text: string) => Math.min(40, Math.max(8, Math.round(text.split(/\s+/).filter(Boolean).length / 3) + 3));
 
 /** Today's Quiet time from the plan's steps (planSteps), in their order: a Reading step as its parts one
  *  chapter at a time, a devotional's reading, songs, prayer, the closing verse, a favourite passage, a
@@ -73,21 +78,18 @@ function quietSteps(
   const chapters = (p: Part): QuietStep[] => {
     const out: QuietStep[] = [];
     const last = p.c2 ?? p.c;
+    // One tick for each chapter, under the keys every app uses (plans.ts partKeys).
+    const ks = partKeys(p);
     for (let c = p.c; c <= last; c++) {
       const whole = p.c === last && p.v ? { v: p.v, v2: p.v2 } : {};
       const label = `${psalmLabel(book(p.b).name)} ${c}${whole.v ? `:${whole.v}${whole.v2 ? `–${whole.v2}` : ""}` : ""}`;
-      out.push({ key: `${p.b}.${c}`, label, kind: "bible", bible: plan.bible, b: p.b, c, ...whole });
+      out.push({ key: ks[c - p.c], label, kind: "bible", bible: plan.bible, b: p.b, c, ...whole });
     }
     return out;
   };
-  // Which parts each Reading step reads: its own, or (with none) all that no other step has.
-  const claimed = new Set(plan_.flatMap((x) => (x.kind === "reading" && x.part !== undefined ? [x.part] : [])));
-  const given = new Set<number>();
-  const partsOf = (x: { part?: number }) => {
-    const ix = x.part !== undefined ? [x.part] : parts.map((_, i) => i).filter((i) => !claimed.has(i));
-    return ix.filter((i) => i < parts.length && !given.has(i) && given.add(i));
-  };
-  const lastReading = plan_.map((x) => x.kind).lastIndexOf("reading");
+  // Which parts each Reading step reads: its own, or (with none) all that no other step has; the
+  // rest of the day after the last Reading step.
+  const reads = readingPartsByStep(plan_, parts.length);
   const steps: QuietStep[] = [];
   const keys = new Set<string>();
   // Each part's key once: the first of a kind keeps the name older days were ticked under.
@@ -99,9 +101,7 @@ function quietSteps(
   };
   plan_.forEach((x, i) => {
     if (x.kind === "reading") {
-      for (const p of partsOf(x)) chapters(parts[p]).forEach(push);
-      // The rest of the day after the last Reading step.
-      if (i === lastReading) parts.forEach((p, k) => !given.has(k) && given.add(k) && chapters(p).forEach(push));
+      for (const p of reads.byStep[i]) chapters(parts[p]).forEach(push);
     } else if (x.kind === "devotional") {
       const o = online.find((y) => y.id === x.devotional);
       if (o) push({ key: key(o.id, x.id), label: o.title, kind: "online", id: o.id, url: o.url(day), window: o.window });
@@ -131,7 +131,7 @@ function quietSteps(
     } else if (x.kind === "still") push({ key: key("still", x.id), label: "Be still", kind: "still", minutes: x.minutes });
   });
   // No Reading step: the day's reading comes last.
-  if (lastReading < 0) parts.forEach((p) => chapters(p).forEach(push));
+  for (const p of reads.rest) chapters(parts[p]).forEach(push);
   return steps.some((x) => x.kind === "bible" && !x.every) ? steps : [];
 }
 
@@ -223,11 +223,7 @@ function keepToday(app: ReturnType<typeof useApp>, k: string, v: DayPicks) {
 export function useWorshipAhead() {
   const app = useApp();
   // The reading day, so an app left open overnight chooses the new day's when it starts (4am).
-  const [day, setDay] = useState(() => ymd(startOfToday()));
-  useEffect(() => {
-    const t = window.setInterval(() => setDay(ymd(startOfToday())), 60_000);
-    return () => window.clearInterval(t);
-  }, []);
+  const day = useReadingDay();
   const plan = current(app.plans);
   const t = todayIfOngoing(plan);
   const done = !!plan && readOn(plan, startOfToday());
@@ -262,7 +258,8 @@ export function useStartQuietTime() {
     }
     // Start at the first part not yet read today.
     const dayKey = progressKey(plan, day);
-    const done = doneToday(plan, dayKey);
+    // A part ticked by a phone from before the keys were shared counts as read too.
+    const done = withPartKeys(doneToday(plan, dayKey), parts);
     const i = Math.max(
       0,
       steps.findIndex((s) => !done.includes(s.key)),
@@ -297,7 +294,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
     if (j >= s.steps.length) {
       window.clearTimeout(timer.current);
       app.setSession(null);
-      app.toast(s.preview ? "Preview done · nothing was marked" : "Quiet time done");
+      app.toast(s.preview ? "Preview done · nothing was marked" : WORDS.done);
       return;
     }
     app.setSession((x) => (x ? { ...x, i: j } : x));
@@ -692,7 +689,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
             {s.preview ? "Preview" : "Quiet time"}
             {s.audio && <Icon name="speaker" size={12} style={{ marginLeft: 6, verticalAlign: -2 }} />}
           </span>
-          <span style={{ display: "flex", gap: 4 }} aria-label={`Part ${s.i + 1} of ${s.steps.length}`}>
+          <span style={{ display: "flex", gap: 4 }} aria-label={WORDS.partOf(s.i + 1, s.steps.length)}>
             {s.steps.map((x, k) => (
               <button
                 key={x.key + k}
@@ -729,8 +726,8 @@ export function QuietTime({ focus }: { focus: boolean }) {
           <button
             className="ibtn"
             type="button"
-            aria-label="Previous part"
-            title="Previous part (F7)"
+            aria-label={WORDS.previous}
+            title={`${WORDS.previous} (F7)`}
             disabled={s.i === 0}
             onClick={() => go(-1)}
           >
@@ -739,23 +736,23 @@ export function QuietTime({ focus }: { focus: boolean }) {
           <button
             className="btn primary small"
             type="button"
-            title={next ? `Go on to ${next.label} (F9)` : "Finish today's quiet time (F9)"}
+            title={next ? `Go on to ${next.label} (F9)` : "Finish today's Quiet time (F9)"}
             onClick={() => go(1)}
             style={{ whiteSpace: "nowrap" }}
           >
             {next ? (
               <>
-                Next: {next.label}
+                {WORDS.next(next.label)}
                 <Icon name="fwd" size={13} />
               </>
             ) : (
               <>
                 <Icon name="check" size={13} />
-                Finish
+                {WORDS.finish}
               </>
             )}
           </button>
-          <button className="ibtn" type="button" aria-label="End quiet time" title="End quiet time" onClick={end}>
+          <button className="ibtn" type="button" aria-label={WORDS.end} title={WORDS.end} onClick={end}>
             <Icon name="x" />
           </button>
         </div>
@@ -825,18 +822,7 @@ export function QuietTime({ focus }: { focus: boolean }) {
 
 /** The Be still part: a quiet pause, its time counting down, a bell at the end, then on. */
 function StillCard({ minutes, onDone }: { minutes: number; onDone: () => void }) {
-  const [left, setLeft] = useState(minutes * 60);
-  const [paused, setPaused] = useState(false);
-  useEffect(() => {
-    if (paused) return;
-    if (left <= 0) {
-      chime();
-      const t = window.setTimeout(onDone, 2500);
-      return () => window.clearTimeout(t);
-    }
-    const t = window.setTimeout(() => setLeft((n) => n - 1), 1000);
-    return () => window.clearTimeout(t);
-  }, [left, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { left, paused, toggle } = useStill(minutes, onDone);
   return (
     <div
       className="card"
@@ -855,10 +841,10 @@ function StillCard({ minutes, onDone }: { minutes: number; onDone: () => void })
     >
       <span className="label">Be still</span>
       <div style={{ font: "500 44px/1 var(--display)", fontVariantNumeric: "tabular-nums" }} aria-live="off">
-        {mmss(Math.max(0, left))}
+        {mmss(left)}
       </div>
       <div style={{ font: "italic 17px/1.4 var(--serif)", color: "var(--muted)" }}>Be still, and know that I am God. Psalm 46:10</div>
-      <button className="btn small" type="button" onClick={() => setPaused((p) => !p)} disabled={left <= 0}>
+      <button className="btn small" type="button" onClick={toggle} disabled={left <= 0}>
         {paused ? <Play size={11} /> : <Pause size={11} />}
         {paused ? "Carry on" : "Pause"}
       </button>
@@ -904,7 +890,7 @@ function WorshipNow({
         {now?.ours ? (
           <>
             {k >= 0 ? `${k + 1} of ${step.picked.length} · ` : ""}
-            {now.name} — {now.artist}
+            {WORDS.song(now.name, now.artist)}
           </>
         ) : (
           "Starting…"
@@ -945,8 +931,6 @@ function WorshipNow({
     </>
   );
 }
-
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 /** How far through the song Music is: asked every second, counted on here in between. */
 function SongProgress({ now }: { now: MusicState }) {
@@ -1095,7 +1079,7 @@ function ClosingCard({
       )}
       {readIn !== null && readIn > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="n">Read aloud in {readIn}s</span>
+          <span className="n">{WORDS.readIn(readIn)}</span>
           <button className="btn small" type="button" onClick={onReadNow}>
             <Icon name="speaker" size={12} />
             Read now

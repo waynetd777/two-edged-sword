@@ -699,23 +699,6 @@ export function alignStrongs(plainTokens: Token[], strongTokens: Token[]): Token
 }
 
 /** A word reduced to a dictionary headword: "loved" → ["loved", "love"]. */
-/** The Strong's numbers the KJV most often translates an English word from (its two commonest), for a
- *  word with no number of its own: each headword it could be looked up under in turn, until one is
- *  found. `find` looks a headword up in a Strong's Bible. Every app guesses this way. */
-export async function guessStrongs(word: string, find: (headword: string) => Promise<{ num: string; count: number }[]>): Promise<string[]> {
-  if (word.length < 3) return [];
-  for (const h of headwords(word)) {
-    const ns = await find(h).catch(() => []);
-    if (ns.length)
-      return ns
-        .slice()
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 2)
-        .map((n) => n.num);
-  }
-  return [];
-}
-
 export function headwords(word: string): string[] {
   const w = word
     .toLowerCase()

@@ -6,8 +6,6 @@
 // stays readable: "Dispensational Truth (Clarence Larkin) › The Jews ¶4", or "¶4–6", or without a
 // ¶ for the whole chapter.
 
-import type { ModuleInfo } from "./api";
-
 interface DocLink {
   book: string;
   chapter: string;
@@ -15,9 +13,12 @@ interface DocLink {
   to?: number;
 }
 
+/** A paragraph or a run of them as every screen writes it: "¶4", "¶4–6". */
+export const paraName = (from: number, to?: number) => `¶${from}${to && to !== from ? `–${to}` : ""}`;
+
 export function docLabel(bookTitle: string, chapter: string, from?: number, to?: number): string {
   if (!from) return `${bookTitle} › ${chapter}`;
-  return `${bookTitle} › ${chapter} ¶${from}${to && to !== from ? `–${to}` : ""}`;
+  return `${bookTitle} › ${chapter} ${paraName(from, to)}`;
 }
 
 export function parseDocLabel(s: string): DocLink | null {
@@ -26,8 +27,8 @@ export function parseDocLabel(s: string): DocLink | null {
   return { book: m[1], chapter: m[2], from: m[3] ? +m[3] : undefined, to: m[4] ? +m[4] : m[3] ? +m[3] : undefined };
 }
 
-/** The reference book or devotional a label names, by its title. */
-export const docModule = (l: DocLink, modules: ModuleInfo[]) =>
+/** The reference book or devotional a label names, by its title (among the desktop's modules or the phone's). */
+export const docModule = <M extends { kind: string; title: string }>(l: DocLink, modules: M[]) =>
   modules.find((m) => (m.kind === "reference" || m.kind === "devotional") && m.title === l.book);
 
 /** Key in the highlights store for a paragraph (verses use "book.chapter.verse"). */

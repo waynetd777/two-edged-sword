@@ -1,86 +1,36 @@
 /* Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
    SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root. */
 
-/* The desktop app's colours (src/styles.css), light and dark. */
+@import "../../src/theme.css";
+
+/* The colours shared with the desktop app are in src/theme.css; these are the phone's own. */
 :root {
-  --bg: #f6f8fa;
-  --panel: #ffffff;
-  --border: #d0d7de;
   --line: #e4e8ec;
-  --text: #1f2328;
-  --muted: #59636e;
-  --accent: #0969da;
-  --onaccent: #ffffff;
-  --accentsoft: #ddf4ff;
-  --ring: #80ccff;
   /* Solid fills under white text or a white knob: --ring is too pale for that in light. */
   --fill: #0969da;
   --dangerfill: #cf222e;
-  --bar: #eef1f4;
-  --scrim: rgba(31, 35, 40, 0.34);
-  --red: #cf222e;
-  --amber: #bf8700;
-  --green: #1a7f37;
+  /* The desktop's names for these are --sidebar and --good (theme.css). */
+  --bar: var(--sidebar);
+  --green: var(--good);
   --disabled: #b7bcc2;
-  --pdbg: #dafbe1;
-  --pdfg: #1a7f37;
-  --pubg: #fff8c5;
-  --pufg: #7d4e00;
   --read: "Atkinson Hyperlegible Next Variable", -apple-system, sans-serif;
-  --orig: "EB Garamond", Garamond, Georgia, serif;
   --read-size: 19px;
   --top: env(safe-area-inset-top);
   --bottom: env(safe-area-inset-bottom);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d1117;
-    --panel: #161b22;
-    --border: #30363d;
     --line: #21262d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --accent: #58a6ff;
-    --onaccent: #0d1117;
-    --accentsoft: #132339;
-    --ring: #1f6feb;
     --fill: #1f6feb;
     --dangerfill: #da3633;
-    --bar: #010409;
-    --scrim: rgba(1, 4, 9, 0.6);
-    --red: #ff7b72;
-    --amber: #d29922;
-    --green: #3fb950;
     --disabled: #5f666f;
-    --pdbg: #12261e;
-    --pdfg: #7ee787;
-    --pubg: #2b2111;
-    --pufg: #e3b341;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0d1117;
-  --panel: #161b22;
-  --border: #30363d;
   --line: #21262d;
-  --text: #e6edf3;
-  --muted: #8b949e;
-  --accent: #58a6ff;
-  --onaccent: #0d1117;
-  --accentsoft: #132339;
-  --ring: #1f6feb;
   --fill: #1f6feb;
   --dangerfill: #da3633;
-  --bar: #010409;
-  --scrim: rgba(1, 4, 9, 0.6);
-  --red: #ff7b72;
-  --amber: #d29922;
-  --green: #3fb950;
   --disabled: #5f666f;
-  --pdbg: #12261e;
-  --pdfg: #7ee787;
-  --pubg: #2b2111;
-  --pufg: #e3b341;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -720,6 +670,33 @@ a:focus-visible,
   color: var(--accent);
   font-weight: 600;
 }
+/* The Apocrypha, in a Bible that has it: marked yellow as the desktop's picker marks it. */
+.grid button.apo {
+  background: var(--pubg);
+  color: var(--pufg);
+}
+/* A heading within a card's list (the Library's Cross-references, Lexicons, Maps and timelines). */
+.label.sub {
+  margin: 0;
+  padding: 12px 14px 2px;
+}
+/* A "see on" note followed in a commentary: where it is, and the way back to the verse. */
+.away {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accentsoft);
+  font-size: 13px;
+}
+.away span {
+  flex: 1;
+}
+.label.apo {
+  color: var(--pufg);
+}
 
 /* ---------- a tapped word ---------- */
 .w.on {
@@ -820,6 +797,17 @@ a:focus-visible,
   display: flex;
   gap: 8px;
   margin-top: 14px;
+}
+/* The word sheet's second row of buttons (Search, Dictionary). */
+.actions.more {
+  margin-top: 8px;
+}
+/* "KJV translates it …" under a word's entry: the tapped word's own rendering stands out. */
+.renderings b {
+  font-weight: 600;
+}
+.renderings b.on {
+  color: var(--text);
 }
 .primary {
   flex: 1;
@@ -935,6 +923,15 @@ input[type="search"]::-webkit-search-cancel-button {
   font-size: 15px;
   color: var(--muted);
 }
+/* One part of what a search found (a Bible, a commentary, a book…), and the line under a list cut short. */
+.results .found {
+  margin-bottom: 18px;
+}
+.results .more {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
 mark {
   background: #f4ebb8;
   color: inherit;
@@ -960,7 +957,10 @@ mark {
 .cmpbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  /* Its switches go onto a second line where a phone hasn't room for both. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 14px;
   margin: -6px 0 12px;
 }
 .link {
@@ -1035,6 +1035,15 @@ mark {
 .card .abbr.base {
   color: var(--accent);
 }
+/* Which Bible a card's differences are from, and "Same as" under one that reads as it does. */
+.card .abbr .vs {
+  font-weight: 400;
+}
+.card .same {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
 .ctext {
   margin: 0;
   font-size: 17px;
@@ -1092,6 +1101,32 @@ mark {
 .orig.small {
   font-size: 22px;
   min-width: 64px;
+}
+/* Word Study's Related words: the word, then two lines of its definition. */
+.row.related {
+  align-items: flex-start;
+  padding: 10px 14px;
+  text-align: left;
+}
+.row.related .grow {
+  min-width: 0;
+}
+.row.related .orig.small {
+  min-width: 0;
+}
+.row.related .gloss {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+/* How often the KJV translates a word from each, in the list for an English word. */
+.row .count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .counts {
   display: flex;
@@ -1835,7 +1870,8 @@ input[type="range"] {
 .help details + details {
   border-top: 1px solid var(--line);
 }
-.help .prose ul {
+.help .prose ul,
+.help .prose ol {
   padding-left: 20px;
   margin: 6px 0;
 }
@@ -1861,53 +1897,9 @@ input[type="range"] {
   background: var(--bar);
 }
 
-/* Verse highlights (highlights.ts), the desktop's colours, synced with it. */
-:root {
-  --hl-red: #f6d6d2;
-  --hl-orange: #f8e2c8;
-  --hl-yellow: #f4ebb8;
-  --hl-green: #dcead9;
-  --hl-blue: #d8e6f5;
-  --hl-purple: #e6dcf4;
-  --hl-teal: #d4ece8;
-  --hl-grey: #d9dee6;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --hl-red: #49211f;
-    --hl-orange: #47301a;
-    --hl-yellow: #3f3914;
-    --hl-green: #1b3524;
-    --hl-blue: #172f4a;
-    --hl-purple: #2f2548;
-    --hl-teal: #133834;
-    --hl-grey: #323a45;
-  }
-}
-:root[data-theme="dark"] {
-  --hl-red: #49211f;
-  --hl-orange: #47301a;
-  --hl-yellow: #3f3914;
-  --hl-green: #1b3524;
-  --hl-blue: #172f4a;
-  --hl-purple: #2f2548;
-  --hl-teal: #133834;
-  --hl-grey: #323a45;
-}
 /* A highlighted verse, drawn like a highlighter pen in its dot's colour (HL_DOT), as the desktop's: a
    band over the lower part of each line, slanted chisel ends, the ink heavier where the stroke starts.
    A verse per line has it on its words (.vt), so each wrapped line is its own stroke. */
-:root {
-  --hl-mix: 25%;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --hl-mix: 22%;
-  }
-}
-:root[data-theme="dark"] {
-  --hl-mix: 22%;
-}
 .v.hl > .vt,
 .pv.hl,
 .dpara.hl > .dtext > .pen {
@@ -2096,19 +2088,7 @@ input.field {
   text-align: start;
 }
 
-/* Red letters in a highlighted verse: a deeper red (a lighter one on dark), so they stand out from the
-   highlighter's ink, the warm colours especially. */
-:root {
-  --red-on-hl: #9a0b1f;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --red-on-hl: #ffb0a9;
-  }
-}
-:root[data-theme="dark"] {
-  --red-on-hl: #ffb0a9;
-}
+/* Red letters in a highlighted verse: a deeper red (--red-on-hl, src/theme.css). */
 .v.hl .red,
 .pv.hl .red,
 .dpara.hl .red {
@@ -2262,6 +2242,51 @@ h2.jtitle {
 .jtag {
   font-size: 13px;
   color: var(--muted);
+}
+/* A tag while the entry is edited: a chip, tapped to take it off. */
+button.jtag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: none;
+}
+button.jtag .x {
+  font-size: 12px;
+  opacity: 0.7;
+}
+/* The formatting buttons over the text, kept in view while it scrolls. */
+.jbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 4px 0;
+  background: var(--panel);
+}
+.jbar button {
+  width: 44px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-size: 16px;
+}
+/* An open entry's date, over its title. */
+.jdate {
+  margin: 0;
+}
+/* A month of the list: its heading, then its entries. */
+.jmonth + .jmonth {
+  margin-top: 16px;
+}
+.jmonth > .label {
+  margin: 0 4px 6px;
 }
 .jadd {
   display: inline-flex;
@@ -2437,22 +2462,11 @@ h2.jtitle {
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--bg);
 }
-.syncdot.sync-amber,
-.syncnote.sync-amber::before {
+.syncdot.sync-amber {
   background: var(--amber);
 }
-.syncdot.sync-red,
-.syncnote.sync-red::before {
+.syncdot.sync-red {
   background: var(--red);
-}
-.syncnote::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 7px;
-  border-radius: 50%;
-  vertical-align: 1px;
 }
 
 /* ---------- the menu (Menu.tsx): ☰ in every top bar, the screens in the desktop sidebar's order ---------- */
@@ -2506,9 +2520,10 @@ h2.jtitle {
   font-size: 17px;
   text-align: left;
 }
+/* The selected screen, as the desktop's sidebar has it. */
 .menu .item.on {
-  background: var(--accentsoft);
-  color: var(--accent);
+  background: var(--navon-bg);
+  color: var(--navon-fg);
   font-weight: 600;
 }
 .menu svg.i {
@@ -2573,66 +2588,12 @@ h2.jtitle {
   font-size: 14px;
 }
 
-/* The desktop's logo (src/styles.css .wordmark): the sword on its navy plate, gold in dark, silver in light. */
+/* The desktop's logo: its colours are in src/theme.css. */
 .wordmark {
   width: 100%;
   height: auto;
   display: block;
   overflow: visible;
-  --wm-bg: #0b1f3a;
-  --wm-disc: #26354a;
-  --wm-1: #ffffff;
-  --wm-2: #d4dbe3;
-  --wm-3: #6b7784;
-  --wm-4: #eef1f5;
-  --wm-5: #9aa5b1;
-  --wm-edge: #3a434e;
-  --wm-shadow: rgba(0, 0, 0, 0.7);
-}
-.wordmark .medal {
-  --sw-light: #f3f6f9;
-  --sw-dark: #a9b4c0;
-  --sw-fuller: #66727f;
-  --sw-gold: #c9d1da;
-  --sw-grip: #4a5563;
-  --sw-wrap: #6d7987;
-  --sw-pin: #8b96a2;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .wordmark {
-    --wm-1: #fff6d8;
-    --wm-2: #efcb76;
-    --wm-3: #8f631c;
-    --wm-4: #f7dc95;
-    --wm-5: #b5832b;
-    --wm-edge: #6b4a17;
-  }
-  :root:not([data-theme="light"]) .wordmark .medal {
-    --sw-light: #efd9a4;
-    --sw-dark: #c6974a;
-    --sw-fuller: #8a6630;
-    --sw-gold: #d8b160;
-    --sw-grip: #6e4526;
-    --sw-wrap: #8e5d35;
-    --sw-pin: #b48a3e;
-  }
-}
-:root[data-theme="dark"] .wordmark {
-  --wm-1: #fff6d8;
-  --wm-2: #efcb76;
-  --wm-3: #8f631c;
-  --wm-4: #f7dc95;
-  --wm-5: #b5832b;
-  --wm-edge: #6b4a17;
-}
-:root[data-theme="dark"] .wordmark .medal {
-  --sw-light: #efd9a4;
-  --sw-dark: #c6974a;
-  --sw-fuller: #8a6630;
-  --sw-gold: #d8b160;
-  --sw-grip: #6e4526;
-  --sw-wrap: #8e5d35;
-  --sw-pin: #b48a3e;
 }
 
 /* ---------- KJV History (KjvHistory.tsx): the desktop's cards and chips (src/styles.css .ks-*), as a list ---------- */
@@ -3121,6 +3082,26 @@ h2.jtitle {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A Worship or Closing verse step with no Reading step to choose from. */
+.qstep-text span.warn,
+.qsheet-note.warn {
+  color: var(--pufg);
+}
+.qsheet-note.warn {
+  margin-top: 8px;
+}
+/* About how long the step takes; under the list, the whole of Quiet time. */
+.qstep-min {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.qsteps-total {
+  margin: 8px 4px 0;
+  text-align: right;
+}
+.qsteps-total b {
+  color: var(--text);
+}
 .qstep-del {
   flex: none;
   width: 40px;
@@ -3333,6 +3314,10 @@ h2.jtitle {
 .closing-card p {
   margin: 0;
   font: 400 15px/1.55 var(--read);
+}
+/* Why the blessing closes instead, under the summary. */
+.closing-card p.m {
+  font-size: 13px;
 }
 .closing-start {
   display: flex;

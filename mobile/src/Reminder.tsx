@@ -4,19 +4,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { save, saved } from "./api";
-import { addDays, current, psalmLabel, readOn, today, todayFor } from "./plansShared";
-import { plansStore } from "./plansStore";
+import { addDays, current, psalmLabel, readOn, REMINDER, today, todayIfOngoing } from "./plansShared";
+import { plansStore, usePlans } from "./plansStore";
 
 interface Setting {
   on: boolean;
-  /** "07:00" */
+  /** "06:30" */
   time: string;
 }
 
-const get = () => saved<Setting>("reminder", { on: false, time: "07:00" });
+const get = () => saved<Setting>("reminder", { on: false, time: REMINDER.time });
 
-/** Schedules the next week's reminders, as the desktop's: at the chosen time, unless the day's reading
- *  is already done. Called when the setting changes, when the app opens and when a day is marked. */
+/** Schedules the next week's reminders, as the desktop's, in its words (plans.ts REMINDER): at the chosen
+ *  time, unless the day's reading is already done. Called when the setting changes, when the app opens and when a day is marked. */
 export function syncReminders(): Promise<void> {
   const s = get();
   const list: { id: number; at: number; tz: number; title: string; body: string }[] = [];
@@ -30,13 +30,14 @@ export function syncReminders(): Promise<void> {
       const at = new Date(day);
       at.setHours(h, m, 0, 0);
       if (at.getTime() <= Date.now()) continue;
-      const body = i === 0 ? todayFor(plan).parts.length && todayFor(plan).label : "";
+      // Today's reading, when there is one; a later day's isn't known until the days before are read.
+      const reading = i === 0 ? todayIfOngoing(plan)?.label : undefined;
       list.push({
         id: 1000 + i,
         at: at.getTime(),
         tz: -at.getTimezoneOffset(),
-        title: "Time for your Bible reading",
-        body: body ? `Today: ${psalmLabel(body)}` : plan.name,
+        title: REMINDER.title,
+        body: REMINDER.body(reading ? psalmLabel(reading) : undefined),
       });
     }
   }
@@ -52,7 +53,8 @@ export function Reminder() {
     setErr(null);
     syncReminders().catch((e) => setErr(String(e)));
   };
-  const plan = current(plansStore.get());
+  // Kept up with the plans, so "Choose a plan first" goes once one is chosen.
+  const plan = current(usePlans());
   return (
     <div className="card flush">
       <label className="row switch" style={{ justifyContent: "space-between" }}>

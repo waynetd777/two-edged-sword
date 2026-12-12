@@ -13,14 +13,10 @@ import { Chat, Model, nowLocal, Opened, Place, HlTheme, themesOf, uid, useApp } 
 import { useRefPreview } from "./StudyPane";
 import { ClearButton, confirmDelete, copyText, Popover } from "./ui";
 import { cmdKey, MACHINE, shortcut } from "./keys";
+import { isLicensed } from "./modules";
 
-/** A module whose description carries a copyright notice is licensed, not public domain. */
-const PUBLIC_DOMAIN = /^(KJV\+?|KJVA|ASV|YLT|WEB|DRB|DRA|Darby|BBE|RV|ERV|Webster|Geneva|GNV|Bishops|Tyndale|Wycliffe|LXX|TR|WH|Byz)$/i;
-export const isLicensed = (m: ModuleInfo | undefined) =>
-  !!m &&
-  !PUBLIC_DOMAIN.test(m.abbrev) &&
-  !/public domain/i.test(m.info) &&
-  /copyright|&copy;|&#169;|©|all rights reserved|used by permission/i.test(m.info);
+// Which modules are licensed is decided the same way on the phone (modules.ts).
+export { isLicensed };
 /** A module whose text Ask mustn't send: licensed, with Settings › Licensed text off. */
 export const withheld = (allowLicensed: boolean, m: ModuleInfo | undefined) => !allowLicensed && isLicensed(m);
 

@@ -16,7 +16,8 @@ import { confirmDelete, Popover, SearchList, Seg, Switch } from "./ui";
 import { WEBSITE } from "./website";
 import { slug } from "./guides";
 import { isMac, MACHINE, OS, shortcut } from "./keys";
-import { deviceLevel, deviceLine } from "./syncStatus";
+import { deviceLevel, deviceLine, WHAT_SYNCS } from "./syncStatus";
+import { READ_SAMPLE } from "./reading";
 import { takeOpenAtPhones, useSyncDevices } from "./syncDevices";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -107,7 +108,7 @@ export function SettingsScreen() {
                 <span className="n">{s.readSize} px</span>
               </div>
               <div style={{ font: `400 ${s.readSize}px/1.6 var(--serif)`, marginTop: 6 }}>
-                <span className={s.redLetters ? "red" : undefined}>For God so loved the world…</span>
+                <span className={s.redLetters ? "red" : undefined}>{READ_SAMPLE}</span>
               </div>
             </Row>
             <Row label="Words of Jesus in red">
@@ -474,12 +475,12 @@ function Phones() {
       ))}
       <Row
         label={devices.length ? "Pair another" : "Pair a phone or tablet"}
-        hint="Bookmarks, highlights, reading plans, Recent and your place in each book sync with the phone app whenever it's on the same Wi-Fi as this computer."
+        hint={`${WHAT_SYNCS} sync with the phone app whenever it's on the same Wi-Fi as this computer.`}
       >
         {code ? (
           <span style={{ fontSize: 13 }}>
-            In the phone app, go to More › Settings › Sync and enter <b style={{ fontSize: 18, letterSpacing: "0.12em" }}>{code.code}</b>{" "}
-            (for “{code.name}”). It works for 2 minutes, while this is open.
+            In the phone app, go to ☰ › Settings › Sync and enter <b style={{ fontSize: 18, letterSpacing: "0.12em" }}>{code.code}</b> (for
+            “{code.name}”). It works for 2 minutes, while this is open.
             {code.at && (
               <>
                 {" "}

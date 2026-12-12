@@ -8,7 +8,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { artworkFor, Lyrics, lyricsFor } from "../../src/lyrics";
+import { artworkFor, lineOpacity, lineScale, Lyrics, lyricsFor, restDots, sungLine } from "../../src/lyrics";
+import { readTime, WORDS } from "./plansShared";
 import { Visions } from "../../src/Visions";
 import { Flames } from "../../src/Flames";
 import type { DayPicks } from "../../src/sync";
@@ -65,12 +66,6 @@ export const worshipToggle = () => {
 export const worshipNext = () => {
   if (controls.more) music("next");
 };
-
-/** Seconds to read `text` before the songs start (the computer's Quiet time, QuietTime.tsx). */
-const readTime = (text: string) => Math.min(40, Math.max(8, Math.round(text.split(/\s+/).filter(Boolean).length / 3) + 3));
-
-/** How much larger the line being sung is drawn. */
-const LIT = 1.32;
 
 export function WorshipPage({
   label,
@@ -183,26 +178,8 @@ export function WorshipPage({
   const artUrl = art?.key === key ? art.url : null;
   const why = chosen && chosen.name === name ? chosen.why : songs.find((x) => x.name === name)?.why;
 
-  let cur = -1;
-  if (lyrics?.timed) for (let i = 0; i < lyrics.lines.length && lyrics.lines[i].at! <= t + 0.2; i++) cur = i;
-  // A rest, where nothing is sung, shown as dots after line `after` (-1: before the first), as on the
-  // desktop: the intro, an empty line (a break the lyrics mark), or a long gap after a line once it's sung.
-  let rest: { after: number; from: number; to: number } | null = null;
-  if (lyrics?.timed && now?.state === "playing" && lyrics.lines.length) {
-    const L = lyrics.lines;
-    const end = now.length || L[L.length - 1].at! + 10;
-    const next = L[cur + 1]?.at ?? end;
-    if (cur < 0) {
-      if (L[0].at! > 3) rest = { after: -1, from: 0, to: L[0].at! };
-    } else if (!L[cur].text) rest = { after: cur, from: L[cur].at!, to: next };
-    else if (next - L[cur].at! > 10) {
-      // Roughly how long the line takes to sing.
-      const sung = L[cur].at! + Math.max(4, Math.min(L[cur].text.length * 0.15, 7));
-      if (t >= sung && cur < L.length - 1) rest = { after: cur, from: sung, to: next };
-    }
-    if (rest && rest.to - rest.from < 2.5) rest = null;
-  }
-  const lit = rest?.after === cur ? -1 : cur;
+  // The line being sung and any rest, worked out as the desktop's are (lyrics.ts).
+  const { cur, lit, rest } = sungLine(lyrics, t, now?.state === "playing", now?.length ?? 0);
   const scroller = useRef<HTMLDivElement>(null);
   const target = rest ? "[data-rest]" : lit >= 0 ? `[data-line="${lit}"]` : null;
   useEffect(() => {
@@ -294,7 +271,7 @@ export function WorshipPage({
           <div className="worship-ahead">
             {songs.map((x, k) => (
               <div key={k}>
-                <b>{x.name}</b> <span className="m">· {x.artist}</span>
+                <b>{x.name}</b> <span className="m">— {x.artist}</span>
                 {x.why && <p>{x.why}</p>}
               </div>
             ))}
@@ -337,7 +314,7 @@ export function WorshipPage({
         ) : lyrics === undefined ? (
           <p className="m">Finding the words…</p>
         ) : lyrics === null ? (
-          <p className="m">No words found for this song.</p>
+          <p className="m">{WORDS.noLyrics}.</p>
         ) : (
           <div className={`worship-lines${lyrics.timed ? " timed" : ""}`}>
             {rest?.after === -1 && <Rest {...rest} t={t} />}
@@ -351,8 +328,8 @@ export function WorshipPage({
                       ? {
                           // The line being sung stands forward, larger; those around it fall away,
                           // smaller and fainter the further from it they are.
-                          transform: `scale(${i === lit ? LIT : 0.62 + 0.54 * 0.82 ** (Math.abs(i - lit) - 1)})`,
-                          opacity: i === lit ? 1 : Math.max(0.2, (i < cur ? 0.4 : 0.6) - 0.06 * Math.abs(i - lit)),
+                          transform: `scale(${lineScale(i, lit)})`,
+                          opacity: lineOpacity(i, lit, cur),
                           minHeight: l.text ? undefined : 0,
                         }
                       : { minHeight: l.text ? undefined : "0.8em" }
@@ -377,11 +354,11 @@ export function WorshipPage({
 /** Three dots through a rest, as Music shows: each fills in turn as the rest goes by, the three
  *  gently breathing, and they fade as the words come back (the desktop's LyricsPage). */
 function Rest({ from, to, t }: { from: number; to: number; t: number }) {
-  const p = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  const { dots, ending } = restDots({ from, to }, t);
   return (
-    <div data-rest className={`lyric-rest${to - t < 0.6 ? " ending" : ""}`}>
-      {[0, 1, 2].map((k) => (
-        <span key={k} style={{ opacity: 0.25 + 0.75 * Math.min(1, Math.max(0, p * 3 - k)) }} />
+    <div data-rest className={`lyric-rest${ending ? " ending" : ""}`}>
+      {dots.map((opacity, k) => (
+        <span key={k} style={{ opacity }} />
       ))}
     </div>
   );

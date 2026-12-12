@@ -6,6 +6,7 @@
 // breadcrumbs are left out, and their links become links within the help.
 
 import { escHtml as esc } from "./dom";
+import { forPlatform as platformParts, mdHtml } from "./helpMd";
 import { isMac, shortcut } from "./keys";
 import type { Screen } from "./state";
 
@@ -82,12 +83,7 @@ const FILES = import.meta.glob<string>("../docs/*.md", { query: "?raw", import: 
  *  `<!-- windows -->` and `<!-- /windows -->`: the help shows only this computer's. Words that join
  *  the two for GitHub, which shows both ("app menu<!-- github --> or the <!-- /github -->notification-area
  *  menu"), go between `<!-- github -->` and `<!-- /github -->`, which the help never shows. */
-export const forPlatform = (md: string) =>
-  md
-    .replace(/<!-- github -->[\s\S]*?<!-- \/github -->/g, "")
-    .replace(isMac ? /<!-- windows -->[\s\S]*?<!-- \/windows -->/g : /<!-- mac -->[\s\S]*?<!-- \/mac -->/g, "")
-    .replace(/<!-- \/?(?:mac|windows) -->/g, "")
-    .replace(/\n{3,}/g, "\n\n");
+export const forPlatform = (md: string) => platformParts(md, ["github", isMac ? "windows" : "mac"], ["mac", "windows"]);
 
 // The guides are written with macOS's keys; Windows reads its own.
 export const TOPICS: HelpTopic[] = PAGES.map((p) => parseGuide(p, shortcut(forPlatform(FILES[`../docs/${p}.md`] ?? ""))));
@@ -227,63 +223,6 @@ function inline(text: string, auto = true): string {
   return t.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${esc(codes[Number(i)])}</code>`);
 }
 
-const cells = (row: string) =>
-  row
-    .trim()
-    .replace(/^\||(?<!\\)\|$/g, "")
-    // An escaped pipe (`irm … \| iex`) is part of the cell, as on GitHub.
-    .split(/(?<!\\)\|/)
-    .map((c) => c.trim().replace(/\\\|/g, "|"));
-
-/** The guides' Markdown as HTML: paragraphs, `###` headings, lists, tables and quotes. */
-export function helpHtml(md: string): string {
-  const out: string[] = [];
-  const lines = md.split("\n");
-  let i = 0;
-  const isList = (l: string) => /^\s*([-*]|\d+\.)\s/.test(l);
-  while (i < lines.length) {
-    const l = lines[i];
-    if (!l.trim()) {
-      i++;
-    } else if (/^### /.test(l)) {
-      out.push(`<h4>${inline(l.slice(4), false)}</h4>`);
-      i++;
-    } else if (l.startsWith("|")) {
-      const rows: string[] = [];
-      while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]);
-      const body = rows.slice(1).filter((r) => !/^\|[\s|:-]+\|?$/.test(r));
-      out.push(
-        `<table><thead><tr>${cells(rows[0])
-          .map((c) => `<th>${inline(c)}</th>`)
-          .join("")}</tr></thead><tbody>${body
-          .map(
-            (r) =>
-              `<tr>${cells(r)
-                .map((c) => `<td>${inline(c)}</td>`)
-                .join("")}</tr>`,
-          )
-          .join("")}</tbody></table>`,
-      );
-    } else if (isList(l)) {
-      const ordered = /^\s*\d+\./.test(l);
-      const items: string[] = [];
-      while (i < lines.length && lines[i].trim() && (isList(lines[i]) || /^\s+\S/.test(lines[i]))) {
-        if (isList(lines[i])) items.push(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""));
-        else items[items.length - 1] += ` ${lines[i].trim()}`;
-        i++;
-      }
-      const tag = ordered ? "ol" : "ul";
-      out.push(`<${tag}>${items.map((x) => `<li>${inline(x)}</li>`).join("")}</${tag}>`);
-    } else if (l.startsWith(">")) {
-      const q: string[] = [];
-      while (i < lines.length && lines[i].startsWith(">")) q.push(lines[i++].replace(/^>\s?/, ""));
-      out.push(`<blockquote>${inline(q.join(" "))}</blockquote>`);
-    } else {
-      const p: string[] = [];
-      while (i < lines.length && lines[i].trim() && !/^(### |\||>)/.test(lines[i]) && !isList(lines[i])) p.push(lines[i++].trim());
-      // Raw HTML left in a guide (a stray tag) shows as text rather than being run.
-      out.push(`<p>${inline(p.join(" "))}</p>`);
-    }
-  }
-  return out.join("");
-}
+/** The guides' Markdown as HTML: paragraphs, `###` headings, lists, tables and quotes (helpMd.ts). A
+ *  heading's places aren't made links. */
+export const helpHtml = (md: string): string => mdHtml(md, (text, heading) => inline(text, !heading));

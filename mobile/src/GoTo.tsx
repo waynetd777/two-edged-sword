@@ -1,13 +1,15 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { deviceWord } from "./platform";
 import { useEffect, useState } from "react";
 import { scene, type Module } from "./api";
 import { bookTitles, todayTitle } from "./DocView";
 import { Mark, useBookmarks } from "./bookmarks";
 import { fmtRef } from "../../src/bible";
-import { book, BOOKS, BookSizes, parseRef, Ref } from "../../src/bible";
+import { APOCRYPHA, apocryphaName, book, BOOKS, BookSizes, isApocrypha, parseRef, Ref } from "../../src/bible";
 import { Icon } from "./icons";
+import { paraName } from "../../src/docref";
 
 /** Book, then chapter, then verse; or type a reference ("rom 8 28"). */
 export function GoTo({
@@ -16,12 +18,15 @@ export function GoTo({
   verseCount,
   onGo,
   onClose,
+  bibleName,
   bookModules,
   startOnBooks,
   openDoc,
   onDoc,
   onLibrary,
 }: {
+  /** A Bible's abbreviation, shown beside a bookmark made in it. */
+  bibleName: (id: string) => string;
   /** The reference books on the phone, for the Books side. */
   bookModules: Module[];
   startOnBooks?: boolean;
@@ -46,8 +51,8 @@ export function GoTo({
     scene.then((sc) => sc.includes("saved") && setSide("saved"));
   }, []);
   const open = (m: Mark) => (m.doc ? onDoc(m.doc.module, m.doc.chapter, m.doc.para) : m.ref && onGo(m.ref));
-  const label = (m: Mark) => (m.doc ? `${m.doc.chapter}${m.doc.para ? ` ¶${m.doc.para}` : ""}` : m.ref ? fmtRef(m.ref) : "");
-  const where = (m: Mark) => (m.doc ? m.doc.title : (m.bible ?? "").toUpperCase());
+  const label = (m: Mark) => (m.doc ? `${m.doc.chapter}${m.doc.para ? ` ${paraName(m.doc.para)}` : ""}` : m.ref ? fmtRef(m.ref) : "");
+  const where = (m: Mark) => (m.doc ? m.doc.title : m.bible ? bibleName(m.bible) : "");
   const [bk, setBk] = useState<Module | null>(() => (openDoc ? (bookModules.find((m) => m.id === openDoc.module) ?? null) : null));
   const [chapterTitles, setChapterTitles] = useState<string[] | null>(null);
   useEffect(() => {
@@ -56,13 +61,20 @@ export function GoTo({
   }, [bk]);
   const parsed = typed.trim() ? parseRef(typed) : undefined;
   const books = BOOKS.filter((x) => !sizes || sizes.has(x.n));
+  // The Apocrypha, in a Bible that has it: between the Testaments, as the KJV of 1611 printed it.
+  const apocrypha = APOCRYPHA.filter((x) => sizes?.has(x.n));
   const chapters = b ? (sizes?.get(b) ?? book(b).chapters) : 0;
   const verses = b && c ? verseCount(b, c) : 0;
 
-  const grid = (n: number, on: (i: number) => void, current?: number) => (
+  const grid = (n: number, on: (i: number) => void, current?: number, apo?: (i: number) => string | undefined) => (
     <div className="grid">
       {Array.from({ length: n }, (_, i) => i + 1).map((i) => (
-        <button key={i} className={i === current ? "on" : undefined} onClick={() => on(i)}>
+        <button
+          key={i}
+          className={`${i === current ? "on" : ""} ${apo?.(i) ? "apo" : ""}`}
+          aria-label={apo?.(i) ? `${i}, ${apo(i)} (Apocrypha)` : undefined}
+          onClick={() => on(i)}
+        >
           {i}
         </button>
       ))}
@@ -70,7 +82,12 @@ export function GoTo({
   );
 
   const title = side === "books" ? (bk ? bk.title : "Go to") : c && b ? `${book(b).name} ${c}` : b ? book(b).name : "Go to";
-  const back = () => (side === "books" ? setBk(null) : c ? setC(null) : setB(null));
+  const back = () => {
+    if (side === "books") return setBk(null);
+    // A book of one chapter has no chapter step to go back to.
+    if (!c || chapters === 1) setB(null);
+    setC(null);
+  };
   const deep = side === "books" ? !!bk : !!b;
 
   return (
@@ -164,7 +181,7 @@ export function GoTo({
                       <button
                         key={m.at + label(m)}
                         className="row"
-                        onClick={() => open(m.doc ? m : { ...m, ref: m.ref && { ...m.ref, verse: 1 } })}
+                        onClick={() => open(m.doc ? m : { ...m, ref: m.ref && { ...m.ref, to: undefined } })}
                       >
                         <span className="grow" style={{ display: "flex", flexDirection: "column", padding: "8px 0" }}>
                           <span>{m.doc ? m.doc.chapter : m.ref ? fmtRef({ book: m.ref.book, chapter: m.ref.chapter }) : ""}</span>
@@ -193,7 +210,7 @@ export function GoTo({
                     ))}
                   </div>
                 )}
-                {!bookModules.length && <p className="empty">No books on this phone yet.</p>}
+                {!bookModules.length && <p className="empty">No books on this {deviceWord} yet.</p>}
                 <button className="fold" onClick={onLibrary}>
                   Get {bookModules.length ? "more " : ""}books from the Library ›
                 </button>
@@ -231,14 +248,23 @@ export function GoTo({
           ) : !b ? (
             [
               ["Old Testament", books.filter((x) => x.n <= 39)],
+              ["Apocrypha", apocrypha],
               ["New Testament", books.filter((x) => x.n >= 40 && x.n <= 66)],
             ].map(([label, list]) =>
               (list as typeof books).length ? (
                 <div key={label as string} style={{ marginBottom: 16 }}>
-                  <p className="label">{label as string}</p>
+                  <p className={`label ${label === "Apocrypha" ? "apo" : ""}`}>{label as string}</p>
                   <div className="grid books">
                     {(list as typeof books).map((x) => (
-                      <button key={x.n} className={x.n === at.book ? "on" : undefined} onClick={() => setB(x.n)}>
+                      <button
+                        key={x.n}
+                        className={`${x.n === at.book ? "on" : ""} ${x.n > 66 ? "apo" : ""}`}
+                        onClick={() => {
+                          // A book of one chapter goes straight to its verses, as on the desktop.
+                          setB(x.n);
+                          if ((sizes?.get(x.n) ?? x.chapters) === 1) setC(1);
+                        }}
+                      >
                         {x.abbr}
                       </button>
                     ))}
@@ -249,7 +275,9 @@ export function GoTo({
           ) : !c ? (
             <>
               <p className="label">Chapter</p>
-              {grid(chapters, (i) => (chapters === 1 ? onGo({ book: b, chapter: 1 }) : setC(i)), b === at.book ? at.chapter : undefined)}
+              {grid(chapters, setC, b === at.book ? at.chapter : undefined, (i) =>
+                b <= 66 && isApocrypha(b, i) ? (apocryphaName(b, i) ?? "Apocrypha") : undefined,
+              )}
             </>
           ) : (
             <>

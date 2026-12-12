@@ -5,9 +5,9 @@
 // from a start date. The "ppo" plan (a Psalm, a Proverb and one more) has no end: Proverbs
 // follows the date, while the Psalm and the other chapter move on each time a day is read.
 
-import { book, BOOKS, isApocrypha, psalmLabel, Ref } from "./bible";
-import type { HlColor } from "./marks";
-import { uid } from "./entries";
+import { book, BOOKS, isApocrypha, psalmLabel, type Ref } from "./bible.ts";
+import type { HlColor } from "./marks.ts";
+import { uid } from "./entries.ts";
 
 /** One passage: whole chapters (c..c2), or a verse range when v is set. */
 export interface Part {
@@ -150,10 +150,16 @@ export function stepName(x: PlanStep, n: StepNames): string {
   return STEP_KINDS[x.kind].name;
 }
 
+/** Under a Worship or Closing verse step with no Reading step for it to choose from. */
+export const NEEDS_READING = "Needs a Reading step to choose from";
+
 /** The line under a step's name, for the steps it's the same for everywhere ("" for the others, which
- *  each app says for itself: where they play, which day's devotional). */
-export function stepNote(x: PlanStep, n: StepNames & { points: number }): string {
+ *  each app says for itself: where the songs play, where the verse is chosen). */
+export function stepNote(x: PlanStep, n: StepNames & { points: number; noReading?: boolean }): string {
+  if ((x.kind === "worship" || x.kind === "closing") && n.noReading) return NEEDS_READING;
   switch (x.kind) {
+    case "devotional":
+      return dayTitle(today());
     case "prayer":
       return n.points ? `Pray through ${n.points} ${n.points === 1 ? "point" : "points"}` : "Your prayer list is empty";
     case "reading":
@@ -169,6 +175,61 @@ export function stepNote(x: PlanStep, n: StepNames & { points: number }): string
 
 /** A new step's id. */
 export const stepId = () => `st${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** A new step of a kind, as it starts: two songs, Proverbs 3:5–6, three minutes of quiet, the devotional given. */
+export function newStep(kind: StepKind, devotional: string): PlanStep {
+  const id = stepId();
+  switch (kind) {
+    case "worship":
+      return { id, kind, songs: 2 };
+    case "devotional":
+      return { id, kind, devotional };
+    case "passage":
+      return { id, kind, passage: { b: 20, c: 3, v: 5, v2: 6 } };
+    case "still":
+      return { id, kind, minutes: 3 };
+    default:
+      return { id, kind };
+  }
+}
+
+/** The steps with a new one after the step `after` (the one chosen), or at the end. */
+export function withStepAdded(steps: PlanStep[], fresh: PlanStep, after?: string): PlanStep[] {
+  const i = after === undefined ? -1 : steps.findIndex((x) => x.id === after);
+  const at = i < 0 ? steps.length : i + 1;
+  return [...steps.slice(0, at), fresh, ...steps.slice(at)];
+}
+
+/** The steps with one moved to place `to`, or null when that changes nothing. */
+export function moveStep(steps: PlanStep[], id: string, to: number): PlanStep[] | null {
+  const xs = [...steps];
+  const from = xs.findIndex((x) => x.id === id);
+  if (from < 0 || to < 0 || to >= xs.length || to === from) return null;
+  const [x] = xs.splice(from, 1);
+  xs.splice(to, 0, x);
+  return xs;
+}
+
+/** About how long a step takes, in minutes; `parts`: how many parts today's reading has. */
+export function stepMinutes(x: PlanStep, parts: number): number {
+  switch (x.kind) {
+    case "prayer":
+      return 6;
+    case "worship":
+      return x.songs * 4;
+    case "reading":
+      return x.part === undefined ? Math.max(1, parts) * 5 : 5;
+    case "devotional":
+      return 5;
+    case "closing":
+    case "passage":
+      return 1;
+    case "still":
+      return x.minutes;
+  }
+}
+/** About how long the whole of Quiet time takes, in minutes. */
+export const totalMinutes = (steps: PlanStep[], parts: number) => steps.reduce((n, x) => n + stepMinutes(x, parts), 0);
 
 /** Ready-made orders of Quiet time's steps to start from, on the desktop and the phone. */
 export const QUIET_PRESETS: { name: string; steps: () => PlanStep[] }[] = [
@@ -490,6 +551,31 @@ export interface WebDevotional {
   window?: boolean;
 }
 
+/** The address typed for a website of the user's own, as it's kept (https:// put on when it's left
+ *  off), or why it can't be: only https is opened. */
+export function webAddress(typed: string): { address: string; error?: string } {
+  const t = typed.trim();
+  const address = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  return address.startsWith("http://") ? { address, error: "The address must start with https://" } : { address };
+}
+
+/** A website of the user's own, new: one that won't be shown inside the app (`frameable` false) opens on its own. */
+export const newWebsite = (title: string, address: string, frameable: boolean): WebDevotional => ({
+  id: `web:${uid()}`,
+  title: title.trim(),
+  url: address,
+  ...(frameable ? {} : { window: true }),
+});
+
+/** Under the address box of a new website. */
+export const WEB_DATE_HINT = "For a page that changes address each day, put {yyyy}, {mm} and {dd} where today's date goes.";
+
+/** How large an online devotional's page can be shown: 1 is its own size. */
+export const WEB_ZOOM = { min: 0.5, max: 2.5, step: 0.1 };
+/** The page's size one step larger (`d` 1) or smaller (-1), kept within WEB_ZOOM. */
+export const zoomed = (z: number, d: 1 | -1) =>
+  Math.min(WEB_ZOOM.max, Math.max(WEB_ZOOM.min, Math.round((z + d * WEB_ZOOM.step) * 10) / 10));
+
 /** An address with today's date put in for its placeholders. */
 export function fillDate(url: string, d: Date): string {
   const month = MONTH_NAMES[d.getMonth()].toLowerCase();
@@ -538,6 +624,29 @@ export function progressKey(p: Plan, d: Date): string {
 
 /** Parts of the day already ticked off. */
 export const doneToday = (p: Plan, key: string): string[] => (p.progress?.key === key ? p.progress.done : []);
+
+/** A part's keys among the day's ticks: one for each of its chapters ("1.1", "1.2", "1.3" for Genesis
+ *  1–3), a verse range under its chapter's. Every app ticks and reads these. */
+export const partKeys = (x: Part): string[] => Array.from({ length: Math.max(1, (x.c2 ?? x.c) - x.c + 1) }, (_, k) => `${x.b}.${x.c + k}`);
+
+/** Whether a part of the day is ticked: all its chapters are, or it was ticked by a phone from before
+ *  the keys were shared, which ticked a verse range as one key with its first verse ("40.5.1"). */
+export const partTicked = (x: Part, done: string[]): boolean =>
+  partKeys(x).every((k) => done.includes(k)) || (!!x.v && done.includes(`${x.b}.${x.c}.${x.v}`));
+
+/** The day's ticks with the keys of every part ticked the older way added: nothing is taken out. */
+export const withPartKeys = (done: string[], dayParts: Part[]): string[] =>
+  Array.from(new Set([...done, ...dayParts.filter((x) => partTicked(x, done)).flatMap(partKeys)]));
+
+/** Ticks off whole parts of the day (tickPart, for each chapter of each), marking the day read once
+ *  every part of `dayParts` is. */
+export function tickParts(p: Plan, key: string, parts: Part[], dayParts: Part[], d: Date): Plan {
+  const keys = parts.flatMap(partKeys);
+  const last = keys.pop();
+  if (!last) return p;
+  const done = Array.from(new Set([...withPartKeys(doneToday(p, key), dayParts), ...keys]));
+  return tickPart({ ...p, progress: { key, done } }, key, last, dayParts.flatMap(partKeys), d);
+}
 
 /** Marks the day read: the next unread day of a sequence, or the date of a Psalm-and-Proverb plan. */
 export function markDayRead(p: Plan, d: Date): Plan {
@@ -654,6 +763,144 @@ export interface Today {
 
 export function current(plans: Plan[]): Plan | undefined {
   return plans.find((p) => p.active);
+}
+
+/** The plan Quiet time shows: the current one, or with none current (paused, or the current one
+ *  deleted) the first, shown as paused. */
+export const shownPlan = (plans: Plan[]): Plan | undefined => current(plans) ?? plans[0];
+
+// ---------- catching up ----------
+
+/** The days due before today that are neither read nor skipped. */
+export function missedDays(p: SequencePlan, now = today()): number[] {
+  const due = dueBefore(p, now);
+  return p.days.map((_, i) => i).filter((i) => i < due && !p.done.includes(i) && !p.skipped.includes(i));
+}
+/** The rest of the plan moved later by as many days as it is behind. */
+export const movedLater = (p: SequencePlan): SequencePlan => ({ ...p, shift: p.shift + behind(p) });
+/** The missed days marked as skipped. */
+export const skipMissed = (p: SequencePlan): SequencePlan => ({ ...p, skipped: [...p.skipped, ...missedDays(p)] });
+
+export type BehindChoice = "move" | "catchup" | "skip";
+
+/** What to do about a plan that's behind, as every app offers it: the heading, the days missed, and
+ *  each choice with what it would do. */
+export function behindChoices(p: SequencePlan): {
+  title: string;
+  missed: string;
+  choices: { id: BehindChoice; name: string; meta: string }[];
+} {
+  const late = behind(p);
+  const missed = missedDays(p);
+  const oldEnd = dateOf(p, p.days.length - 1);
+  const newEnd = dateOf(movedLater(p), p.days.length - 1);
+  return {
+    title: late ? `You're ${late} reading${late === 1 ? "" : "s"} behind` : "You're up to date",
+    missed: missed.length
+      ? `missed ${missed
+          .slice(0, 4)
+          .map((i) => dayLabel(p.days[i]))
+          .join(", ")}${missed.length > 4 ? "…" : ""}`
+      : "",
+    choices: [
+      {
+        id: "move",
+        name: "Move the rest later",
+        meta: late
+          ? `Carry on from ${dayLabel(p.days[missed[0]])} today. The plan now finishes ${fmtLong(newEnd)} instead of ${fmtLong(oldEnd)}.`
+          : "You're up to date. Nothing to move.",
+      },
+      { id: "catchup", name: "Catch up", meta: "Keep the dates and read the missed days alongside today's. Tick them off as you go." },
+      {
+        id: "skip",
+        name: "Skip them",
+        meta: `Mark ${missed.length} missed reading${missed.length === 1 ? "" : "s"} as skipped. They stay in the calendar so you can read them any time.`,
+      },
+    ],
+  };
+}
+
+/** The plan after a choice (unchanged for catching up, which keeps the dates). */
+export const applyBehind = (p: SequencePlan, c: BehindChoice): SequencePlan =>
+  c === "move" ? movedLater(p) : c === "skip" ? skipMissed(p) : p;
+
+// ---------- wording ----------
+
+/** Quiet time's words, the same in every app. */
+export const WORDS = {
+  read: "Read",
+  /** Once some of the day is ticked off. */
+  carryOn: "Continue",
+  readAudio: "Read with audio",
+  markRead: "Mark as read",
+  markUnread: "Mark as unread",
+  pause: "Pause plan",
+  resume: "Resume plan",
+  paused: "Paused",
+  previous: "Previous part",
+  end: "End Quiet time",
+  finish: "Finish",
+  done: "Quiet time done",
+  next: (label: string) => `Next: ${label}`,
+  partOf: (i: number, n: number) => `Part ${i} of ${n}`,
+  behind: (n: number) => `${n} behind · catch up…`,
+  readIn: (sec: number) => `Read aloud in ${sec}s`,
+  readNow: "Read now",
+  noLyrics: "No lyrics found for this song",
+  song: (name: string, artist: string) => (artist ? `${name} — ${artist}` : name),
+  nextPlan: "Carry on with another plan?",
+  nextPlanNote: "Choose one to make it your current plan. The others stay paused.",
+  notNow: "Not now",
+  /** Beside an online devotional that isn't shown inside the app's own page. */
+  ownView: "opens on its own",
+  total: (min: number) => `about ${min} min`,
+};
+
+/** The streak under a plan's progress, in words: the run ("3 days"), the best one, how many of the last
+ *  seven, whether today would keep the run going, and all of it as one line. */
+export function streakWords(p: Plan, st = streak(p)): { current: string; best: string; week: string; keep: boolean; line: string } {
+  const unit = p.kind === "sequence" && p.weekdaysOnly ? "weekday" : "day";
+  const days = (n: number) => `${n} ${n === 1 ? unit : unit + "s"}`;
+  const keep = !!st.current && !st.today;
+  const week = `of the last 7 ${unit}s`;
+  return {
+    current: days(st.current),
+    best: days(st.best),
+    week,
+    keep,
+    line: `${days(st.current)} in a row${keep ? " · read today to keep it going" : ""} · Best ${days(st.best)} · ${st.week} ${week}`,
+  };
+}
+
+/** The daily reminder, the same on every device: when it's first set for, and what it says. */
+export const REMINDER = {
+  time: "06:30",
+  title: "Quiet Time",
+  /** `reading`: today's, when it's known. */
+  body: (reading?: string) => (reading ? `Today: ${reading}` : "Time for your Quiet Time."),
+};
+
+/** Seconds to read a card before what follows starts: about three words a second, 8 to 40. */
+export const readTime = (text: string) => Math.min(40, Math.max(8, Math.round(text.split(/\s+/).filter(Boolean).length / 3) + 3));
+
+/** Seconds as minutes and seconds: "2:05". */
+export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+
+/** Which of the day's parts (by index) each of the plan's steps reads: a Reading step its own, or with
+ *  none all that no other Reading step has; whatever is left over goes to the last Reading step. Other
+ *  steps get none. With no Reading step at all, `rest` is the whole day, read last. */
+export function readingPartsByStep(steps: PlanStep[], count: number): { byStep: number[][]; rest: number[] } {
+  const all = Array.from({ length: count }, (_, i) => i);
+  const claimed = new Set(steps.flatMap((x) => (x.kind === "reading" && x.part !== undefined ? [x.part] : [])));
+  const given = new Set<number>();
+  const take = (ix: number[]) => ix.filter((i) => i < count && !given.has(i) && given.add(i));
+  const last = steps.map((x) => x.kind).lastIndexOf("reading");
+  const byStep = steps.map((x, i) => {
+    if (x.kind !== "reading") return [];
+    const own = take(x.part !== undefined ? [x.part] : all.filter((k) => !claimed.has(k)));
+    return i === last ? [...own, ...take(all)] : own;
+  });
+  return { byStep, rest: last < 0 ? all : [] };
 }
 
 export function todayFor(p: Plan): Today {

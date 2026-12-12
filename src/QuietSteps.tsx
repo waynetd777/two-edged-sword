@@ -12,6 +12,9 @@ import { Icon } from "./icons";
 import {
   dayTitle,
   fillDate,
+  moveStep,
+  newStep,
+  newWebsite,
   onlineDevotionals,
   partLabel,
   Plan,
@@ -20,18 +23,23 @@ import {
   QUIET_PRESETS,
   refPart,
   STEP_KINDS,
-  stepId,
   StepKind,
+  stepMinutes as minutesOf,
   stepName,
   type StepNames,
   stepNote as sharedNote,
   today,
   todayFor,
+  totalMinutes,
+  webAddress,
+  WEB_DATE_HINT,
   WebDevotional,
+  withStepAdded,
   withSteps,
+  WORDS,
 } from "./plans";
 import { prayingNow } from "./prayer";
-import { uid, useApp } from "./state";
+import { useApp } from "./state";
 import { InvertButton, inverts } from "./WebPage";
 import { HL_DOT } from "./ReaderTools";
 import { Popover, Seg } from "./ui";
@@ -56,37 +64,11 @@ type Names = StepNames;
 
 /** The line under a step's name. */
 function stepNote(x: PlanStep, n: Names & { points: number; noReading: boolean }): string {
-  if ((x.kind === "worship" || x.kind === "closing") && n.noReading) return "Needs a Reading step to choose from";
-  switch (x.kind) {
-    case "worship":
-      return `${x.songs} ${x.style ? `${x.style} ` : ""}${x.songs === 1 ? "song" : "songs"} for today's reading`;
-    case "devotional":
-      return dayTitle(today());
-    case "closing":
-      return "Chosen for today's reading";
-    default:
-      // The same on the phone (plans.ts).
-      return sharedNote(x, n);
-  }
-}
-
-/** About how long a step takes, in minutes. */
-function minutesOf(x: PlanStep, parts: number): number {
-  switch (x.kind) {
-    case "prayer":
-      return 6;
-    case "worship":
-      return x.songs * 4;
-    case "reading":
-      return x.part === undefined ? Math.max(1, parts) * 5 : 5;
-    case "devotional":
-      return 5;
-    case "closing":
-    case "passage":
-      return 1;
-    case "still":
-      return x.minutes;
-  }
+  // The same on the phone (plans.ts), but for where the songs and the verse come from.
+  const shared = sharedNote(x, n);
+  if (shared) return shared;
+  if (x.kind === "worship") return `${x.songs} ${x.style ? `${x.style} ` : ""}${x.songs === 1 ? "song" : "songs"} for today's reading`;
+  return x.kind === "closing" ? "Chosen for today's reading" : "";
 }
 
 /** The names the steps go by, from the library and today's reading. */
@@ -124,7 +106,7 @@ export function StepsCard({ plan, update }: { plan: Plan; update: (p: Plan) => v
   const points = prayingNow(app.prayer).length;
   const noReading = !steps.some((x) => x.kind === "reading");
   const ctx = { ...names, points, noReading };
-  const total = steps.reduce((n, x) => n + minutesOf(x, names.parts.length), 0);
+  const total = totalMinutes(steps, names.parts.length);
   const chosen = steps.find((x) => x.id === sel) ?? steps[0];
   // The plan as it is now, for a drag that changes it many times before React has drawn it.
   const latest = useRef(plan);
@@ -132,12 +114,8 @@ export function StepsCard({ plan, update }: { plan: Plan; update: (p: Plan) => v
   const set = (xs: PlanStep[]) => update(withSteps(latest.current, xs));
 
   const move = (id: string, to: number) => {
-    const xs = [...planSteps(latest.current)];
-    const from = xs.findIndex((x) => x.id === id);
-    if (from < 0 || to < 0 || to >= xs.length || to === from) return;
-    const [x] = xs.splice(from, 1);
-    xs.splice(to, 0, x);
-    set(xs);
+    const xs = moveStep(planSteps(latest.current), id, to);
+    if (xs) set(xs);
   };
   const remove = (id: string) => {
     const xs = steps.filter((x) => x.id !== id);
@@ -145,25 +123,11 @@ export function StepsCard({ plan, update }: { plan: Plan; update: (p: Plan) => v
     set(xs);
   };
   const add = (kind: StepKind) => {
-    const id = stepId();
     const local = (app.lib?.modules ?? []).find((m) => m.kind === "devotional");
-    const fresh: PlanStep | null =
-      kind === "worship"
-        ? { id, kind, songs: 2 }
-        : kind === "devotional"
-          ? { id, kind, devotional: local?.id ?? onlineDevotionals(app.settings.webDevotionals)[0].id }
-          : kind === "passage"
-            ? { id, kind, passage: { b: 20, c: 3, v: 5, v2: 6 } }
-            : kind === "still"
-              ? { id, kind, minutes: 3 }
-              : kind === "reading"
-                ? { id, kind }
-                : { id, kind };
-    if (!fresh) return;
+    const fresh = newStep(kind, local?.id ?? onlineDevotionals(app.settings.webDevotionals)[0].id);
     // After the step chosen, or at the end.
-    const at = chosen ? steps.findIndex((x) => x.id === chosen.id) + 1 : steps.length;
-    set([...steps.slice(0, at), fresh, ...steps.slice(at)]);
-    setSel(id);
+    set(withStepAdded(steps, fresh, chosen?.id));
+    setSel(fresh.id);
     setAdding(null);
   };
   const change = (x: PlanStep) => set(steps.map((y) => (y.id === x.id ? x : y)));
@@ -282,7 +246,7 @@ export function StepsCard({ plan, update }: { plan: Plan; update: (p: Plan) => v
           </button>
           {/* Under the steps' minutes: about how long the whole of Quiet time takes. */}
           <span className="qs-total">
-            Total time <b>about {total} min</b>
+            Total time <b>{WORDS.total(total)}</b>
           </span>
         </div>
         {adding && (
@@ -482,7 +446,7 @@ function DevotionalChoice({ step, onChange }: { step: Extract<PlanStep, { kind: 
             <input type="radio" name={`dev-${step.id}`} checked={step.devotional === o.id} onChange={() => pick(o.id)} />
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {o.title}
-              {o.window && <span className="n"> · own window</span>}
+              {o.window && <span className="n"> · {WORDS.ownView}</span>}
             </span>
           </label>
           {o.own && (
@@ -536,11 +500,12 @@ export function AddWebsite({ onAdd }: { onAdd: (w: WebDevotional) => void }) {
         Add a website…
       </button>
     );
-  const address = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
   const add = async () => {
     if (!title.trim() || !url.trim()) return;
-    if (address.startsWith("http://")) {
-      setErr("The address must start with https://");
+    // The address rules are the phone's too (plans.ts).
+    const { address, error } = webAddress(url);
+    if (error) {
+      setErr(error);
       return;
     }
     setBusy(true);
@@ -548,7 +513,7 @@ export function AddWebsite({ onAdd }: { onAdd: (w: WebDevotional) => void }) {
     try {
       // Checked with today's date in, as it will be opened.
       const frameable = await api.webFrameable(fillDate(address, today()));
-      onAdd({ id: `web:${uid()}`, title: title.trim(), url: address, ...(frameable ? {} : { window: true }) });
+      onAdd(newWebsite(title, address, frameable));
       setOpen(false);
       setTitle("");
       setUrl("");
@@ -573,7 +538,7 @@ export function AddWebsite({ onAdd }: { onAdd: (w: WebDevotional) => void }) {
         <input placeholder="https://…" aria-label="Address" value={url} onChange={(e) => setUrl(e.target.value)} />
       </label>
       <div className="hint" style={{ fontSize: 12 }}>
-        For a page that changes address each day, put {"{yyyy}"}, {"{mm}"} and {"{dd}"} where today's date goes.
+        {WEB_DATE_HINT}
       </div>
       {err && (
         <div className="err" style={{ fontSize: 12.5 }}>

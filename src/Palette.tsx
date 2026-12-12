@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { book, fmtRef, parseRef } from "./bible";
+import { WORD_DEFAULT } from "./words";
 import { plainText } from "./esword";
 import { Icon } from "./icons";
 import { mdPlain } from "./md";
@@ -276,7 +277,7 @@ export function Palette({ onClose, onAsk }: { onClose: () => void; onAsk: (ref: 
         >
           <span>
             Try <b style={{ color: "var(--text)" }}>jn 3 16</b>, <b style={{ color: "var(--text)" }}>ps 23</b>,{" "}
-            <b style={{ color: "var(--text)" }}>G25</b>, <b style={{ color: "var(--text)" }}>nicodemus</b>
+            <b style={{ color: "var(--text)" }}>{WORD_DEFAULT}</b>, <b style={{ color: "var(--text)" }}>nicodemus</b>
           </span>
           <span style={{ marginLeft: "auto" }}>
             <span className="kbd">↑</span> <span className="kbd">↓</span> move

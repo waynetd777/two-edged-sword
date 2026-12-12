@@ -157,7 +157,7 @@ Type a word or name in the **Dictionary** tab's box to look it up in all your di
 ### Your notes and maps
 
 - **Notes**: your journal entries on the verse.
-- **Maps**: maps that suit the book you're in, from the built-in Bible Maps and your own map books. Click a map to see it enlarged.
+- **Maps**: maps that mark the places your verse names first, then the chapter's, then maps that suit the book, from the built-in Bible Maps and your own map books. Click a map to see it enlarged.
 - **ⓘ**: about the Bible you're reading: its edition, source and terms. Beside a book, it's about the book.
 
 ### Ask about it
@@ -327,7 +327,7 @@ Click a picture or chart to enlarge it:
 ### Maps
 
 - Bible Maps comes with the app. Other map books open from **Books**, like any book.
-- The study pane's **Maps** tab picks maps that suit the Bible book you're reading. Click one to enlarge it, as with pictures.
+- The study pane's **Maps** tab picks maps for the verse you're reading: those marking its places first, then its chapter's, then maps for the book. Click one to enlarge it, as with pictures.
 - On a Bible Maps map, click a place's dot or name for a card of its verses. This works in the book, in the Maps tab and enlarged. Point at a verse to read it; click it to open it.
 
 ## Keep a journal

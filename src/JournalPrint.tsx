@@ -12,16 +12,11 @@ import { api, JournalEntry } from "./api";
 import { askOnce } from "./Ask";
 import { assistantModels, assistantReady, pickModel, useAssistant } from "./assistant";
 import { book, parseRef, Ref, refOverlaps } from "./bible";
+import { entryLongDate } from "./entries";
 import { plainText } from "./esword";
 import { COVER_FROM, entryRefs, Group, Overview, overviewPrompt, paginate, PRINT_MAX, printHtml, Quote, readOverview } from "./journalDoc";
 import { nowLocal, useApp } from "./state";
 import { Dialog, Seg } from "./ui";
-
-/** "Monday 6 October 2026 · 07:30". */
-export const longDate = (s: string) => {
-  const d = new Date(s);
-  return `${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
-};
 
 type Which = "one" | "verse" | "chapter" | "listed" | "dates";
 type Dates = "month" | "3m" | "year" | "custom";
@@ -200,7 +195,7 @@ export function PrintDialog({
         );
       for (const e of list)
         out.push(
-          `${several ? "##" : "#"} ${e.title || "Untitled"}\n*${longDate(e.created)}*${e.tags.length ? " · " + e.tags.map((t) => "#" + t).join(" ") : ""}\n\n${e.verses
+          `${several ? "##" : "#"} ${e.title || "Untitled"}\n*${entryLongDate(e.created)}*${e.tags.length ? " · " + e.tags.map((t) => "#" + t).join(" ") : ""}\n\n${e.verses
             .map((v) => shown.get(v))
             .filter((q): q is Quote => !!q)
             .map((q) => quoteMd(q) + "\n\n")

@@ -11,6 +11,11 @@ export type Level = "ok" | "amber" | "red";
 
 export const DAY = 86_400_000;
 
+/** What sync keeps the same on the computer and its phones and tablets, as the start of a sentence: both
+ *  apps' Settings say it, and the guides list the same (docs/features.md, mobile/docs/guide.md). */
+export const WHAT_SYNCS =
+  "Bookmarks, highlights, the journal, the prayer list, reading plans and their steps, your devotional websites, Recent and your place in each book";
+
 /** When, in words: "just now", "5 min ago", "3 h ago", "4 days ago", or the date. */
 export function ago(t: number, now = Date.now()): string {
   const m = Math.round((now - t) / 60_000);
@@ -50,7 +55,10 @@ export interface Device extends Last {
   red: boolean;
 }
 
-/** A device's level: its last sync failed (red if that needs the user), or none for over a week. */
+/** A device's level: its last sync failed (red if that needs the user), or none for over a week.
+ *  The phone's rule for its computer is its own (phoneSync.ts phoneLevel): the phone is the one that calls,
+ *  so a sync fails there whenever the computer is off, and it waits for three failures and a day without a
+ *  sync. Here a failure means a phone got through and the sync still failed. */
 export function deviceLevel(d: Device, now = Date.now()): Level {
   if (failing(d)) return d.red ? "red" : "amber";
   return now - Math.max(d.ok, d.seen, d.paired) > 7 * DAY ? "amber" : "ok";

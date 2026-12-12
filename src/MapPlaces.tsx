@@ -5,50 +5,14 @@
 // each dot and name that rings the dot on hover, and, on a click, a card of the place's verses.
 
 import { CSSProperties, useMemo, useState } from "react";
-import { fmtRef, parseRef, Ref } from "./bible";
+import { Ref } from "./bible";
 import { markClear } from "./esword";
+import { imagePlaces, Place, placeNote, refInBook, refsByBook } from "./places";
 import { Popover } from "./ui";
 
-export interface Place {
-  name: string;
-  sure: boolean;
-  /** Centre and radius of the target, in the picture's own pixels. */
-  x: number;
-  y: number;
-  r: number;
-  /** The box of the place's name on the map, in the same pixels. */
-  label?: [number, number, number, number];
-  refs: Ref[];
-}
-
-/** The places of the image map an <img usemap="#name"> points to: only areas with verses (data-refs), so a
- *  module's other image maps (links to elsewhere) are left alone. */
-export function imagePlaces(img: Element): Place[] {
-  const name = (img.getAttribute("usemap") || "").replace(/^#/, "");
-  if (!name) return [];
-  const map = Array.from(img.ownerDocument.getElementsByTagName("map")).find((m) => m.getAttribute("name") === name);
-  if (!map) return [];
-  const out: Place[] = [];
-  for (const a of Array.from(map.getElementsByTagName("area"))) {
-    const refs = (a.getAttribute("data-refs") || "")
-      .split(";")
-      .map((t) => parseRef(t))
-      .filter((r): r is Ref => !!r);
-    const c = (a.getAttribute("coords") || "").split(",").map(Number);
-    if (!refs.length || (a.getAttribute("shape") || "").toLowerCase() !== "circle" || c.length !== 3 || c.some(isNaN)) continue;
-    const l = (a.getAttribute("data-label") || "").split(",").map(Number);
-    out.push({
-      name: a.getAttribute("title") || a.getAttribute("alt") || "",
-      sure: a.getAttribute("data-sure") !== "0",
-      x: c[0],
-      y: c[1],
-      r: c[2],
-      label: l.length === 4 && !l.some(isNaN) ? (l as [number, number, number, number]) : undefined,
-      refs,
-    });
-  }
-  return out;
-}
+// What a place is and how a map's are read is shared with the phone (places.ts).
+export { imagePlaces };
+export type { Place };
 
 // The same place, though the page was parsed again.
 const same = (a: Place, b?: Place | null) => !!b && a.x === b.x && a.y === b.y && a.name === b.name;
@@ -169,20 +133,13 @@ export function PlacePopover({
   onRef: (r: Ref) => void;
   onRefHover?: (r: Ref | null, el: HTMLElement | null) => void;
 }) {
-  // By book: "Genesis 12:8, 13:3", "Joshua 7:2".
-  const books: Ref[][] = [];
-  for (const r of place.refs) {
-    const last = books[books.length - 1];
-    if (last && last[0].book === r.book) last.push(r);
-    else books.push([r]);
-  }
+  const books = refsByBook(place.refs);
   return (
     <Popover anchor={anchor} onClose={onClose} width={340} style={{ maxHeight: 360 }}>
       <div style={{ padding: "12px 14px" }}>
         <div style={{ font: "500 17px/1.25 var(--display)" }}>{place.name}</div>
         <div className="n" style={{ marginBottom: 8 }}>
-          {place.sure ? "" : "Site uncertain · "}
-          {place.refs.length === 1 ? "1 verse" : `${place.refs.length} verses`}
+          {placeNote(place)}
         </div>
         {books.map((rs) => (
           <div key={rs[0].book} style={{ font: "400 13px/1.6 var(--ui)" }}>
@@ -198,7 +155,7 @@ export function PlacePopover({
                   onMouseEnter={(e) => onRefHover?.(r, e.currentTarget)}
                   onMouseLeave={() => onRefHover?.(null, null)}
                 >
-                  {i === 0 ? fmtRef(r) : fmtRef(r).replace(/^.* (?=\d+:)/, "")}
+                  {refInBook(r, i === 0)}
                 </a>
               </span>
             ))}

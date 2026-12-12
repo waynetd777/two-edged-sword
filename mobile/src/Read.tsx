@@ -3,7 +3,7 @@
 
 import { followWord, scrollToThird } from "../../src/dom";
 import { CSSProperties, Fragment, ReactNode, TouchEvent, useEffect, useMemo, useRef, useState } from "react";
-import { book, BookSizes, fmtRef, parseRef, Ref, stepChapter } from "../../src/bible";
+import { book, BookSizes, fmtRef, isApocrypha, missingWhy, parseRef, Ref, stepChapter } from "../../src/bible";
 import { alignStrongs, plainText, tokenize, Token } from "../../src/esword";
 import { api, Module, save, saved, scene, useLibraryKey, Verse } from "./api";
 import { Icon } from "./icons";
@@ -11,7 +11,10 @@ import { COMPARE_DEFAULT, CompareEdit, CompareView, useChapters } from "./Compar
 import { bookTitles, DocView, isDevotional, setDevotionals, todayTitle } from "./DocView";
 import { GoTo } from "./GoTo";
 import { bookmarks, syncMark, useBookmarks } from "./bookmarks";
-import { covers } from "../../src/marks";
+import { covers, hlLabel } from "../../src/marks";
+import { READ_START } from "../../src/reading";
+import { studyModules } from "../../src/study";
+import { PHONE, useWide } from "./platform";
 import { HL_COLOURS, HL_DOT, highlights, useHighlights, vkey } from "./highlights";
 import { player, usePlayer } from "./player";
 import { MiniPlayer } from "./MiniPlayer";
@@ -43,7 +46,7 @@ import {
 } from "../../src/passage";
 import { copyText } from "./clip";
 import { prefsNow } from "./Settings";
-import { docHlKey } from "../../src/docref";
+import { docHlKey, docLabel, paraName } from "../../src/docref";
 
 type Layout = "paragraph" | "verse";
 interface Loc {
@@ -63,18 +66,24 @@ const keep = (bible: string, l: Loc, vs: Verse[]) => {
   save(k, vs);
 };
 
-function useChapter(bible: string, l: Loc): [Verse[], string] {
+/** A chapter's verses, which chapter they are, and whether the Bible has answered for it (so an empty
+ *  chapter can be told from one still being read). */
+function useChapter(bible: string, l: Loc): [Verse[], string, boolean] {
   const lib = useLibraryKey();
-  const [verses, setVerses] = useState<{ vs: Verse[]; key: string }>(() => ({ vs: cached(bible, l), key: `${l.book}.${l.chapter}` }));
+  const [verses, setVerses] = useState<{ vs: Verse[]; key: string; loaded: boolean }>(() => ({
+    vs: cached(bible, l),
+    key: `${l.book}.${l.chapter}`,
+    loaded: false,
+  }));
   useEffect(() => {
     let live = true;
     const key = `${l.book}.${l.chapter}`;
-    setVerses({ vs: cached(bible, l), key });
+    setVerses({ vs: cached(bible, l), key, loaded: false });
     api
       .chapter(bible, l.book, l.chapter)
       .then((vs) => {
         if (!live) return;
-        setVerses({ vs, key });
+        setVerses({ vs, key, loaded: true });
         keep(bible, l, vs);
       })
       .catch(() => {});
@@ -82,7 +91,7 @@ function useChapter(bible: string, l: Loc): [Verse[], string] {
       live = false;
     };
   }, [bible, l.book, l.chapter, lib]); // eslint-disable-line react-hooks/exhaustive-deps -- l's fields, not the object made anew each render
-  return [verses.vs, verses.key];
+  return [verses.vs, verses.key, verses.loaded];
 }
 
 function Words({
@@ -205,22 +214,6 @@ function Words({
   );
 }
 
-/** A phone rather than a tablet, whichever way it's held: its narrow side under 600 points. */
-const PHONE = Math.min(screen.width, screen.height) < 600;
-
-/** An iPad in landscape: wide enough for the study pane beside the text. */
-const WIDE = "(orientation: landscape) and (min-width: 900px)";
-function useWide(force: boolean) {
-  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
-  useEffect(() => {
-    const m = window.matchMedia(WIDE);
-    const on = () => setWide(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide || force;
-}
-
 export function Read({
   modules,
   jump,
@@ -235,8 +228,8 @@ export function Read({
   onWordStudy: (num: string) => void;
 }) {
   const bibles = modules.filter((m) => m.kind === "bible");
-  const [bible, setBible] = useState<string>(() => saved("bible", "kjv+"));
-  const [loc, setLoc] = useState<Loc>(() => saved("loc", { book: 62, chapter: 1 }));
+  const [bible, setBible] = useState<string>(() => saved("bible", READ_START.bible));
+  const [loc, setLoc] = useState<Loc>(() => saved("loc", READ_START.place));
   const [layout, setLayout] = useState<Layout>(() => saved("layout", "verse"));
   const [sel, setSel] = useState<number>(() => saved("verse", 1));
   const [study, setStudy] = useState(false);
@@ -314,6 +307,9 @@ export function Read({
   const [hlOpen, setHlOpenRaw] = useState(false);
   /** The verse's journal entries, open in the same place. One of the two at a time. */
   const [notesOpen, setNotesOpenRaw] = useState(false);
+  /** A book's chapter's journal entries, open under the page (its note button, beside the bookmark). */
+  const [chapNotesOpen, setChapNotesOpen] = useState(false);
+  useEffect(() => setChapNotesOpen(false), [doc?.module, doc?.chapter]);
   const setHlOpen = (o: boolean) => {
     setHlOpenRaw(o);
     if (o) setNotesOpenRaw(false);
@@ -345,7 +341,7 @@ export function Read({
   };
   // Recent: each chapter read, once.
   useEffect(() => {
-    if (doc) bookmarks.visited({ doc: { ...doc, title: docMod?.title ?? doc.module } });
+    if (doc) bookmarks.visited({ doc: { ...doc, title: docMod?.title ?? doc.module, kind: docMod?.kind } });
     else bookmarks.visited({ ref: { book: loc.book, chapter: loc.chapter, verse: sel }, bible });
   }, [loc.book, loc.chapter, doc?.module, doc?.chapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const playingHere = pl.on && !pl.doc && pl.bible === bible && pl.book === loc.book && pl.chapter === loc.chapter && !doc;
@@ -357,7 +353,7 @@ export function Read({
   /** Back and forward, as on the desktop: every move is a step, and a step back returns to how far down the page was. */
   const [restore, setRestore] = useState<{ key: string; top: number } | null>(null);
   const page = useRef<HTMLDivElement>(null);
-  const [verses, versesOf] = useChapter(bible, loc);
+  const [verses, versesOf, versesLoaded] = useChapter(bible, loc);
   // The chapter's verses that journal entries are on, for their note marks.
   const notedSet = useMemo(
     () =>
@@ -386,7 +382,7 @@ export function Read({
     );
   }, [verses, strongVerses, strongEdition, strongOf, versesOf]);
   /** The Strong's Bible to guess a word's number from, in a Bible that has none of its own. */
-  const guessFrom = bibles.find((b) => b.strongs && b.id.startsWith("kjv"))?.id ?? bibles.find((b) => b.strongs)?.id;
+  const guessFrom = studyModules(bibles).strongsBible ?? undefined;
   // ...and its text of this chapter, so a word can first be looked for in the same verse there.
   const [guessVerses, guessOf] = useChapter(!bmod?.strongs && guessFrom ? guessFrom : bible, loc);
 
@@ -439,13 +435,16 @@ export function Read({
       if (sc.includes("mark"))
         setTimeout(() => {
           const l = saved("loc", { book: 62, chapter: 1 });
-          bookmarks.toggle({ ref: { book: l.book, chapter: l.chapter, verse: saved("verse", 1) }, bible: saved("bible", "kjv+") });
+          bookmarks.toggle({
+            ref: { book: l.book, chapter: l.chapter, verse: saved("verse", 1) },
+            bible: saved("bible", READ_START.bible),
+          });
         }, 800);
       if (sc.includes("listen"))
         setTimeout(
           () =>
             player.play(
-              saved("bible", "kjv+"),
+              saved("bible", READ_START.bible),
               saved("loc", { book: 62, chapter: 1 }).book,
               saved("loc", { book: 62, chapter: 1 }).chapter,
               1,
@@ -491,7 +490,7 @@ export function Read({
   // they're copied out of the APK: until then the list isn't the whole library.)
   useEffect(() => {
     if (!bibles.length || bibles.some((b) => b.id === bible) || !modules.some((m) => m.source === "bundled")) return;
-    setBible((["kjv+", "kjv"].find((id) => bibles.some((b) => b.id === id)) ?? bibles[0].id) as string);
+    setBible(([READ_START.bible, "kjv+"].find((id) => bibles.some((b) => b.id === id)) ?? bibles[0].id) as string);
   }, [modules.map((m) => m.id).join("|"), bible]); // eslint-disable-line react-hooks/exhaustive-deps -- the ids, not the array made anew each render
   useEffect(() => save("loc", loc), [loc]);
   useEffect(() => save("layout", layout), [layout]);
@@ -765,8 +764,13 @@ export function Read({
   }, [scrollTo, verses, versesOf, loc.book, loc.chapter]);
   const goTo = (r: Ref) => {
     setGoing(false);
-    visit({ book: r.book, chapter: r.chapter }, r.verse ?? 1);
-    setScrollTo(r.verse ?? 1);
+    const v = r.verse ?? 1;
+    // A bookmark on a run of verses chooses the run, as the desktop does.
+    const run = r.to && r.to > v ? r.to : null;
+    if (run && (v !== sel || r.book !== loc.book || r.chapter !== loc.chapter)) keepRun.current = true;
+    visit({ book: r.book, chapter: r.chapter }, v);
+    setSelTo(run);
+    setScrollTo(v);
   };
   // Opened from another tab (a search result): go there, with the commentary's notes when it came from one.
   useEffect(() => {
@@ -791,10 +795,17 @@ export function Read({
         setCmpIds(jump.compare);
         setComparing(true);
       }
+      // A passage to read in that Bible (Quiet time, in the plan's): on to it.
+      if (jump.ref) goTo(jump.ref);
       return;
     }
     if (jump.book) {
       const m = jump.book;
+      // A search result in a book: its chapter, at the paragraph found.
+      if (jump.chapter) {
+        openDoc(m, jump.chapter, jump.para);
+        return;
+      }
       // A devotional opens at today's reading; a book where it was left.
       const last = isDevotional(m) ? todayTitle() : saved<string | null>(`docAt.${m}`, null);
       bookTitles(m)
@@ -871,6 +882,8 @@ export function Read({
   const passageNotes = notesOn(jes, passage);
   const hasNotes = passageNotes.length > 0;
   const startNote = () => newEntryWith(noteOf(passage, texts()));
+  /** A note on the whole chapter of a book, linked and titled as the desktop's "New note on this chapter". */
+  const startChapterNote = () => doc && newEntryWith({ verses: [docLabel(bookTitle, doc.chapter)], title: doc.chapter });
   const noteButton = (
     <button
       className={`round listen notebtn ${notesOpen ? "open" : ""} ${hasNotes ? "has" : ""}`}
@@ -941,7 +954,7 @@ export function Read({
             key={c}
             className={`hldot ${on ? "on" : ""}`}
             style={{ background: HL_DOT[c] }}
-            aria-label={c}
+            aria-label={hlLabel(c)}
             aria-pressed={on}
             onClick={() => {
               highlights.set(keys, on ? null : c);
@@ -1096,6 +1109,14 @@ export function Read({
                 onRef={(r) => goTo(r)}
                 onImage={(src) => setImage({ src })}
                 onChapter={(c) => openDoc(doc.module, c)}
+                noted={docEntries.length > 0}
+                onNote={() => {
+                  // With entries, they're listed (a new one from there); with none, a new one is begun.
+                  if (docEntries.length) {
+                    setPrun(null);
+                    setChapNotesOpen(true);
+                  } else startChapterNote();
+                }}
                 reading={readingDoc}
                 readingAt={readingDoc ? pl.at : undefined}
                 sel={prun}
@@ -1130,7 +1151,9 @@ export function Read({
                   <p className="loading">
                     {bundledError && !bmod
                       ? `The Bibles in the app couldn't be set up (${bundledError}). Free some space and open the app again.`
-                      : "Opening…"}
+                      : versesLoaded && bmod
+                        ? `The ${bmod.title} has no ${book(loc.book).name} ${loc.chapter}.${missingWhy(sizes, loc.book, isApocrypha(loc.book, loc.chapter))}`
+                        : "Opening…"}
                   </p>
                 ) : layout === "verse" ? (
                   <div className="text verses" dir={bmod?.rtl ? "rtl" : undefined}>
@@ -1249,6 +1272,7 @@ export function Read({
             modules={modules}
             onChanged={onModulesChanged}
             onImage={(src, ring, spots) => setImage({ src, ring, spots })}
+            onWordStudy={onWordStudy}
             screen
             at={{ ...loc, verse: sel }}
             count={verses.length}
@@ -1267,6 +1291,7 @@ export function Read({
             modules={modules}
             onChanged={onModulesChanged}
             onImage={(src, ring, spots) => setImage({ src, ring, spots })}
+            onWordStudy={onWordStudy}
             docked
             actions={
               <>
@@ -1294,9 +1319,12 @@ export function Read({
       )}
       {/* A book's paragraph chosen: the same buttons, on phones and tablets alike. */}
       {onPara && popup}
+      {doc && !onPara && chapNotesOpen && (
+        <VerseNotes entries={docEntries} name={doc.chapter} onNew={startChapterNote} onClose={() => setChapNotesOpen(false)} />
+      )}
       {onPara && (
         <div className="studyrow pararow">
-          <span className="paraname">¶{prun!.from === prun!.to ? prun!.from : `${prun!.from}–${prun!.to}`}</span>
+          <span className="paraname">{paraName(prun!.from, prun!.to)}</span>
           {actions}
         </div>
       )}
@@ -1370,6 +1398,7 @@ export function Read({
           sizes={sizes}
           verseCount={(b, c) => counts.get(`${b}.${c}`) ?? 0}
           onGo={goTo}
+          bibleName={(id) => modules.find((m) => m.id === id)?.abbrev ?? id.toUpperCase()}
           onClose={() => setGoing(false)}
         />
       )}

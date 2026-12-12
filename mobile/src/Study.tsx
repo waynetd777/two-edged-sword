@@ -1,9 +1,19 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { COMMENTARY_ORDER, isXref, orderModules } from "../../src/study";
+import {
+  COMMENTARY_ORDER,
+  commentariesHere,
+  commentaryShown,
+  nothingHere,
+  noXrefs,
+  orderModules,
+  short,
+  xrefCount,
+  xrefModules,
+} from "../../src/study";
 import { ReactNode, TouchEvent, useEffect, useRef, useState } from "react";
-import { fmtRef, Ref } from "../../src/bible";
+import { book, fmtRef, Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
 import { renderHtml } from "../../src/esword";
 import { api, Commentary, Coverage, save, saved, scene, useLibraryKey } from "./api";
@@ -14,9 +24,11 @@ import { DictionaryPanel } from "./Dictionary";
 import { Picker } from "./Picker";
 import type { Module } from "./api";
 
-// Cross-references (study.ts isXref) have their own tab rather than being among the commentaries.
+// Cross-references (study.ts xrefModules) have their own tab rather than being among the commentaries.
 
 type Tab = "commentary" | "xrefs" | "dict" | "maps";
+const refCount = (n: number) => (n === 1 ? "1 reference" : `${n} references`);
+type At = { book: number; chapter: number; verse: number };
 
 function useCommentary(module: string, at: Required<Pick<Ref, "book" | "chapter" | "verse">>) {
   const [c, setC] = useState<Commentary | null | undefined>(undefined);
@@ -59,8 +71,11 @@ export function Study({
   onImage,
   bible,
   verseText,
+  onWordStudy,
 }: {
   modules: Module[];
+  /** A Strong's number tapped in a commentary or a dictionary entry: Word Study opens on it. */
+  onWordStudy?: (num: string) => void;
   /** The library changed (the maps were downloaded). */
   onChanged: () => void;
   onImage: (src: string, ring: Spot[], spots: Spot[]) => void;
@@ -83,14 +98,27 @@ export function Study({
   onGo: (r: Ref) => void;
 }) {
   const [tab, setTab] = useState<Tab>("commentary");
+  /** The commentary chosen, kept from verse to verse; one with nothing on a verse gives way to the first that has. */
   const [module, setModule] = useState<string>(() => saved("commentary", "jfb"));
+  /** Chosen for this very verse, so it shows even with nothing on it. */
+  const [forced, setForced] = useState(false);
   const [picking, setPicking] = useState(false);
   const [coverage, setCoverage] = useState<Coverage[]>([]);
   const [xrefs, setXrefs] = useState<Coverage[]>([]);
   const [xref, setXref] = useState<string>(() => saved("crossRefs", "tsk"));
   useEffect(() => save("crossRefs", xref), [xref]);
   const curX = xrefs.find((c) => c.id === xref) ?? xrefs[0];
-  const commentary = useCommentary(tab === "xrefs" ? (curX?.id ?? "tsk") : module, at);
+  /** The verse's notes, or the commentary's introduction to the chapter or the book. */
+  const [intro, setIntro] = useState<"verse" | "chapter" | "book">("verse");
+  // A "see on…" note followed: the commentary moves there, the reader doesn't, and Back returns (as the desktop's trail).
+  const [trail, setTrail] = useState<At[]>([]);
+  useEffect(() => {
+    setTrail([]);
+    setForced(false);
+    setIntro("verse");
+  }, [at.book, at.chapter, at.verse]);
+  const noteAt = trail[trail.length - 1] ?? at;
+  const away = trail.length > 0;
 
   useEffect(() => {
     scene.then((sc) => {
@@ -107,33 +135,42 @@ export function Study({
     // Only the verse still shown: an answer for one swiped past is dropped.
     let live = true;
     api
-      .coverage(at.book, at.chapter, at.verse)
+      .coverage(noteAt.book, noteAt.chapter, noteAt.verse)
       .then((c) => {
         if (!live) return;
-        // In the desktop's order (study.ts).
-        setCoverage(orderModules(c.filter((x) => !isXref(x)), COMMENTARY_ORDER));
-        setXrefs(c.filter(isXref).sort((a, b) => Number(b.id === "tsk") - Number(a.id === "tsk")));
+        // The cross-references and the commentaries' order are the desktop's (study.ts).
+        const xs = xrefModules(c);
+        const { list, others } = commentariesHere(
+          c,
+          xs.map((x) => x.id),
+          COMMENTARY_ORDER,
+        );
+        setCoverage(orderModules([...list, ...others], COMMENTARY_ORDER));
+        setXrefs(xs);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [at.book, at.chapter, at.verse, lib]);
+  }, [noteAt.book, noteAt.chapter, noteAt.verse, lib]);
 
-  const current = coverage.find((c) => c.id === module);
+  const chosen = coverage.find((c) => c.id === module);
   // A commentary that's gone (removed, or no longer bundled): the first with notes here instead.
   useEffect(() => {
-    if (coverage.length && !current) setModule((coverage.find((c) => c.range) ?? coverage[0]).id);
-  }, [coverage, current]);
-  const withNotes = coverage.filter((c) => c.range).length;
+    if (coverage.length && !chosen) setModule((coverage.find((c) => c.range) ?? coverage[0]).id);
+  }, [coverage, chosen]);
+  const withNotes = coverage.filter((c) => c.range);
+  const without = coverage.length - withNotes.length;
+  // The one chosen when it has notes here (or was chosen for this verse), else the first that has, as on the desktop.
+  const current = (forced ? chosen : undefined) ?? commentaryShown(withNotes, module) ?? chosen;
+  const commentary = useCommentary(tab === "xrefs" ? (curX?.id ?? "tsk") : (current?.id ?? module), tab === "xrefs" ? at : noteAt);
 
-  // Swipe the heading left or right for the next or previous verse.
   // Swipe anywhere in Study left or right for the next or previous verse: a mostly sideways move, not
   // one that starts on something that scrolls sideways itself (a row of chips) or on a map.
   const t0 = useRef<{ x: number; y: number } | null>(null);
   const start = (e: TouchEvent) => {
     const el = e.target as HTMLElement;
-    t0.current = el.closest(".chips, .mapstab, input, textarea") ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    t0.current = el.closest(".chips, .ringed, input, textarea") ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
   const end = (e: TouchEvent) => {
     if (!t0.current) return;
@@ -156,22 +193,97 @@ export function Study({
   const body = () => {
     if (commentary === undefined) return <p className="empty">Opening…</p>;
     if (commentary === null) return <p className="empty">This module couldn't be read.</p>;
-    if (!commentary.verse.length)
-      return (
-        <p className="empty">
-          {tab === "xrefs" ? "No cross-references for this verse." : `${current?.title ?? "This commentary"} has nothing on this verse.`}
-        </p>
-      );
-    return commentary.verse.map((e, i) => (
-      <div key={i} className="entry">
-        <p className="label">
-          {tab === "xrefs" ? (curX?.title ?? "Cross-references") : (current?.title ?? module)} · {span(e, at.book)}
-        </p>
-        <div className="prose" onClick={tab === "xrefs" ? undefined : tapWord(`${current?.title ?? module} on ${fmtRef(at)}`)}>
-          {renderHtml(e.html, { onRef: go })}
+    if (tab === "xrefs") {
+      if (!commentary.verse.length) return <p className="empty">{noXrefs(curX?.title)}</p>;
+      return commentary.verse.map((e, i) => (
+        <div key={i} className="entry">
+          <p className="label">
+            {curX?.title ?? "Cross-references"} · {span(e, at.book)}
+          </p>
+          <div className="prose">{renderHtml(e.html, { onRef: go })}</div>
         </div>
-      </div>
-    ));
+      ));
+    }
+    const title = current?.title ?? module;
+    const words = tapWord(`${title} on ${fmtRef(noteAt)}`);
+    const opts = {
+      onRef: go,
+      onStrongs: onWordStudy,
+      // "See on Mat 5:3": that note, here.
+      onNote: (r: Ref) => {
+        setIntro("verse");
+        setForced(false);
+        setTrail((t) => [...t, { book: r.book, chapter: r.chapter, verse: r.verse ?? 1 }]);
+      },
+    };
+    const shown = intro === "chapter" ? commentary.chapter : intro === "book" ? commentary.book : null;
+    return (
+      <>
+        {away && (
+          <div className="away">
+            <span>Following a note, away from {fmtRef(at)}</span>
+            <button
+              className="mini accent"
+              onClick={() => {
+                setIntro("verse");
+                setTrail((t) => t.slice(0, -1));
+              }}
+            >
+              {trail.length > 1 ? "Back" : `Back to ${at.chapter}:${at.verse}`}
+            </button>
+          </div>
+        )}
+        {(commentary.chapter || commentary.book) && (
+          <div className="chips" style={{ marginBottom: 10 }}>
+            {commentary.chapter && (
+              <button
+                className={`chip ${intro === "chapter" ? "on" : ""}`}
+                aria-pressed={intro === "chapter"}
+                onClick={() => setIntro(intro === "chapter" ? "verse" : "chapter")}
+              >
+                Chapter intro
+              </button>
+            )}
+            {commentary.book && (
+              <button
+                className={`chip ${intro === "book" ? "on" : ""}`}
+                aria-pressed={intro === "book"}
+                onClick={() => setIntro(intro === "book" ? "verse" : "book")}
+              >
+                Book intro
+              </button>
+            )}
+          </div>
+        )}
+        {shown ? (
+          <div className="entry">
+            <p className="label">
+              {title} · {intro === "chapter" ? `${book(noteAt.book).name} ${noteAt.chapter}` : book(noteAt.book).name}
+            </p>
+            <div className="prose" onClick={words}>
+              {renderHtml(shown, opts)}
+            </div>
+          </div>
+        ) : commentary.verse.length ? (
+          commentary.verse.map((e, i) => (
+            <div key={i} className="entry">
+              <p className="label">
+                {title} · {span(e, noteAt.book)}
+              </p>
+              <div className="prose" onClick={words}>
+                {renderHtml(e.html, opts)}
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="empty">
+            {withNotes.length || !coverage.length
+              ? `${current?.title ?? "This commentary"} has nothing on this verse.`
+              : `No commentary in your library covers ${fmtRef(noteAt)}.`}
+          </p>
+        )}
+      </>
+    );
   };
 
   return (
@@ -221,33 +333,37 @@ export function Study({
         {tab === "commentary" && (
           <div className="chooser">
             <button className="pill" onClick={() => setPicking(true)}>
-              {current?.abbrev || current?.title || module}
+              {current ? short(current) || current.title : module}
               <Icon name="down" size={14} />
             </button>
-            <span className="m">{withNotes === 1 ? "1 with notes here" : `${withNotes} with notes here`}</span>
+            <span className="m">
+              {withNotes.length} with notes here{without > 0 && ` · ${nothingHere(without)}`}
+            </span>
           </div>
         )}
-        {tab === "xrefs" && xrefs.length > 1 && (
-          // A pill each, as the desktop has them; the one chosen is kept.
+        {tab === "xrefs" && xrefs.length > 0 && (
+          // A pill each, named as the desktop names them, with how many references the verse has; the one chosen is kept.
           <div className="chooser" role="radiogroup" aria-label="Cross-references from">
-            {xrefs.map((c) => (
-              <button
-                key={c.id}
-                role="radio"
-                aria-checked={c.id === curX?.id}
-                className={`pill ${c.id === curX?.id ? "on" : ""}`}
-                onClick={() => setXref(c.id)}
-              >
-                {c.id === "tsk" ? "TSK" : /openbible/i.test(c.id + c.title) ? "OpenBible" : c.abbrev || c.title}
-              </button>
-            ))}
+            {xrefs.length > 1 &&
+              xrefs.map((c) => (
+                <button
+                  key={c.id}
+                  role="radio"
+                  aria-checked={c.id === curX?.id}
+                  className={`pill ${c.id === curX?.id ? "on" : ""}`}
+                  onClick={() => setXref(c.id)}
+                >
+                  {short(c) || c.title}
+                </button>
+              ))}
+            {commentary && <span className="m">{refCount(xrefCount(commentary.verse.map((e) => e.html).join("")))}</span>}
           </div>
         )}
         <div className="sbody">
           {tab === "maps" ? (
             <MapsTab at={at} modules={modules} onChanged={onChanged} onGo={go} onOpen={onImage} />
           ) : tab === "dict" ? (
-            <DictionaryPanel modules={modules} text={verseText} onGo={go} />
+            <DictionaryPanel modules={modules} text={verseText} onGo={go} onWordStudy={onWordStudy} />
           ) : (
             body()
           )}
@@ -270,12 +386,14 @@ export function Study({
                 : `vv. ${c.range[1]}–${c.range[3]}`
               : undefined,
           }))}
-          module={module}
-          hasLabel={`Notes on ${fmtRef(at)}`}
+          module={current?.id ?? module}
+          hasLabel={`Notes on ${fmtRef(noteAt)}`}
           noneLabel="Nothing on this verse"
           emptyLabel="None of your commentaries has notes here."
           onPick={(id) => {
             setModule(id);
+            setForced(true);
+            setIntro("verse");
             setPicking(false);
           }}
           onClose={() => setPicking(false)}

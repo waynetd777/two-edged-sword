@@ -7,24 +7,30 @@
 // tree, lines and all: a tap on a card lights its line of descent, as hovering does there, and its ⓘ says
 // what it is.
 
+import { useWide } from "./platform";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookSizes } from "../../src/bible";
 import {
   ALL,
   apocryphaIn,
   comparable,
+  compareHint,
+  compareTargets,
   EDGES,
   era,
   ERAS,
   FAMILIES,
+  historyIntro,
   KJV,
   LATER,
+  lineOfDescent,
   matches,
   NT_TEXT,
   pairs,
   Source,
   the,
   TIERS,
+  treeLines,
   View,
 } from "../../src/kjvSources";
 import { api, Module, save, saved } from "./api";
@@ -39,19 +45,6 @@ async function bookSizes(bible: string): Promise<BookSizes> {
   const sz: BookSizes = new Map();
   for (const [b, c] of await api.chapterSizes(bible)) sz.set(b, Math.max(sz.get(b) ?? 0, c));
   return sz;
-}
-
-/** A tablet in landscape: room for the desktop's tree (as Read's study pane beside the text). */
-const WIDE = "(orientation: landscape) and (min-width: 900px)";
-function useWide() {
-  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
-  useEffect(() => {
-    const m = window.matchMedia(WIDE);
-    const on = () => setWide(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
 }
 
 export function KjvHistory({
@@ -103,68 +96,21 @@ export function KjvHistory({
     setTimeout(() => document.getElementById(`ks-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
 
-  // The tree's lines, as the desktop draws them (src/KjvHistory.tsx): again whenever a card changes size,
+  // The tree's lines, as the desktop draws them (kjvSources.ts treeLines): again whenever a card changes size,
   // and when the screen is shown (it has no size while hidden).
   useLayoutEffect(() => {
     const el = box.current;
     if (!wide || !el) return;
-    const draw = () => {
-      const o = el.getBoundingClientRect();
-      setLines(
-        edges.flatMap(([a, b]) => {
-          const ea = cards.current.get(a),
-            eb = cards.current.get(b);
-          if (!ea || !eb) return [];
-          const ra = ea.getBoundingClientRect(),
-            rb = eb.getBoundingClientRect();
-          // After the KJV the tree runs left to right in time: from a card's right side to the next one's left.
-          if (view === "after") {
-            const x1 = ra.right - o.left,
-              y1 = ra.top + 22 - o.top,
-              x2 = rb.left - o.left,
-              y2 = rb.top + 22 - o.top,
-              dx = Math.max(18, (x2 - x1) / 2);
-            return [{ a, b, d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` }];
-          }
-          const x1 = ra.left + ra.width / 2 - o.left,
-            y1 = ra.bottom - o.top,
-            x2 = rb.left + rb.width / 2 - o.left,
-            y2 = rb.top - o.top;
-          // Same tier (Tyndale → Coverdale): over the top.
-          if (Math.abs(ra.top - rb.top) < 4) {
-            const ya = ra.top - o.top;
-            return [{ a, b, d: `M${x1},${ya} C${x1},${ya - 28} ${x2},${ya - 28} ${x2},${ya}` }];
-          }
-          const my = (y1 + y2) / 2;
-          return [{ a, b, d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}` }];
-        }),
-      );
-    };
+    const draw = () => setLines(treeLines(view, el.getBoundingClientRect(), (id) => cards.current.get(id)?.getBoundingClientRect()));
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(el);
     cards.current.forEach((c) => ro.observe(c));
     return () => ro.disconnect();
-  }, [wide, view, edges]);
+  }, [wide, view]);
 
   // The chosen card's ancestors and descendants.
-  const lit = new Set<string>();
-  if (sel) {
-    const up = (id: string) => {
-      if (lit.has(id + "^")) return;
-      lit.add(id + "^");
-      lit.add(id);
-      edges.filter(([, b]) => b === id).forEach(([a]) => up(a));
-    };
-    const down = (id: string) => {
-      if (lit.has(id + "v")) return;
-      lit.add(id + "v");
-      lit.add(id);
-      edges.filter(([a]) => a === id).forEach(([, b]) => down(b));
-    };
-    up(sel);
-    down(sel);
-  }
+  const lit = sel ? lineOfDescent(edges, sel) : new Set<string>();
 
   /** The date, and the Greek its New Testament follows. */
   const date = (s: Source) => (
@@ -244,6 +190,7 @@ export function KjvHistory({
             Apocrypha in {(have[0] ?? near[0]).abbrev}: {apo[(have[0] ?? near[0]).id].join(", ")}.
           </p>
         )}
+        {compareTargets(s).length > 0 && !comparable(s, bibles).length && <p className="m">{compareHint(s)}</p>}
         {cameFrom.length > 0 && (
           <div className="ks-links">
             <span className="label">Came from</span>
@@ -392,9 +339,6 @@ export function KjvHistory({
     </section>
   );
 
-  const haveCount = ALL.filter((s) => matches(s, bibles).have.length).length;
-  const laterCount = LATER.filter((s) => matches(s, bibles).have.length).length;
-
   return (
     <>
       <header className="topbar">
@@ -429,9 +373,13 @@ export function KjvHistory({
           {view === "before" ? "Where the King James Version came from" : "The English Bibles since the King James"}
         </h2>
         <p className="m ks-intro">
-          {view === "before"
-            ? `The translators worked from printed editions, each resting on manuscript traditions. ${haveCount} of ${ALL.length} are in your library.`
-            : `By family, oldest first; each was revised from the one it came from. ${laterCount} of ${LATER.length} are in your library.`}{" "}
+          {historyIntro(
+            view,
+            bibles,
+            wide
+              ? "By family, oldest on the left; each line runs from a Bible to one revised from it."
+              : "By family, oldest first; each was revised from the one it came from.",
+          )}{" "}
           {wide
             ? "Tap a card for its line of descent, ⓘ for what it is, a label to read it, or “vs” to compare."
             : "Tap a card for what it is and where it came from, a label to read it, or “vs” to compare."}

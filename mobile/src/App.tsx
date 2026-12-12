@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { WORD_DEFAULT } from "../../src/words";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { discover, pair, startSync } from "./phoneSync";
@@ -24,6 +25,8 @@ import { history, Tab } from "./history";
 import { MissingVoice, onMissingVoice } from "./player";
 import { WebPageHost } from "./WebPage";
 import { QuietHost, useQuietStep } from "./QuietSession";
+import { useIdle } from "../../src/idle";
+import { ANDROID, deviceWord, IPAD, VOICES_AT } from "./platform";
 
 /** The voice each language is read in, and what it reads, for the message when the phone has none. */
 const VOICE: Record<string, { voice: string; what: string }> = {
@@ -31,13 +34,14 @@ const VOICE: Record<string, { voice: string; what: string }> = {
   he: { voice: "Hebrew", what: "Hebrew and Syriac" },
   la: { voice: "Italian", what: "Latin" },
 };
-const ANDROID = /Android/.test(navigator.userAgent);
+/** What counts as use, for keeping the screen on. */
+const USE = ["pointerdown", "touchstart", "scroll", "keydown", "visibilitychange"] as const;
 
 export function App() {
   const [tab, setTab] = useState<Tab>("read");
   /** Something to open in Read, from another tab; n makes the same place twice count twice. */
   const [jump, setJump] = useState<(Jump & { n: number }) | null>(null);
-  const [word, setWord] = useState<string>(() => saved("wordStudy", "G26"));
+  const [word, setWord] = useState<string>(() => saved("wordStudy", WORD_DEFAULT));
   useEffect(() => save("wordStudy", word), [word]);
   /** Opens Word Study on a number or word, as a step back can return from. */
   const study = (w: string) => {
@@ -150,7 +154,7 @@ export function App() {
           if (r.dir) return invoke("set_bundled", { dir: r.dir }).then(loadModules);
         })
         .catch(() => {});
-    if ((window as unknown as { TesInsets?: unknown }).TesInsets) bundled();
+    if (ANDROID) bundled();
     window.addEventListener("tes-bundled", bundled);
     // The week's reminders, from today: again whenever a day is marked read or the plan changes.
     syncReminders().catch(() => {});
@@ -182,9 +186,9 @@ export function App() {
       // sweeplater: looks for waiting modules again after 8s, as the app coming forward would.
       if (sc.includes("sweeplater")) setTimeout(() => window.dispatchEvent(new Event("tes-inbox")), 8000);
       if (sc.includes("adding")) setTimeout(() => setAdding("Adding 2 modules…"), 2500);
-      // Debug: page=<journal|settings|help|history|prayer> opens that screen.
+      // Debug: page=<journal|plans|settings|help|history|prayer> opens that screen.
       const pg = sc.find((x) => x.startsWith("page="))?.slice(5);
-      if (pg === "journal" || pg === "settings" || pg === "help" || pg === "history" || pg === "prayer") setTab(pg);
+      if (pg === "journal" || pg === "plans" || pg === "settings" || pg === "help" || pg === "history" || pg === "prayer") setTab(pg);
       // entry=<id>: a journal entry open to read; newentry: a new one open to write.
       const en = sc.find((x) => x.startsWith("entry="));
       if (en) journal.load().then(() => openEntry(en.slice(6)));
@@ -230,30 +234,10 @@ export function App() {
   // Android: the screen stays on in Read and through Quiet time, as on the Mac, until ten minutes pass with
   // no touch or scrolling (a new part of Quiet time counts as use). iOS leaves it to its own setting.
   const quiet = useQuietStep();
-  const [idle, setIdle] = useState(false);
-  const pokeRef = useRef(() => {});
+  const { idle, poke } = useIdle(USE, ANDROID);
   useEffect(() => {
-    if (!ANDROID) return;
-    let t = 0;
-    const poke = () => {
-      setIdle(false);
-      window.clearTimeout(t);
-      t = window.setTimeout(() => setIdle(true), 10 * 60_000);
-    };
-    const evs = ["pointerdown", "touchstart", "scroll", "keydown"];
-    evs.forEach((e) => window.addEventListener(e, poke, { capture: true, passive: true }));
-    document.addEventListener("visibilitychange", poke);
-    pokeRef.current = poke;
-    poke();
-    return () => {
-      window.clearTimeout(t);
-      evs.forEach((e) => window.removeEventListener(e, poke, { capture: true }));
-      document.removeEventListener("visibilitychange", poke);
-    };
-  }, []);
-  useEffect(() => {
-    if (quiet) pokeRef.current();
-  }, [quiet]);
+    if (quiet) poke();
+  }, [quiet, poke]);
   const awake = ANDROID && !idle && (quiet > 0 || tab === "read");
   useEffect(() => {
     if (ANDROID) invoke("plugin:tes-native|keep_awake", { on: awake }).catch(() => {});
@@ -280,7 +264,7 @@ export function App() {
         />
       </div>
       <div className="screen" hidden={tab !== "search"}>
-        <Search modules={modules} active={tab === "search"} onJump={open} query={query} />
+        <Search modules={modules} active={tab === "search"} onJump={open} onWordStudy={study} query={query} />
       </div>
       <div className="screen" hidden={tab !== "words"}>
         <WordStudy modules={modules} target={word} onTarget={study} onJump={open} onDictionary={(w) => setDict({ start: w })} />
@@ -298,6 +282,7 @@ export function App() {
             history.push({ tab: "words", word });
             setTab("words");
           }}
+          onGo={(r) => open({ ref: r })}
         />
       </div>
       <div className="screen" hidden={tab !== "plans"}>
@@ -334,19 +319,21 @@ export function App() {
             setDict(null);
             open({ ref: r });
           }}
+          onWordStudy={(n) => {
+            setDict(null);
+            study(n);
+          }}
           onClose={() => setDict(null)}
         />
       )}
       <TextWordHost
-        strongsBible={
-          modules.find((m) => m.kind === "bible" && m.strongs && m.id.startsWith("kjv"))?.id ??
-          modules.find((m) => m.kind === "bible" && m.strongs)?.id
-        }
+        modules={modules}
         onWordStudy={study}
         onDictionary={(m, topic) => {
           save("dictionary", m);
           setDict({ start: topic, n: Date.now() });
         }}
+        onLookUp={(w) => setDict({ start: w, n: Date.now() })}
         onSearch={(q) => {
           setDict(null);
           history.push({ tab: "search" });
@@ -354,20 +341,21 @@ export function App() {
           setQuery({ q, n: Date.now() });
         }}
       />
-      <JournalHost onGo={(r) => open({ ref: r })} />
+      <JournalHost
+        modules={modules}
+        onGo={(r) => open({ ref: r })}
+        onDoc={(d) => open({ book: d.module, chapter: d.chapter, para: d.para })}
+      />
       {noVoice && (
         <div className="adding" role="alertdialog" aria-label="No voice for this language">
           <span className="tick bad" aria-hidden>
             !
           </span>
           <span>
-            This {/iPad/.test(navigator.userAgent) ? "iPad" : "phone"} has no {VOICE[noVoice.lang]?.voice} voice, so{" "}
-            {VOICE[noVoice.lang]?.what} is read in English.
+            This {IPAD ? "iPad" : deviceWord} has no {VOICE[noVoice.lang]?.voice} voice, so {VOICE[noVoice.lang]?.what} is read in English.
           </span>
           <span className="m">
-            {ANDROID
-              ? `${noVoice.download ? "One can be downloaded" : "Add one"} in Settings › Text-to-speech output › Google › Install voice data.`
-              : "Add one in Settings › Accessibility › Spoken Content › Voices."}
+            {ANDROID && noVoice.download ? "One can be downloaded" : "Add one"} in {VOICES_AT}.
           </span>
           <div className="btns">
             {ANDROID && (

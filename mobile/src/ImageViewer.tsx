@@ -3,8 +3,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { TouchEvent, useEffect, useRef, useState } from "react";
-import { fmtRef, Ref } from "../../src/bible";
-import type { Spot } from "./MapsTab";
+import { Ref } from "../../src/bible";
+import { PlaceVerses, Spot } from "./MapsTab";
 
 const MAX = 8;
 
@@ -223,20 +223,7 @@ export function ImageViewer({
           <button className="x" aria-label="Close the place" onClick={() => setPicked(null)}>
             ✕
           </button>
-          <p className="label">
-            {picked.name} · {picked.refs.length} {picked.refs.length === 1 ? "verse" : "verses"}
-          </p>
-          <div className="prose">
-            {picked.refs.slice(0, 80).map((r, i) => (
-              <span key={i}>
-                {i > 0 && " · "}
-                <a className="ref" onClick={() => onGo?.(r)}>
-                  {fmtRef(r, "short")}
-                </a>
-              </span>
-            ))}
-            {picked.refs.length > 80 && <span className="m"> and {picked.refs.length - 80} more</span>}
-          </div>
+          <PlaceVerses place={picked} onGo={onGo} />
         </div>
       )}
       {t.s === 1 && !down && !picked && (

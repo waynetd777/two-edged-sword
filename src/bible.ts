@@ -376,3 +376,14 @@ export const SECTIONS: { name: string; from: number; to: number }[] = [
   { name: "Revelation", from: 66, to: 66 },
 ];
 export const sectionOf = (b: number) => (b > 66 ? "Apocrypha" : (SECTIONS.find((s) => b >= s.from && b <= s.to)?.name ?? ""));
+
+/** Why a Bible has no such chapter, as both apps say it after "The … has no ….": told from the books it
+ *  has (`books`; unknown while null). `apoEmpty`: an Apocrypha chapter that came back empty. */
+export function missingWhy(books: { has(b: number): boolean; keys(): Iterable<number> } | null, b: number, apoEmpty = false): string {
+  if (!books || books.has(b)) return apoEmpty ? " It doesn't have the Apocrypha." : "";
+  if (b > 66) return " It doesn't have the Apocrypha.";
+  const all = [...books.keys()];
+  if (all.every((x) => x <= 39)) return " It has only the Old Testament.";
+  if (all.every((x) => x >= 40 && x <= 66)) return " It has only the New Testament.";
+  return ` It doesn't include ${book(b).name}.`;
+}

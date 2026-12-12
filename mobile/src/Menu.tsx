@@ -1,26 +1,16 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-// The menu: ☰ at the left of every screen's top bar opens it from the left. The desktop's logo, then its
-// screens in the desktop sidebar's order and with its icons (src/Shell.tsx NAV, src/icons.tsx).
+// The menu: ☰ at the left of every screen's top bar opens it from the left. The desktop's logo, then the
+// screens in the desktop sidebar's order and with its icons (src/screens.ts, src/icons.tsx).
 
 import { useSyncExternalStore } from "react";
 import { Icon as DeskIcon, Wordmark } from "../../src/icons";
+import { PHONE_SCREENS } from "../../src/screens";
 import type { Tab } from "./history";
 import { phoneProblem, syncLine, syncNow, useSync, useSyncLevel } from "./phoneSync";
 
-export const SCREENS: { id: Tab; label: string; icon: string }[] = [
-  { id: "read", label: "Read", icon: "read" },
-  { id: "search", label: "Search", icon: "search" },
-  { id: "words", label: "Word Study", icon: "word" },
-  { id: "journal", label: "Journal", icon: "journal" },
-  { id: "plans", label: "Quiet time", icon: "plans" },
-  { id: "prayer", label: "Prayer", icon: "prayer" },
-  { id: "library", label: "Library", icon: "library" },
-  { id: "history", label: "KJV History", icon: "lineage" },
-  { id: "settings", label: "Settings", icon: "settings" },
-  { id: "help", label: "Help", icon: "help" },
-];
+const SCREENS: { id: Tab; label: string; icon: string }[] = PHONE_SCREENS;
 
 let open = false;
 const watchers = new Set<() => void>();

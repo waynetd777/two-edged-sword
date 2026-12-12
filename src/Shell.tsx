@@ -3,6 +3,7 @@
 
 import { ReactNode, useState } from "react";
 import { fmtRef, isApocrypha } from "./bible";
+import { paraName } from "./docref";
 import { HelpButton } from "./Help";
 import { Icon, Wordmark } from "./icons";
 import { Screen, useApp } from "./state";
@@ -12,24 +13,10 @@ import { confirmDelete, Popover, SearchList } from "./ui";
 import { shortcut } from "./keys";
 import { deviceLevel, deviceLine, worst } from "./syncStatus";
 import { openAtPhones, useSyncDevices } from "./syncDevices";
+import { DESKTOP_NAV } from "./screens";
 
-const NAV: { s: Screen; label: string; icon: string; key: string; tip: string }[] = [
-  { s: "read", label: "Read", icon: "read", key: "1", tip: "Read the Bible beside the study pane" },
-  { s: "compare", label: "Compare", icon: "compare", key: "2", tip: "Translations side by side" },
-  { s: "search", label: "Search", icon: "search", key: "3", tip: "Search the Bible, commentaries, dictionaries and journal" },
-  { s: "word", label: "Word Study", icon: "word", key: "4", tip: "A Greek or Hebrew word: its meaning and every use" },
-  { s: "journal", label: "Journal", icon: "journal", key: "5", tip: "Your journal, linked to the verses" },
-  { s: "plans", label: "Quiet time", icon: "plans", key: "6", tip: "Reading plans and devotionals for today" },
-  { s: "prayer", label: "Prayer", icon: "prayer", key: "7", tip: "Your prayer list, in categories of your own" },
-  { s: "library", label: "Library", icon: "library", key: "8", tip: "Your modules and their order" },
-  {
-    s: "history",
-    label: "KJV History",
-    icon: "lineage",
-    key: "9",
-    tip: "Where the King James Version came from, and which of its sources you have",
-  },
-];
+/** The sidebar's screens (screens.ts, shared with the phone's menu). */
+const NAV: { s: Screen; label: string; icon: string; key: string; tip: string }[] = DESKTOP_NAV;
 export const SCREEN_KEYS = NAV.map((n) => n.s);
 
 /** How long ago, in calendar days: something read late yesterday was "1d" this morning. */
@@ -131,7 +118,7 @@ export function Sidebar() {
                 <Icon name="bookmark" style={{ color: "var(--accent)", flexShrink: 0 }} />
                 <span className="t">{b.doc.title}</span>
                 {/* A whole chapter is paragraph 0. */}
-                {b.doc.para > 0 && <span className="r">¶{b.doc.para}</span>}
+                {b.doc.para > 0 && <span className="r">{paraName(b.doc.para)}</span>}
                 {remove("Remove bookmark", () => app.removeBookmark(b.id))}
               </button>
             ) : (

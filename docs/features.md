@@ -112,19 +112,23 @@ It works the same on Windows, except:
 - **[Quiet time](app:settings#quiet-time)**: the daily reminder, and what to do when you fall behind.
 - **[AI assistant](app:settings#ai-assistant)**: which tools are installed, the default model, what Ask may read and send, and
   whether it suggests a next question ([Ask](ask.md)).
-- **[Phones and tablets](app:settings#phones-and-tablets)**: for the phone app, coming soon ([Sync with your phone](#sync-with-your-phone)):
+- **[Phones and tablets](app:settings#phones-and-tablets)**: for the phone app ([Sync with your phone](#sync-with-your-phone)):
   pairing, and the devices paired, with when each last synced.
 - At the bottom: the app's version and build number, its licence, and **Website**, which opens
   [two-edged-sword.davies.co.za](https://two-edged-sword.davies.co.za/).
 
 ## Sync with your phone
 
-The phone app, for iPhone, iPad and Android, is coming soon. Once it's out, it keeps these the same as on this computer:
+The phone app, for iPhone, iPad and Android, keeps these the same as on this computer:
 
 - bookmarks and highlights
-- reading plans and the days ticked
-- Recent, and the chapter you're at in each book
 - the journal: entries written or changed on a phone are saved in your journal files here
+- the prayer list
+- reading plans, the days ticked, and Quiet time's steps
+- the devotional websites you've added
+- Recent, and the chapter you're at in each book
+
+Today's worship songs and closing verse, chosen here, are sent to the phone to play and read.
 
 To pair a phone or tablet:
 
@@ -154,6 +158,9 @@ When something isn't right, a dot shows on **Settings** in the sidebar. Its tool
 | --- | --- |
 | Amber | A device's last sync failed, or it hasn't synced for over a week. |
 | Red | It needs you: the journal couldn't be saved here, or the journal, saved data or sync's records couldn't be read. |
+
+The phone app's own dot is slower to turn amber: several failed syncs, and none that worked for over a day.
+The phone is the one that calls, so its syncs fail whenever this computer is off.
 
 ## Licence and credits
 

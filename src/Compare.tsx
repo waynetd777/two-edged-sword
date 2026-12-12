@@ -1,7 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { compareForm, diffWords } from "./study";
+import { compareForm, compareMarks, compareSame, COMPARE_WORDS, sameText } from "./study";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Verse } from "./api";
 import { AskPanel, useAskOpener, withheld } from "./Ask";
@@ -169,20 +169,21 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
     for (const c of cols) m[c] = new Map((data[c] ?? []).map((v) => [v.v, tokenize(v.text)]));
     return m;
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Each column's differences, verse by verse: from the first column, and the first's from the second.
+  // Each column's differences, verse by verse, and whether it reads as the first does: from the first
+  // column, and the first's from the second, as every device marks them (study.ts).
   const colKey = cols.join(",");
   const diffs = useMemo(() => {
-    const words = (c: string | undefined, v: number) =>
-      c ? (toks[c]?.get(v) ?? []).filter((t) => t.word).map((t) => compareForm(t.text)) : [];
-    const m = new Map<string, Set<number>>();
+    const m = new Map<number, { marks: (Set<number> | null)[]; same: boolean[] }>();
     if (!diff) return m;
     for (const v of verseNums) {
-      const base = words(cols[0], v);
-      cols.forEach((c, i) => {
-        if (!toks[c]?.get(v)) return;
-        if (i > 0) m.set(`${c}/${v}`, diffWords(base, words(c, v)));
-        else if (cols.length > 1) m.set(`${c}/${v}`, diffWords(words(cols[1], v), base));
-      });
+      const words = cols.map((c) =>
+        toks[c]
+          ?.get(v)
+          ?.filter((t) => t.word)
+          .map((t) => compareForm(t.text)),
+      );
+      const marks = compareMarks(words);
+      m.set(v, { marks, same: cols.map((_, i) => compareSame(words, marks, i)) });
     }
     return m;
   }, [toks, verseNums, colKey, diff]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -259,10 +260,10 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
         {isApocrypha(loc.book, loc.chapter) && <ApoPill title={apocryphaName(loc.book, loc.chapter)} />}
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginLeft: "auto" }}>
           <Switch on={diff} onChange={setDiff}>
-            Highlight differences
+            {COMPARE_WORDS.diff}
           </Switch>
           <Switch on={nums} onChange={setNums}>
-            Strong's numbers
+            {COMPARE_WORDS.nums}
           </Switch>
           <button
             type="button"
@@ -320,7 +321,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
               </span>
               {i > 0 && diff && (
                 <span className="n" style={{ whiteSpace: "nowrap" }}>
-                  vs {app.mod("bible", cols[0])?.abbrev}
+                  {COMPARE_WORDS.vs(app.mod("bible", cols[0])?.abbrev ?? "")}
                 </span>
               )}
               {cols.length > 1 && (
@@ -370,7 +371,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
       <div className="sidenav-wrap" style={{ flexGrow: 1 }}>
         <div ref={scroller} className="scroll" style={{ flexGrow: 1, background: "var(--panel)", borderTop: "1px solid var(--border)" }}>
           {verseNums.map((v) => {
-            const baseLength = (toks[cols[0]]?.get(v) ?? []).filter((t) => t.word).length;
+            const dv = diffs.get(v);
             return (
               <div
                 key={v}
@@ -397,8 +398,8 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
                         —
                       </div>
                     );
-                  const d = diffs.get(`${c}/${v}`) ?? null;
-                  const same = i > 0 && diff && d && d.size === 0 && t.filter((x) => x.word).length === baseLength;
+                  const d = dv?.marks[i] ?? null;
+                  const same = !!dv?.same[i];
                   return (
                     <div
                       key={c}
@@ -412,11 +413,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
                         red={settings.redLetters}
                         showNums={nums && !!app.mod("bible", c)?.strongs}
                         activeWi={word?.bible === c && word.verse === v ? word.token.wi : undefined}
-                        speakingChar={
-                          reading && ps.verse === v && settings.highlightWords && (c === readBible || `${c}+` === readBible)
-                            ? ps.char
-                            : undefined
-                        }
+                        speakingChar={reading && ps.verse === v && settings.highlightWords && sameText(c, readBible) ? ps.char : undefined}
                         onPick={pickWord}
                         verse={v}
                         bible={c}
@@ -424,7 +421,7 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
                       {same && (
                         <div style={{ marginTop: 4 }}>
                           <span className="chip" style={{ minHeight: 20, fontSize: 11, color: "var(--muted)", cursor: "default" }}>
-                            Same as {app.mod("bible", cols[0])?.abbrev}
+                            {COMPARE_WORDS.same(app.mod("bible", cols[0])?.abbrev ?? "")}
                           </span>
                         </div>
                       )}

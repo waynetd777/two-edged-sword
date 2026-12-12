@@ -6,7 +6,9 @@
 
 import { useEffect, useState } from "react";
 import { scene } from "./api";
-import { deviceName, discover, pair, PAIR_AGAIN, syncLine, syncNow, unpair, useSync } from "./phoneSync";
+import { WHAT_SYNCS } from "../../src/syncStatus";
+import { discover, pair, PAIR_AGAIN, syncLine, syncNow, unpair, useSync } from "./phoneSync";
+import { deviceName } from "./platform";
 
 type Found = Awaited<ReturnType<typeof discover>>[number];
 
@@ -103,8 +105,7 @@ export function SyncSettings() {
   return (
     <div className="card" id="sync">
       <p className="m" style={{ margin: "0 0 10px" }}>
-        Keep bookmarks, highlights, reading plans, Recent and your place in each book the same as Two-edged Sword on your computer, whenever
-        this device is on the same Wi-Fi.
+        {WHAT_SYNCS} stay the same as in Two-edged Sword on your computer, whenever this device is on the same Wi-Fi.
       </p>
       {step === "idle" && (
         <button className="primary" onClick={look}>

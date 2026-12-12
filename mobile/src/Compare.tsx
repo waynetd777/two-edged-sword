@@ -1,16 +1,17 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { compareForm, diffWords } from "../../src/study";
-import { useEffect, useState } from "react";
+import { compareForm, compareMarks, compareSame, COMPARE_WORDS, sameText } from "../../src/study";
+import { Fragment, useEffect, useState } from "react";
 import { Token } from "../../src/esword";
 import { api, Module, save, saved, useLibraryKey, Verse } from "./api";
 import { Icon } from "./icons";
 
-/** The Bibles Compare starts with, as the mockups and the desktop's defaults have them. */
-export const COMPARE_DEFAULT = ["kjv", "asv", "bsb", "web", "ylt"];
+/** The Bibles Compare starts with: the desktop's too (study.ts). */
+export { COMPARE_DEFAULT } from "../../src/study";
 
-const words = (ts: Token[]) => ts.filter((t) => t.word).map((t) => compareForm(t.text));
+/** A Bible's words of the verse as Compare compares them; none where it hasn't the verse. */
+const words = (ts: Token[] | undefined) => (ts?.length ? ts.filter((t) => t.word).map((t) => compareForm(t.text)) : undefined);
 
 /** Each Bible's verses of a chapter, from the last copy at once and then from the module. */
 export function useChapters(ids: string[], l: { book: number; chapter: number }) {
@@ -57,8 +58,15 @@ export function CompareView({
   /** Reading aloud: the Bible being read and the word in the verse, marked as on the other reading pages. */
   said?: { bible: string; at: number };
 }) {
-  const base = ids.includes("kjv") ? "kjv" : (ids[0] ?? "");
-  const baseWords = words(tokensOf(base) ?? []);
+  // Differences as the desktop marks them (study.ts): each Bible's from the first, the first's from the second.
+  const all = ids.map((id) => tokensOf(id));
+  const ws = all.map(words);
+  const marks = diff ? compareMarks(ws) : [];
+  const abbrev = (id: string | undefined) => (id ? bibles.find((b) => b.id === id)?.abbrev || id.toUpperCase() : "");
+  // Strong's numbers after their words, in the Bibles that have them: a switch, as on the desktop.
+  const [nums, setNums] = useState<boolean>(() => saved("compareNums", true));
+  useEffect(() => save("compareNums", nums), [nums]);
+  const numbered = ids.some((id) => bibles.find((b) => b.id === id)?.strongs);
   return (
     <>
       <div className="cmpbar">
@@ -69,21 +77,32 @@ export function CompareView({
           </button>
         </span>
         <label className="switch">
-          Differences from the {bibles.find((b) => b.id === base)?.abbrev || base.toUpperCase() || "first"}
+          {COMPARE_WORDS.diff}
           <input type="checkbox" checked={diff} onChange={(e) => onDiff(e.target.checked)} />
           <span className="knob" aria-hidden="true" />
         </label>
+        {numbered && (
+          <label className="switch">
+            {COMPARE_WORDS.nums}
+            <input type="checkbox" checked={nums} onChange={(e) => setNums(e.target.checked)} />
+            <span className="knob" aria-hidden="true" />
+          </label>
+        )}
       </div>
       <div className="cmp">
-        {ids.map((id) => {
+        {ids.map((id, n) => {
           const m = bibles.find((b) => b.id === id);
-          const ts = tokensOf(id);
-          const d = diff && id !== base && ts ? diffWords(baseWords, words(ts)) : null;
+          const ts = all[n];
+          const d = marks[n] ?? null;
           // The card of the Bible being read (the KJV's for the KJV+, the same text) marks the word.
-          const reading = said && (said.bible === id || said.bible === `${id}+`) ? said.at : undefined;
+          const reading = said && sameText(said.bible, id) ? said.at : undefined;
+          const showNums = nums && !!m?.strongs;
           return (
             <div key={id} className="card">
-              <p className={`abbr ${id === base ? "base" : ""}`}>{m?.abbrev || id.toUpperCase()}</p>
+              <p className={`abbr ${n === 0 ? "base" : ""}`}>
+                {abbrev(id)}
+                {diff && n > 0 && <span className="vs"> · {COMPARE_WORDS.vs(abbrev(ids[0]))}</span>}
+              </p>
               {!ts ? (
                 <p className="empty">Opening…</p>
               ) : !ts.length ? (
@@ -102,13 +121,23 @@ export function CompareView({
                       .join(" ")
                       .trim();
                     return (
-                      <span key={i} className={cls || undefined} onClick={() => onWord(id, i)}>
-                        {t.italic ? <i>{t.text}</i> : t.text}
-                      </span>
+                      <Fragment key={i}>
+                        <span className={cls || undefined} onClick={() => onWord(id, i)}>
+                          {t.italic ? <i>{t.text}</i> : t.text}
+                        </span>
+                        {/* As on the desktop: a number after the last word of its group, without its G or H. */}
+                        {showNums &&
+                          t.showNums?.map((num) => (
+                            <span key={num} className="sn" onClick={() => onWord(id, i)}>
+                              {num.slice(1)}
+                            </span>
+                          ))}
+                      </Fragment>
                     );
                   })}
                 </p>
               )}
+              {diff && compareSame(ws, marks, n) && <p className="same">{COMPARE_WORDS.same(abbrev(ids[0]))}</p>}
             </div>
           );
         })}
@@ -153,20 +182,19 @@ export function CompareEdit({
         </div>
         <div className="sbody">
           <div className="list">
-            {bibles
-              .filter((b) => !b.id.endsWith("+"))
-              .map((b) => (
-                <button key={b.id} className={`row ${ids.includes(b.id) ? "on" : ""}`} onClick={() => toggle(b.id)}>
-                  <span className="grow">{b.title}</span>
-                  <span className="m">{b.abbrev}</span>
-                  <span style={{ width: 18, color: "var(--accent)", display: "flex" }}>
-                    {ids.includes(b.id) && <Icon name="check" size={18} />}
-                  </span>
-                </button>
-              ))}
+            {bibles.map((b) => (
+              <button key={b.id} className={`row ${ids.includes(b.id) ? "on" : ""}`} onClick={() => toggle(b.id)}>
+                <span className="grow">{b.title}</span>
+                <span className="m">{b.abbrev}</span>
+                <span style={{ width: 18, color: "var(--accent)", display: "flex" }}>
+                  {ids.includes(b.id) && <Icon name="check" size={18} />}
+                </span>
+              </button>
+            ))}
           </div>
           <p className="m" style={{ marginTop: 12 }}>
-            Shown in the order you tick them; at least one stays ticked. The KJV, when ticked, is the one differences are marked against.
+            Shown in the order you tick them; at least one stays ticked. Differences are marked against the first, and the first's against
+            the second.
           </p>
         </div>
       </section>

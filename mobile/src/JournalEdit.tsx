@@ -1,16 +1,36 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-// The journal on the phone: a simple editor for an entry (its title, verses and text, as Markdown), the
-// list of entries under More, and the list of a verse's entries that the note button opens (Read.tsx).
-// Entries are the desktop's own, kept in journal.ts and synced with it.
+// The journal on the phone: a simple editor for an entry (its title, links, tags and text, as Markdown),
+// the list of entries under More, and the list of a verse's entries that the note button opens (Read.tsx).
+// Entries are the desktop's own, kept in journal.ts and synced with it; their words, dates, months, tags
+// and links are the desktop's too (src/entries.ts). Only the layout is the phone's.
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { fmtRef, parseRef, Ref } from "../../src/bible";
-import { mdToHtml } from "../../src/md";
+import { MdFormat, mdFormat, mdToHtml } from "../../src/md";
 import { Icon } from "./icons";
 import { Entry, entriesOn, journal, nowLocal, useJournal, useJournalError } from "./journal";
-import { entryMatches, entryParas, entrySpoken, newEntry as blankEntry, toKeep, withLink } from "../../src/entries";
+import {
+  byMonth,
+  entryListDate,
+  entryLongDate,
+  entryMatches,
+  entryParas,
+  entryPreview,
+  entrySpoken,
+  entryWords,
+  JOURNAL_TEXT,
+  linkTarget,
+  newEntry as blankEntry,
+  tagCounts,
+  tagOf,
+  tagOptions,
+  tagsByUse,
+  toKeep,
+  withLink,
+} from "../../src/entries";
+import type { Module } from "./api";
 import { scrollToThird, speechBlocks } from "../../src/dom";
 import { Box, useSaidWord } from "./saidWord";
 import { MiniPlayer } from "./MiniPlayer";
@@ -34,29 +54,14 @@ export const newEntry = (verse?: Ref) => setEditing({ start: { verses: verse ? [
 /** A new entry on a passage chosen, as passage.ts's noteOf starts it (the desktop's the same). */
 export const newEntryWith = (start: Start) => setEditing({ start });
 
-/** "2026-09-23T07:02" → "23 September 2026". */
-export const entryDate = (s: string) => {
-  const d = new Date(s);
-  return isNaN(d.getTime()) ? s.slice(0, 10) : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-};
-/** The first words of an entry's text, without Markdown's marks. */
-export const entryPeek = (e: Entry) => {
-  // Tags out, again until none is left (removing one can join the pieces of another, as "<<b>b>"); then
-  // any stray < or > too. It's shown as text, but nothing tag-like should survive.
-  let s = e.body;
-  for (let prev = ""; prev !== s;) {
-    prev = s;
-    s = s.replace(/<[^>]*>/g, "");
-  }
-  return s
-    .replace(/[#*_=<>`[\]]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 140);
-};
+/** An entry's date with its year, for the search's results (Search.tsx). */
+export { entryDate } from "../../src/entries";
+
+/** A book's chapter to open, at a paragraph when the link names one. */
+type DocAt = { module: string; chapter: string; para?: number };
 
 /** The editor, over everything, while an entry is open. */
-export function JournalHost({ onGo }: { onGo: (r: Ref) => void }) {
+export function JournalHost({ modules, onGo, onDoc }: { modules: Module[]; onGo: (r: Ref) => void; onDoc: (d: DocAt) => void }) {
   const e = useSyncExternalStore(
     (f) => {
       editWatchers.add(f);
@@ -73,9 +78,14 @@ export function JournalHost({ onGo }: { onGo: (r: Ref) => void }) {
       id={"id" in e ? e.id : undefined}
       start={"start" in e ? e.start : undefined}
       onClose={() => setEditing(null)}
+      modules={modules}
       onGo={(r) => {
         setEditing(null);
         onGo(r);
+      }}
+      onDoc={(d) => {
+        setEditing(null);
+        onDoc(d);
       }}
     />
   );
@@ -98,6 +108,15 @@ function useKeyboardHeight() {
   return h;
 }
 
+/** The formatting buttons over the text: what each writes is Markdown, as the desktop's toolbar keeps it (md.ts). */
+const FORMATS: { kind: MdFormat; label: string; face: string; style?: CSSProperties }[] = [
+  { kind: "bold", label: "Bold", face: "B", style: { fontWeight: 700 } },
+  { kind: "italic", label: "Italic", face: "I", style: { fontStyle: "italic", fontFamily: "var(--read)" } },
+  { kind: "heading", label: "Heading", face: "H" },
+  { kind: "quote", label: "Quote", face: "”", style: { fontFamily: "var(--read)", fontSize: 22, lineHeight: 1 } },
+  { kind: "list", label: "Bulleted list", face: "•" },
+];
+
 /** A text box as tall as its text, so the page scrolls rather than the box. */
 function grow(el: HTMLTextAreaElement | null) {
   if (!el) return;
@@ -105,7 +124,21 @@ function grow(el: HTMLTextAreaElement | null) {
   el.style.height = `${el.scrollHeight}px`;
 }
 
-function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start; onClose: () => void; onGo: (r: Ref) => void }) {
+function JournalEdit({
+  id,
+  start,
+  modules,
+  onClose,
+  onGo,
+  onDoc,
+}: {
+  id?: string;
+  start?: Start;
+  modules: Module[];
+  onClose: () => void;
+  onGo: (r: Ref) => void;
+  onDoc: (d: DocAt) => void;
+}) {
   // A new entry is only kept once something is written in it.
   const [entry, setEntry] = useState<Entry>(() => {
     const was = id ? journal.find(id) : undefined;
@@ -176,10 +209,44 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
     setAdding("");
     setAddErr(false);
   };
+  // A link opens what it names, as on the desktop (entries.ts): a passage, or a book at its paragraph.
   const go = (v: string) => {
-    const r = parseRef(v);
-    if (r) onGo(r);
+    const to = linkTarget(v, modules);
+    if (!to) return;
+    if ("ref" in to) onGo(to.ref);
+    else onDoc({ module: to.doc.module.id, chapter: to.doc.chapter, para: to.doc.para });
   };
+  // Tags: added from what's typed (the journal's own tags offered, most used first, as the desktop
+  // offers them) and taken off, through the entry's own save.
+  const all = useJournal();
+  const [tagging, setTagging] = useState("");
+  const offered = useMemo(
+    () => (editing && tagging.trim() ? tagOptions(tagging, [], tagCounts(all), entry.tags) : []),
+    [editing, tagging, all, entry.tags],
+  );
+  const addTag = (t: string) => {
+    if (t) change({ tags: withLink(entry.tags, t) });
+    setTagging("");
+  };
+  const words = entryWords(entry.body);
+  // A formatting button: its Markdown put on what's chosen in the text (md.ts), which stays chosen.
+  const chosen = useRef<{ from: number; to: number } | null>(null);
+  const format = (kind: MdFormat) => {
+    const el = body.current;
+    if (!el) return;
+    const f = mdFormat(entry.body, el.selectionStart, el.selectionEnd, kind);
+    chosen.current = { from: f.from, to: f.to };
+    change({ body: f.text });
+  };
+  useEffect(() => {
+    const el = body.current;
+    const c = chosen.current;
+    chosen.current = null;
+    if (!el || !c) return;
+    grow(el);
+    el.focus();
+    el.setSelectionRange(c.from, c.to);
+  }, [entry.body]);
   const html = useMemo(() => (editing ? "" : mdToHtml(entry.body)), [editing, entry.body]);
   const journalError = useJournalError();
 
@@ -233,7 +300,7 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
       <section className="jedit" aria-label="Journal entry">
         <div className="shead">
           <span className="m" style={{ flex: 1 }}>
-            {entryDate(entry.created)}
+            {words ? JOURNAL_TEXT.words(words) : ""}
           </span>
           {!editing && entry.body.trim() && (
             <button
@@ -267,33 +334,34 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
               {journalError}
             </p>
           )}
+          <span className="label jdate">{entryLongDate(entry.created)}</span>
           {editing ? (
             <input
               className="jtitle"
-              placeholder="Enter a title"
-              aria-label="Title"
+              placeholder={JOURNAL_TEXT.title}
+              aria-label={JOURNAL_TEXT.title}
               value={entry.title}
               onChange={(e) => change({ title: e.target.value })}
             />
           ) : (
-            <h2 className="jtitle">{entry.title || entry.verses.join(", ") || "Untitled"}</h2>
+            <h2 className="jtitle">{entry.title || JOURNAL_TEXT.untitled}</h2>
           )}
           <div className="jverses">
+            <span className="m">{entry.verses.length ? JOURNAL_TEXT.linked : JOURNAL_TEXT.notLinked}</span>
             {entry.verses.map((v) => (
               <span key={v} className="jverse">
                 <button className="go" style={editing ? undefined : { paddingRight: 12 }} onClick={() => go(v)}>
                   {v}
                 </button>
                 {editing && (
-                  <button className="x" aria-label={`Remove ${v}`} onClick={() => change({ verses: entry.verses.filter((x) => x !== v) })}>
+                  <button
+                    className="x"
+                    aria-label={JOURNAL_TEXT.unlink(v)}
+                    onClick={() => change({ verses: entry.verses.filter((x) => x !== v) })}
+                  >
                     ✕
                   </button>
                 )}
-              </span>
-            ))}
-            {entry.tags.map((t) => (
-              <span key={t} className="jtag">
-                #{t}
               </span>
             ))}
             {editing && (
@@ -317,11 +385,78 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
               </span>
             )}
           </div>
+          {(editing || entry.tags.length > 0) && (
+            <div className="jverses">
+              {entry.tags.map((t) =>
+                editing ? (
+                  <button
+                    key={t}
+                    className="jtag"
+                    aria-label={`${JOURNAL_TEXT.removeTag} ${t}`}
+                    onClick={() => change({ tags: entry.tags.filter((x) => x !== t) })}
+                  >
+                    #{t}
+                    <span className="x" aria-hidden="true">
+                      ✕
+                    </span>
+                  </button>
+                ) : (
+                  <span key={t} className="jtag">
+                    #{t}
+                  </span>
+                ),
+              )}
+              {editing && (
+                <span className="jadd">
+                  <input
+                    placeholder="Add a tag"
+                    aria-label="Add a tag"
+                    value={tagging}
+                    enterKeyHint="done"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    onChange={(e) => setTagging(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addTag(tagOf(tagging))}
+                  />
+                  {tagging.trim() && (
+                    <button aria-label="Add" onClick={() => addTag(tagOf(tagging))}>
+                      +
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+          {offered.length > 0 && (
+            <div className="chips wrap" style={{ margin: 0 }} role="group" aria-label="Tags">
+              {offered.map((o) => (
+                <button key={o.tag} className="chip" onClick={() => addTag(o.tag)}>
+                  {o.add ? `New tag #${o.tag}` : `#${o.tag}`}
+                </button>
+              ))}
+            </div>
+          )}
+          {editing && (
+            <div className="jbar" role="toolbar" aria-label="Formatting">
+              {FORMATS.map((f) => (
+                <button
+                  key={f.kind}
+                  aria-label={f.label}
+                  style={f.style}
+                  // The text keeps the focus (and the keyboard stays up) while a button is tapped.
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => format(f.kind)}
+                >
+                  {f.face}
+                </button>
+              ))}
+            </div>
+          )}
           {editing ? (
             <textarea
               ref={body}
               className="jtext"
-              placeholder="Write here"
+              placeholder={JOURNAL_TEXT.write}
               aria-label="Entry"
               value={entry.body}
               onChange={(e) => {
@@ -400,17 +535,19 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
   );
 }
 
-/** A row for an entry in a list: its title (or verses), date and first words. */
+/** A row for an entry in a list, as the desktop's list shows it: its title, its date and links, and
+ *  its first words. */
 function EntryRow({ e, onOpen }: { e: Entry; onOpen: () => void }) {
+  const peek = entryPreview(e);
   return (
     <button className="row jrow" onClick={onOpen}>
       <span className="grow" style={{ display: "flex", flexDirection: "column", minWidth: 0, gap: 2 }}>
-        <span className="t">{e.title || e.verses.join(", ") || "Untitled"}</span>
+        <span className="t">{e.title || JOURNAL_TEXT.untitled}</span>
         <span className="m">
-          {entryDate(e.created)}
-          {e.title && e.verses.length ? ` · ${e.verses.join(", ")}` : ""}
+          {entryListDate(e.created)}
+          {e.verses.length ? ` · ${e.verses.join(", ")}` : ""}
         </span>
-        {entryPeek(e) && <span className="p">{entryPeek(e)}</span>}
+        {peek && <span className="p">{peek}</span>}
       </span>
       <span className="m">›</span>
     </button>
@@ -455,14 +592,25 @@ export function VerseNotes(
   );
 }
 
-/** The whole journal, newest first, under More. */
+/** How many entries the list draws at first, and how many more each "Show more" adds: a long journal
+ *  drawn whole makes the phone slow. */
+const PAGE = 200;
+
+/** The whole journal, newest first under its months, under More. */
 export function JournalList() {
   const all = useJournal();
   // The journal couldn't be read (set aside) or saved: said over the list too, not only in an entry.
   const journalError = useJournalError();
   const [q, setQ] = useState("");
+  const [tag, setTag] = useState<string | null>(null);
+  const [max, setMax] = useState(PAGE);
+  // The tags to filter by, most used first, as on the desktop (entries.ts).
+  const tags = useMemo(() => tagsByUse(tagCounts(all)), [all]);
+  // A tag that's no longer on any entry filters nothing.
+  const chosen = tag && tags.includes(tag) ? tag : null;
   // Searched as the desktop searches (entries.ts): the title, #tags, links and the text without its Markdown.
-  const shown = useMemo(() => (q.trim() ? all.filter((e) => entryMatches(e, q)) : all), [all, q]);
+  const shown = useMemo(() => all.filter((e) => (!chosen || e.tags.includes(chosen)) && entryMatches(e, q)), [all, q, chosen]);
+  const months = useMemo(() => byMonth(shown.slice(0, max)), [shown, max]);
   return (
     <>
       {journalError && (
@@ -473,27 +621,69 @@ export function JournalList() {
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <label className="filter" style={{ flex: 1, margin: 0 }}>
           <Icon name="search" size={15} />
-          <input placeholder="Search the journal" aria-label="Search the journal" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            placeholder={JOURNAL_TEXT.filter}
+            aria-label={JOURNAL_TEXT.filterLabel}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setMax(PAGE);
+            }}
+          />
         </label>
         <button className="primary" style={{ flex: "none", padding: "0 16px" }} onClick={() => newEntry()}>
           New
         </button>
       </div>
+      {tags.length > 0 && (
+        <div className="chips" style={{ marginBottom: 12 }} role="group" aria-label="Tags">
+          <button className={`chip ${!chosen ? "on" : ""}`} aria-pressed={!chosen} onClick={() => setTag(null)}>
+            {JOURNAL_TEXT.allTags}
+          </button>
+          {tags.map((t) => (
+            <button
+              key={t}
+              className={`chip ${chosen === t ? "on" : ""}`}
+              aria-pressed={chosen === t}
+              onClick={() => {
+                setTag(chosen === t ? null : t);
+                setMax(PAGE);
+              }}
+            >
+              #{t}
+            </button>
+          ))}
+        </div>
+      )}
       {!all.length ? (
         <p className="empty">
           No entries yet. Tap the note button under a verse to write one, or New here. Entries from the journal on your computer come over
           when you sync.
         </p>
       ) : !shown.length ? (
-        <p className="empty">Nothing in the journal matches “{q.trim()}”.</p>
+        <p className="empty">{JOURNAL_TEXT.noMatch}</p>
       ) : (
-        <div className="card flush jlist">
-          {shown.slice(0, 200).map((e) => (
-            <EntryRow key={e.id} e={e} onOpen={() => openEntry(e.id)} />
-          ))}
-        </div>
+        months.map((m, i) => (
+          <div key={i} className="jmonth">
+            <p className="label">{m.month}</p>
+            <div className="card flush jlist">
+              {m.entries.map((e) => (
+                <EntryRow key={e.id} e={e} onOpen={() => openEntry(e.id)} />
+              ))}
+            </div>
+          </div>
+        ))
       )}
-      {shown.length > 200 && <p className="m">The newest 200 shown. Search to find others.</p>}
+      {shown.length > max && (
+        <>
+          <p className="m" style={{ textAlign: "center", margin: "0 0 8px" }}>
+            The newest {max} of {shown.length} shown.
+          </p>
+          <button className="secondary" style={{ width: "100%" }} onClick={() => setMax(max + PAGE)}>
+            Show more
+          </button>
+        </>
+      )}
     </>
   );
 }

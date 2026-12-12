@@ -1,8 +1,10 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { DICTIONARY_ORDER, orderModules } from "../../src/study";
-import { useEffect, useMemo, useState } from "react";
+import { deviceWord } from "./platform";
+import { DICTIONARY_ORDER, nothingHere, orderModules } from "../../src/study";
+import { dictionariesWith, dictionaryEmpty, seeTopic, topicIndex as sharedIndex, Topics } from "../../src/dictionary";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
 import { renderHtml } from "../../src/esword";
@@ -10,32 +12,9 @@ import { api, Article, Module, save, saved } from "./api";
 import { Icon } from "./icons";
 import { Picker } from "./Picker";
 
-/** A dictionary's entries by name, lower-cased, with plurals and "A; B" entries under each part: the
- *  desktop's topicNames (StudyPane.tsx). */
-function topicNames(ts: string[]): Map<string, string> {
-  const m = new Map(ts.map((t) => [t.toLowerCase(), t]));
-  const add = (k: string, t: string) => k && !m.has(k) && m.set(k, t);
-  for (const t of ts)
-    for (const part of t.toLowerCase().split(/\s*;\s*/)) {
-      const bare = part.replace(/\s*\([^)]*\)\s*$/, "").trim();
-      for (const k of [part, bare]) {
-        add(k, t);
-        add(k.endsWith("s") ? k.slice(0, -1) : k + "s", t);
-      }
-    }
-  return m;
-}
-
-const indexes = new Map<string, Promise<Map<string, string>>>();
-const topicIndex = (module: string) => {
-  let p = indexes.get(module);
-  if (!p) {
-    p = api.topics("dictionary", module, "", 200000).then(topicNames);
-    p.catch(() => indexes.delete(module));
-    indexes.set(module, p);
-  }
-  return p;
-};
+// The names an entry answers to, what "See X" links to and which dictionaries have a word are the desktop's (dictionary.ts).
+const topics: Topics = (module, prefix, limit) => api.topics("dictionary", module, prefix, limit);
+const topicIndex = (module: string) => sharedIndex(module, topics);
 
 /** Words not worth an entry, though a dictionary may have one ("Lord" has; "the" mustn't show). */
 const SKIP = new Set(
@@ -71,14 +50,24 @@ export function DictionaryPanel({
   text,
   start,
   onGo,
+  onWordStudy,
 }: {
   modules: Module[];
   text?: string;
   start?: string;
   onGo: (r: Ref) => void;
+  /** A Strong's number tapped in an entry: Word Study opens on it. */
+  onWordStudy?: (num: string) => void;
 }) {
   // In the desktop's order (study.ts).
-  const dicts = useMemo(() => orderModules(modules.filter((m) => m.kind === "dictionary"), DICTIONARY_ORDER), [modules]);
+  const dicts = useMemo(
+    () =>
+      orderModules(
+        modules.filter((m) => m.kind === "dictionary"),
+        DICTIONARY_ORDER,
+      ),
+    [modules],
+  );
   const [module, setModule] = useState<string>(() => {
     const s = saved<string>("dictionary", "easton");
     return dicts.some((d) => d.id === s) ? s : (dicts[0]?.id ?? "");
@@ -161,11 +150,43 @@ export function DictionaryPanel({
       clearTimeout(t);
     };
   }, [q, module]);
-  // A start word (from Words): straight to its entry when the dictionary has one.
+  // Typing: the dictionaries with an entry starting with it, once typing pauses; the one being searched moves
+  // to the first that has one when it has none itself, as on the desktop.
+  const [hits, setHits] = useState<Set<string> | null>(null);
+  const ids = dicts.map((d) => d.id).join("|");
   useEffect(() => {
-    if (!start || !names) return;
+    const w = q.trim();
+    if (!w) return setHits(null);
+    let live = true;
+    const t = setTimeout(
+      () =>
+        dictionariesWith(
+          dicts.map((d) => d.id),
+          w,
+          topics,
+        ).then((h) => live && setHits(h)),
+      300,
+    );
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const first = hits && dicts.find((d) => hits.has(d.id));
+    if (first && !hits.has(module)) setModule(first.id);
+  }, [hits]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A start word (from Words): straight to its entry when the dictionary has one (a plural under its
+  // singular), the box cleared as when an entry is chosen from the list.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!start || !names || started.current) return;
     const t = names.get(start.toLowerCase());
-    if (t) setEntry({ module, topic: t });
+    if (!t) return;
+    started.current = true;
+    setEntry({ module, topic: t });
+    setQ("");
+    setFound([]);
   }, [start, names]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!entry) return;
@@ -180,7 +201,8 @@ export function DictionaryPanel({
     };
   }, [entry?.module, entry?.topic]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!dicts.length) return <p className="empty">No dictionaries on this phone. The Library has Easton's, ISBE, Smith's and more.</p>;
+  if (!dicts.length)
+    return <p className="empty">No dictionaries on this {deviceWord}. The Library has Easton's, ISBE, Smith's and more.</p>;
   const open = (m: string, topic: string) => {
     setEntry({ module: m, topic });
     setQ("");
@@ -217,6 +239,8 @@ export function DictionaryPanel({
       : "‹ Look up another";
   const title = dicts.find((d) => d.id === entry?.module)?.title;
   const current = dicts.find((d) => d.id === module);
+  const typed = q.trim();
+  const others = typed && hits ? dicts.length - hits.size : 0;
 
   return (
     <>
@@ -238,9 +262,10 @@ export function DictionaryPanel({
           {current?.abbrev || current?.title || module}
           <Icon name="down" size={14} />
         </button>
-        {(entry || missing) && dicts.length > 1 && (
-          <span className="m">{haveIt.size === 1 ? "1 has this entry" : `${haveIt.size} have this entry`}</span>
-        )}
+        {typed
+          ? others > 0 && <span className="m">{nothingHere(others)}</span>
+          : (entry || missing) &&
+            dicts.length > 1 && <span className="m">{haveIt.size === 1 ? "1 has this entry" : `${haveIt.size} have this entry`}</span>}
       </div>
       {picking && (
         <Picker
@@ -248,11 +273,25 @@ export function DictionaryPanel({
           noun="dictionaries"
           starsKey="dictStars"
           starred={["easton"]}
-          items={dicts.map((d) => ({ id: d.id, title: d.title, abbrev: d.abbrev, has: haveIt.has(d.id) }))}
+          items={dicts.map((d) => ({ id: d.id, title: d.title, abbrev: d.abbrev, has: (typed && hits ? hits : haveIt).has(d.id) }))}
           module={module}
-          hasLabel={lookingAt ? `With “${lookingAt}”` : text !== undefined ? "With this verse's words" : "Dictionaries"}
-          noneLabel={lookingAt || text !== undefined ? "The others" : "Dictionaries"}
-          emptyLabel={lookingAt ? `None of your dictionaries has “${lookingAt}”.` : "None has an entry for this verse's words."}
+          hasLabel={
+            typed && hits
+              ? `With entries starting “${typed}”`
+              : lookingAt
+                ? `With “${lookingAt}”`
+                : text !== undefined
+                  ? "With this verse's words"
+                  : "Dictionaries"
+          }
+          noneLabel={(typed && hits) || lookingAt || text !== undefined ? "The others" : "Dictionaries"}
+          emptyLabel={
+            typed && hits
+              ? `No dictionary has an entry starting “${typed}”.`
+              : lookingAt
+                ? `None of your dictionaries has “${lookingAt}”.`
+                : "None has an entry for this verse's words."
+          }
           onPick={(id) => {
             switchTo(id);
             setPicking(false);
@@ -271,7 +310,14 @@ export function DictionaryPanel({
             ))}
           </div>
         ) : (
-          <p className="empty">Nothing in this dictionary starts “{q.trim()}”.</p>
+          // A dictionary with a match is moved to (above), so this is while that's found out, when none has, or after choosing one that hasn't.
+          <p className="empty">
+            {!hits
+              ? "Looking…"
+              : hits.size
+                ? `Nothing in ${current?.title ?? "this dictionary"} starts “${typed}”.`
+                : `No dictionary has an entry starting “${typed}”.`}
+          </p>
         )
       ) : missing ? (
         <>
@@ -297,7 +343,9 @@ export function DictionaryPanel({
             <div className="prose" onClick={tapWord(title ?? "Dictionary")}>
               {renderHtml(art.html, {
                 onRef: onGo,
-                topic: (n) => names?.get(n.toLowerCase()),
+                onStrongs: onWordStudy,
+                // "See X" links to X's entry, but not to the entry being read.
+                topic: seeTopic(names, art.topic),
                 onTopic: (t) => setEntry({ module: entry.module, topic: t }),
               })}
             </div>
@@ -321,7 +369,7 @@ export function DictionaryPanel({
           <p className="empty">No word in this verse has an entry. Look one up above.</p>
         )
       ) : (
-        <p className="empty">Type a word or name to look it up.</p>
+        <p className="empty">{dictionaryEmpty("Tap")}</p>
       )}
     </>
   );
@@ -332,11 +380,13 @@ export function DictionarySheet({
   modules,
   start,
   onGo,
+  onWordStudy,
   onClose,
 }: {
   modules: Module[];
   start?: string;
   onGo: (r: Ref) => void;
+  onWordStudy?: (num: string) => void;
   onClose: () => void;
 }) {
   return (
@@ -353,7 +403,7 @@ export function DictionarySheet({
           </button>
         </div>
         <div className="sbody">
-          <DictionaryPanel modules={modules} start={start} onGo={onGo} />
+          <DictionaryPanel modules={modules} start={start} onGo={onGo} onWordStudy={onWordStudy} />
         </div>
       </section>
     </>

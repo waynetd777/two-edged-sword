@@ -6,7 +6,7 @@
 
 import { useSyncExternalStore } from "react";
 import { save, saved } from "./api";
-import { markKey, type Mark as SyncMark } from "../../src/sync";
+import { markKey, RECENT_MAX, type Mark as SyncMark } from "../../src/sync";
 import { toggled } from "../../src/marks";
 
 export interface Mark {
@@ -78,10 +78,10 @@ export const bookmarks = {
     save("bookmarks", marks);
     changed();
   },
-  /** A place read: first in Recent, once per chapter, the last 30. */
+  /** A place read: first in Recent, once per chapter, as many as the desktop keeps. */
   visited(m: Omit<Mark, "at">) {
     const full = { ...m, at: new Date().toISOString() };
-    recent = [full, ...recent.filter((x) => !sameChapter(x, full))].slice(0, 30);
+    recent = [full, ...recent.filter((x) => !sameChapter(x, full))].slice(0, RECENT_MAX);
     save("recent", recent);
     changed();
   },

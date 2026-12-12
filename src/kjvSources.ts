@@ -4,7 +4,7 @@
 // KJV History's content, shared by the desktop's screen (KjvHistory.tsx) and the phone's
 // (mobile/src/KjvHistory.tsx): every source and Bible, how they descend, and which the library has.
 
-import { APOCRYPHA, BookSizes } from "./bible";
+import { APOCRYPHA, type BookSizes } from "./bible.ts";
 
 /** A Bible in the library, as much of it as the history needs. */
 export interface Bib {
@@ -725,5 +725,89 @@ export function comparable(s: Source, bibles: Bib[]) {
   return compareTargets(s).flatMap((x) => {
     const m = copyOf(x, bibles);
     return m ? [{ x, m, mine }] : [];
+  });
+}
+
+/** How much of the history is in the library: of the KJV's sources, how many are there and how many more have
+ *  their closest equivalent; and how many of the Bibles since. */
+export function libraryCounts(bibles: Bib[]) {
+  const has = (s: Source) => matches(s, bibles).have.length > 0;
+  return {
+    have: ALL.filter(has).length,
+    near: ALL.filter((s) => !has(s) && matches(s, bibles).near.length > 0).length,
+    later: LATER.filter(has).length,
+  };
+}
+
+/** Under the heading: what the diagram shows and how much of it is in the library. `after` is how the
+ *  Bibles since are laid out, which differs between a tree and a list. */
+export function historyIntro(view: View, bibles: Bib[], after: string): string {
+  const n = libraryCounts(bibles);
+  return view === "before"
+    ? `The translators worked from printed editions, each resting on manuscript traditions. ${n.have} of ${ALL.length} are in your library, and the closest equivalent of ${n.near} more.`
+    : `${after} ${n.later} of ${LATER.length} are in your library.`;
+}
+
+/** Where a Bible can't be compared yet: "With it and the Geneva Bible or the King James Version in your library, compare them here." */
+export const compareHint = (s: Source) =>
+  `With it and ${compareTargets(s)
+    .map((x) => the(x.name))
+    .join(" or ")} in your library, compare them here.`;
+
+/** A card and everything it came from and led to: its line of descent, lit in the tree. */
+export function lineOfDescent(edges: [string, string][], id: string): Set<string> {
+  const lit = new Set<string>([id]);
+  const walk = (from: string, next: (id: string) => string[], seen = new Set<string>()) => {
+    if (seen.has(from)) return;
+    seen.add(from);
+    lit.add(from);
+    next(from).forEach((x) => walk(x, next, seen));
+  };
+  walk(id, (x) => edges.filter(([, b]) => b === x).map(([a]) => a));
+  walk(id, (x) => edges.filter(([a]) => a === x).map(([, b]) => b));
+  return lit;
+}
+
+/** A card's box on the screen, as getBoundingClientRect gives it. */
+export interface CardBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+}
+
+/** The tree's lines as SVG paths, from where its cards are: `origin` is the diagram's own corner, `boxOf` a
+ *  card's box (nothing for one not shown). */
+export function treeLines(
+  view: View,
+  origin: { left: number; top: number },
+  boxOf: (id: string) => CardBox | undefined,
+): { a: string; b: string; d: string }[] {
+  const o = origin;
+  return EDGES[view].flatMap(([a, b]) => {
+    const ra = boxOf(a),
+      rb = boxOf(b);
+    if (!ra || !rb) return [];
+    // After the KJV the tree runs left to right in time: from a card's right side to the next one's left.
+    if (view === "after") {
+      const x1 = ra.right - o.left,
+        y1 = ra.top + 22 - o.top,
+        x2 = rb.left - o.left,
+        y2 = rb.top + 22 - o.top,
+        dx = Math.max(18, (x2 - x1) / 2);
+      return [{ a, b, d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` }];
+    }
+    const x1 = ra.left + ra.width / 2 - o.left,
+      y1 = ra.bottom - o.top,
+      x2 = rb.left + rb.width / 2 - o.left,
+      y2 = rb.top - o.top;
+    // Same tier (Tyndale → Coverdale): from its side, over the top.
+    if (Math.abs(ra.top - rb.top) < 4) {
+      const ya = ra.top - o.top;
+      return [{ a, b, d: `M${x1},${ya} C${x1},${ya - 28} ${x2},${ya - 28} ${x2},${ya}` }];
+    }
+    const my = (y1 + y2) / 2;
+    return [{ a, b, d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}` }];
   });
 }

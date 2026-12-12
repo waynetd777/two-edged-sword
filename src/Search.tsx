@@ -1,10 +1,10 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, Article, Commentary, SearchMode, SearchResults, Verse } from "./api";
 import { AskPanel, withheld, Working } from "./Ask";
-import { book, fmtRef, isApocrypha, Ref, SECTIONS } from "./bible";
+import { book, fmtRef, isApocrypha, Ref } from "./bible";
 import { docSegments, plainText, renderHtml } from "./esword";
 import { Icon } from "./icons";
 import { mdPlain } from "./md";
@@ -13,8 +13,34 @@ import { useApp } from "./state";
 import { short, useRefPreview, useTopics } from "./StudyPane";
 import { ApoPill, TrailButtons, useTrail } from "./ui";
 import { shortcut } from "./keys";
+import {
+  bibleCount,
+  commentRef,
+  countLabel,
+  DEFAULT_MODE,
+  DEFAULT_WHOLE,
+  firstShown,
+  journalMatches,
+  journalSnippet,
+  mark,
+  matchPara,
+  moreShown,
+  resultsHeading,
+  SEARCH_EMPTY,
+  SEARCH_HINT,
+  SEARCH_MODES,
+  SEARCH_RANGES,
+  SEARCH_SCOPES,
+  searchDocs,
+  SearchRange,
+  SearchScope,
+  searchTerms,
+  searchTotals,
+  STRONGS_EXAMPLE,
+  WHOLE_WORDS,
+} from "./searching";
 
-type Scope = "all" | "bible" | "commentary" | "dictionary" | "book" | "journal";
+type Scope = SearchScope;
 
 /** The search as last left, for the rest of the session. */
 let saved: {
@@ -22,7 +48,7 @@ let saved: {
   ran: string;
   mode: SearchMode;
   whole: boolean;
-  range: (typeof RANGES)[number];
+  range: SearchRange;
   bible: string;
   res: SearchResults | null;
   scope: Scope;
@@ -39,29 +65,7 @@ type Pick =
   | { kind: "journal"; id: string }
   | { kind: "book"; module: string; doc: "reference" | "devotional"; title: string; snippet: string };
 
-// The whole Bible takes in a Bible's Apocrypha (67–78) too; they are also a range of their own.
-const RANGES: { name: string; from: number; to: number }[] = [
-  { name: "Whole Bible", from: 1, to: 78 },
-  { name: "OT", from: 1, to: 39 },
-  { name: "NT", from: 40, to: 66 },
-  { name: "Apocrypha", from: 67, to: 78 },
-  ...SECTIONS.filter((s) => ["Gospels", "Letters", "Prophets", "Wisdom"].includes(s.name)),
-];
-
-/** Finds any of `terms`, ignoring case; with `whole`, only as whole words ("light", not "delight";
- *  an apostrophe is part of a word, as in search.rs, so "God" isn't "God's"). */
-function termsRe(terms: string[], whole = false, flags = "giu"): RegExp | null {
-  const ts = terms.filter(Boolean).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!ts.length) return null;
-  return new RegExp(whole ? `(?<![\\p{L}\\p{N}'])(${ts.join("|")})(?![\\p{L}\\p{N}'])` : `(${ts.join("|")})`, flags);
-}
-
-/** Text with every search term marked. */
-function mark(text: string, terms: string[], whole = false): ReactNode {
-  const re = termsRe(terms, whole);
-  if (!re) return text;
-  return text.split(re).map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : <Fragment key={i}>{p}</Fragment>));
-}
+const RANGES = SEARCH_RANGES;
 
 export function SearchScreen() {
   const app = useApp();
@@ -69,8 +73,8 @@ export function SearchScreen() {
   const was = saved;
   const [q, setQ] = useState(was?.q ?? app.searchFor ?? "");
   const [ran, setRan] = useState<string>(was?.ran ?? "");
-  const [mode, setMode] = useState<SearchMode>(was?.mode ?? "phrase");
-  const [whole, setWhole] = useState(was?.whole ?? true);
+  const [mode, setMode] = useState<SearchMode>(was?.mode ?? DEFAULT_MODE);
+  const [whole, setWhole] = useState(was?.whole ?? DEFAULT_WHOLE);
   const [range, setRange] = useState(was?.range ?? RANGES[0]);
   const [bible, setBible] = useState(was?.bible ?? app.settings.bible);
   const [res, setRes] = useState<SearchResults | null>(was?.res ?? null);
@@ -175,26 +179,18 @@ export function SearchScreen() {
     if (ran) run(ran);
   }, [mode, whole, range, bible]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const terms = useMemo(() => (mode === "phrase" ? [ran.trim().replace(/\s+/g, " ")] : ran.trim().split(/\s+/)), [ran, mode]);
-  const journalHits = useMemo(() => {
-    if (!ran.trim() || res?.strongs) return [];
-    const res_ = terms.map((x) => termsRe([x], whole, "iu")!);
-    return app.journal.filter((e) => {
-      const hay = (e.title + " " + mdPlain(e.body)).replace(/\s+/g, " ");
-      return mode === "any" ? res_.some((r) => r.test(hay)) : res_.every((r) => r.test(hay));
-    });
-  }, [app.journal, ran, terms, mode, whole, res?.strongs]);
-  const cTotal = res?.commentaries.reduce((n, m) => n + m.count, 0) ?? 0;
-  const dTotal = res?.dictionaries.reduce((n, m) => n + m.count, 0) ?? 0;
+  const terms = useMemo(() => searchTerms(ran, mode), [ran, mode]);
+  const journalHits = useMemo(
+    () => (res?.strongs ? [] : journalMatches(app.journal, ran, mode, whole)),
+    [app.journal, ran, mode, whole, res?.strongs],
+  );
   // Books and devotionals together, each marked with what it is.
-  const docs = res
-    ? [
-        ...res.books.map((m) => ({ ...m, doc: "reference" as const })),
-        ...(res.devotionals ?? []).map((m) => ({ ...m, doc: "devotional" as const })),
-      ]
-    : [];
-  const bTotal = docs.reduce((n, m) => n + m.count, 0);
-  const total = (res?.bible.count ?? 0) + cTotal + dTotal + bTotal + journalHits.length;
+  const docs = useMemo(() => searchDocs(res), [res]);
+  const totals = searchTotals(res, journalHits.length);
+  const total = totals.all;
+  const cTotal = totals.commentary;
+  const dTotal = totals.dictionary;
+  const bTotal = totals.book;
   const cur = res?.commentaries.find((m) => m.module === cmod) ?? res?.commentaries[0];
   const bcur = docs.find((m) => m.module === bmod) ?? docs[0];
   const show = (s: Scope) => scope === "all" || scope === s;
@@ -222,7 +218,7 @@ export function SearchScreen() {
                   clear();
                 }
               }}
-              placeholder="Words, a phrase, or a Strong's number like G509"
+              placeholder={SEARCH_HINT}
               aria-label="Search"
             />
             {busy && <span className="spinner" role="status" aria-label="Searching" />}
@@ -250,16 +246,7 @@ export function SearchScreen() {
             <div className="label" style={{ padding: "0 10px 6px" }}>
               Look in
             </div>
-            {(
-              [
-                ["all", "Everything", total],
-                ["bible", "Bible", res?.bible.count ?? 0],
-                ["commentary", "Commentaries", cTotal],
-                ["dictionary", "Dictionaries", dTotal],
-                ["book", "Books", bTotal],
-                ["journal", "Journal", journalHits.length],
-              ] as [Scope, string, number][]
-            ).map(([s, l, n]) => (
+            {SEARCH_SCOPES.map(({ id: s, name: l }) => (
               <button
                 key={s}
                 type="button"
@@ -273,7 +260,7 @@ export function SearchScreen() {
                 onClick={() => setScope(s)}
               >
                 {l}
-                <span className="r">{res ? n : ""}</span>
+                <span className="r">{res ? totals[s] : ""}</span>
               </button>
             ))}
           </div>
@@ -291,7 +278,7 @@ export function SearchScreen() {
                   className={`chip ${range.name === r.name ? "on" : ""}`}
                   onClick={() => setRange(range.name === r.name ? RANGES[0] : r)}
                 >
-                  {r.name}
+                  {r.short ?? r.name}
                 </button>
               ))}
             </div>
@@ -300,13 +287,7 @@ export function SearchScreen() {
             <div className="label" style={{ paddingBottom: 6 }}>
               Match
             </div>
-            {(
-              [
-                ["phrase", "Exact phrase"],
-                ["all", "All of the words"],
-                ["any", "Any of the words"],
-              ] as [SearchMode, string][]
-            ).map(([m, l]) => (
+            {SEARCH_MODES.map(({ id: m, name: l }) => (
               <label key={m} className="opt">
                 <input type="radio" name="m" checked={mode === m} onChange={() => setMode(m)} />
                 {l}
@@ -314,7 +295,7 @@ export function SearchScreen() {
             ))}
             <label className="opt">
               <input type="checkbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} />
-              Whole words only
+              {WHOLE_WORDS}
             </label>
           </div>
           <div
@@ -325,7 +306,7 @@ export function SearchScreen() {
             <div>
               Type a Strong's number such as{" "}
               <span className="kbd" style={{ fontSize: 12 }}>
-                G509
+                {STRONGS_EXAMPLE}
               </span>{" "}
               to find every verse that uses the word, however it is translated.
             </div>
@@ -362,22 +343,15 @@ export function SearchScreen() {
               {err}
             </div>
           )}
-          {!res && !err && !busy && (
-            <div className="empty">Search the Bible, every commentary and dictionary in your library, and your journal.</div>
-          )}
+          {!res && !err && !busy && <div className="empty">{SEARCH_EMPTY}</div>}
           {res && (
             <div style={{ opacity: busy ? 0.45 : 1, transition: "opacity .15s", pointerEvents: busy ? "none" : undefined }}>
-              <h1 style={{ margin: 0, padding: "8px 12px 0", font: "500 26px/1.2 var(--display)" }}>
-                {total.toLocaleString()} result{total === 1 ? "" : "s"} for “{ran}”
-              </h1>
+              <h1 style={{ margin: 0, padding: "8px 12px 0", font: "500 26px/1.2 var(--display)" }}>{resultsHeading(total, ran)}</h1>
               {show("bible") && (
                 <>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "18px 12px 6px" }}>
                     <span className="label">Bible · {res.bible.abbrev}</span>
-                    <span className="n">
-                      {res.bible.count} verse{res.bible.count === 1 ? "" : "s"}
-                      {res.bible.count > res.bible.hits.length ? `, first ${res.bible.hits.length} shown` : ""}
-                    </span>
+                    <span className="n">{bibleCount(res.bible.hits.length, res.bible.count)}</span>
                   </div>
                   {res.bible.hits.map((h) => {
                     const r = { book: h.book, chapter: h.chapter, verse: h.verse };
@@ -414,7 +388,7 @@ export function SearchScreen() {
                 <>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "18px 12px 6px" }}>
                     <span className="label">Commentaries</span>
-                    <span className="n">{cTotal} passages</span>
+                    <span className="n">{countLabel("commentary", cTotal)}</span>
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 12px 6px" }}>
                     {res.commentaries.map((m) => (
@@ -431,12 +405,7 @@ export function SearchScreen() {
                     ))}
                   </div>
                   {cur?.hits.map((h, k) => {
-                    const r = {
-                      book: h.book,
-                      chapter: h.chapterBegin,
-                      verse: h.verseBegin,
-                      to: h.chapterEnd === h.chapterBegin && h.verseEnd !== h.verseBegin ? h.verseEnd : undefined,
-                    };
+                    const r = commentRef(h);
                     const on =
                       pick?.kind === "comment" &&
                       pick.module === cur.module &&
@@ -464,7 +433,7 @@ export function SearchScreen() {
                   })}
                   {cur && cur.count > cur.hits.length && (
                     <div className="n" style={{ padding: "4px 12px" }}>
-                      First {cur.hits.length} of {cur.count} shown. Narrow the range to see others.
+                      {firstShown(cur.hits.length, cur.count, true)}
                     </div>
                   )}
                 </>
@@ -473,7 +442,7 @@ export function SearchScreen() {
                 <>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "18px 12px 6px" }}>
                     <span className="label">Dictionaries</span>
-                    <span className="n">{dTotal} articles</span>
+                    <span className="n">{countLabel("dictionary", dTotal)}</span>
                   </div>
                   {res.dictionaries.map((m) => (
                     <div
@@ -501,7 +470,7 @@ export function SearchScreen() {
                         ))}
                         {m.count > m.hits.length && (
                           <span className="n" style={{ alignSelf: "center" }}>
-                            +{m.count - m.hits.length} more
+                            {moreShown(m.hits.length, m.count)}
                           </span>
                         )}
                       </div>
@@ -513,9 +482,7 @@ export function SearchScreen() {
                 <>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "18px 12px 6px" }}>
                     <span className="label">Books</span>
-                    <span className="n">
-                      {bTotal} chapter{bTotal === 1 ? "" : "s"}
-                    </span>
+                    <span className="n">{countLabel("book", bTotal)}</span>
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "0 12px 6px" }}>
                     {docs.map((m) => (
@@ -554,7 +521,7 @@ export function SearchScreen() {
                   })}
                   {bcur && bcur.count > bcur.hits.length && (
                     <div className="n" style={{ padding: "4px 12px" }}>
-                      First {bcur.hits.length} of {bcur.count} shown.
+                      {firstShown(bcur.hits.length, bcur.count)}
                     </div>
                   )}
                 </>
@@ -563,9 +530,7 @@ export function SearchScreen() {
                 <>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "18px 12px 6px" }}>
                     <span className="label">Journal</span>
-                    <span className="n">
-                      {journalHits.length} entr{journalHits.length === 1 ? "y" : "ies"}
-                    </span>
+                    <span className="n">{countLabel("journal", journalHits.length)}</span>
                   </div>
                   {journalHits.map((e) => (
                     <button
@@ -586,8 +551,7 @@ export function SearchScreen() {
                         {new Date(e.created).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                       </b>
                       <span style={{ font: "400 14.5px/1.55 var(--serif)" }}>
-                        <b>{e.title}.</b> {mark(mdPlain(e.body).slice(0, 200), terms, whole)}
-                        {mdPlain(e.body).length > 200 && "…"}
+                        <b>{e.title}.</b> {mark(journalSnippet(e.body), terms, whole)}
                       </span>
                     </button>
                   ))}
@@ -824,14 +788,7 @@ function BookPreview({ pick, terms, whole }: { pick: Extract<Pick, { kind: "book
   }, [pick]);
   const segs = useMemo(() => (html ? docSegments(html) : []), [html]);
   // The first paragraph with one of the words in it (the snippet is from the first match).
-  const at = useMemo(() => {
-    const words = terms.map((w) => w.toLowerCase()).filter(Boolean);
-    const i = segs.findIndex((s) => {
-      const p = plainText(s).toLowerCase();
-      return words.some((w) => (whole ? new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(p) : p.includes(w)));
-    });
-    return Math.max(0, i);
-  }, [segs, terms, whole]);
+  const at = useMemo(() => Math.max(0, matchPara(segs.map(plainText), terms, whole)), [segs, terms, whole]);
   const mod = app.mod(pick.doc, pick.module);
   const open = () => app.openDoc(pick.module, pick.title, pick.doc, at + 1);
   return (

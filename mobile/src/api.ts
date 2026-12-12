@@ -3,6 +3,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
+import { WORD_LIMITS } from "../../src/words";
+import type { SearchQuery, SearchResults } from "../../src/searching";
 
 export type Kind = "bible" | "commentary" | "dictionary" | "lexicon" | "reference" | "devotional";
 
@@ -76,39 +78,8 @@ export interface WordNumber {
   forms: [string, number][];
 }
 
-export type SearchMode = "phrase" | "all" | "any";
-
-export interface SearchQuery {
-  text: string;
-  mode: SearchMode;
-  wholeWords: boolean;
-  bible: string;
-  bookFrom: number;
-  bookTo: number;
-  strongsBible?: string;
-}
-
-export interface ModuleMatches<T> {
-  module: string;
-  title: string;
-  abbrev: string;
-  count: number;
-  hits: T[];
-}
-
-export interface SearchResults {
-  bible: ModuleMatches<{ book: number; chapter: number; verse: number; text: string }>;
-  commentaries: ModuleMatches<{
-    book: number;
-    chapterBegin: number;
-    verseBegin: number;
-    chapterEnd: number;
-    verseEnd: number;
-    snippet: string;
-  }>[];
-  dictionaries: ModuleMatches<string>[];
-  strongs: boolean;
-}
+// Search's types are the desktop's (src/searching.ts): the same search.rs answers both.
+export type { ModuleMatches, SearchMode, SearchQuery, SearchResults } from "../../src/searching";
 
 export interface VerseHit {
   book: number;
@@ -144,7 +115,9 @@ export const api = {
   strongsByBook: (bible: string, number: string) => invoke<[number, number][]>("strongs_by_book", { bible, number }),
   strongsVerses: (bible: string, number: string, book: number | null, limit: number) =>
     invoke<VerseHit[]>("strongs_verses", { bible, number, book, limit }),
-  translitSearch: (lexicon: string, query: string) => invoke<TranslitHit[]>("translit_search", { lexicon, query, limit: 20 }),
+  /** As many as the desktop lists (words.ts). */
+  translitSearch: (lexicon: string, query: string) =>
+    invoke<TranslitHit[]>("translit_search", { lexicon, query, limit: WORD_LIMITS.translitHits }),
   findTopics: (word: string) => invoke<TopicHit[]>("find_topics", { word }),
   search: (q: SearchQuery) => invoke<SearchResults>("search", { q }),
   strongsForWord: (bible: string, word: string) => invoke<WordNumber[]>("strongs_for_word", { bible, word }),

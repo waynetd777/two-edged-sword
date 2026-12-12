@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { deviceWord } from "./platform";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
@@ -8,7 +9,10 @@ import { api, Kind, Module, Offer, save, saved, scene } from "./api";
 import { Icon } from "./icons";
 import { ImageViewer } from "./ImageViewer";
 import { NavButtons } from "./NavButtons";
+import { Ref } from "../../src/bible";
 import { renderHtml } from "../../src/esword";
+import { LIBRARY_GROUPS, licenceOf, noDescription } from "../../src/modules";
+import { xrefModules } from "../../src/study";
 
 /** Where the downloads live: the GitHub release tagged `modules` (mobile/tools/modules_release.py). */
 const RELEASE = "https://github.com/waynetd777/two-edged-sword/releases/download/modules/";
@@ -27,6 +31,43 @@ const GROUPS: { id: Group; name: string; kinds: Kind[] }[] = [
   { id: "books", name: "Books", kinds: ["reference", "devotional"] },
 ];
 
+/** A tab's modules under the desktop Library's headings (modules.ts): cross-references apart from the
+ *  commentaries, lexicons from the dictionaries, maps, reference books and devotionals from one another.
+ *  `label` is empty for the tab's own kind. */
+function sections<T extends { id: string; kind: Kind; title: string; features?: string[] }>(group: Group, items: T[]) {
+  let out: { label: string; items: T[] }[] = [{ label: "", items }];
+  if (group === "commentaries") {
+    const xs = xrefModules(items);
+    out = [
+      { label: "", items: items.filter((m) => !xs.includes(m)) },
+      { label: "Cross-references", items: xs },
+    ];
+  } else if (group === "dictionaries")
+    out = [
+      { label: "", items: items.filter((m) => m.kind === "dictionary") },
+      { label: "Lexicons", items: items.filter((m) => m.kind === "lexicon") },
+    ];
+  else if (group === "books")
+    // A download says nothing of what it has, so a book of maps is known by its title.
+    out = LIBRARY_GROUPS.map((g) => ({
+      label: g.label,
+      items: items.filter((m) => g.of({ ...m, features: m.features ?? (/\bmaps?\b|atlas/i.test(m.title) ? ["Maps"] : []) })),
+    }));
+  out = out.filter((x) => x.items.length);
+  // One heading says nothing the tab doesn't, unless it's a kind apart (only cross-references, only lexicons).
+  return out.length === 1 && group === "books" ? [{ label: "", items: out[0].items }] : out;
+}
+
+/** What a module is, in its About: "This commentary has no description." */
+const WHAT: Record<Kind, string> = {
+  bible: "Bible",
+  commentary: "commentary",
+  dictionary: "dictionary",
+  lexicon: "lexicon",
+  reference: "book",
+  devotional: "book",
+};
+
 const mb = (n: number) => (n >= 10e6 ? `${Math.round(n / 1e6)} MB` : `${(n / 1e6).toFixed(1)} MB`);
 
 interface Going {
@@ -41,8 +82,11 @@ export function Library({
   onRead,
   onDictionary,
   onLexicon,
+  onGo,
 }: {
   modules: Module[];
+  /** A verse in a module's About was tapped: opens it in Read. */
+  onGo?: (r: Ref) => void;
   onChanged: () => void;
   onRead: (module: string) => void;
   /** Opens the dictionaries, at this one. */
@@ -58,11 +102,11 @@ export function Library({
   const [going, setGoing] = useState<Record<string, Going>>({});
   const [removing, setRemoving] = useState<Module | null>(null);
   /** The About open: a module on the phone (read from it) or one to download (from the manifest). */
-  const [about, setAbout] = useState<{ title: string; sub: string; html: string | null } | null>(null);
+  const [about, setAbout] = useState<{ title: string; abbrev: string; what: string; sub: string; html: string | null } | null>(null);
   /** Where a module on the phone came from: the app, the downloads, or brought in (AirDrop, Files). */
   const whence = (m: Module) => (m.source === "bundled" ? "Built in" : offers.some((o) => o.file === m.file) ? "Downloaded" : "Added");
   const showAbout = (m: Module) => {
-    setAbout({ title: m.title, sub: `${whence(m)} · ${mb(m.size)}`, html: null });
+    setAbout({ title: m.title, abbrev: m.abbrev, what: WHAT[m.kind], sub: `${whence(m)} · ${mb(m.size)}`, html: null });
     api
       .moduleInfo(m.kind, m.id)
       .then((html) => setAbout((a) => (a && a.title === m.title ? { ...a, html } : a)))
@@ -72,7 +116,7 @@ export function Library({
   const showOffer = (o: Offer) => {
     const sub = `${mb(o.gz)} to download · ${mb(o.size)} on the phone`;
     const info = o.info ?? "";
-    setAbout({ title: o.title, sub, html: info });
+    setAbout({ title: o.title, abbrev: o.abbrev, what: WHAT[o.kind], sub, html: info });
     if (!o.cover || !info.includes('<img src="cover">')) return;
     const type = `image/${o.cover.split(".").pop()}`;
     api
@@ -205,7 +249,7 @@ export function Library({
         <div className="card flush" style={{ marginBottom: 14 }}>
           <div style={{ display: "flex", alignItems: "center", padding: "8px 10px 0 14px" }}>
             <p className="label" style={{ margin: 0, flex: 1 }}>
-              On this phone
+              On this {deviceWord}
             </p>
             {/* A module from elsewhere (AirDropped to Downloads, iCloud Drive, a USB stick): chosen in the system's
                 picker, copied to the Inbox, and taken in by App.tsx, which says what came. */}
@@ -221,30 +265,37 @@ export function Library({
             </button>
           </div>
           {here.length ? (
-            here.map((m) => (
-              <div key={m.file} className="row">
-                <span className="grow" style={{ display: "flex", flexDirection: "column", padding: "8px 0" }}>
-                  <span>{m.title}</span>
-                  <span className="m">
-                    {whence(m)} · {mb(m.size)}
+            sections(group, here).flatMap((sec) => [
+              sec.label && (
+                <p key={sec.label} className="label sub">
+                  {sec.label}
+                </p>
+              ),
+              ...sec.items.map((m) => (
+                <div key={m.file} className="row">
+                  <span className="grow" style={{ display: "flex", flexDirection: "column", padding: "8px 0" }}>
+                    <span>{m.title}</span>
+                    <span className="m">
+                      {whence(m)} · {mb(m.size)}
+                    </span>
                   </span>
-                </span>
-                <InfoButton label={m.title} onClick={() => showAbout(m)} />
-                {m.kind !== "bible" && m.kind !== "commentary" && (
-                  <button
-                    className="mini accent"
-                    onClick={() => (m.kind === "dictionary" ? onDictionary(m.id) : m.kind === "lexicon" ? onLexicon() : onRead(m.id))}
-                  >
-                    {m.kind === "reference" || m.kind === "devotional" ? "Read" : "Open"}
-                  </button>
-                )}
-                {m.source === "app" && (
-                  <button className="round danger" aria-label={`Remove ${m.title}`} onClick={() => setRemoving(m)}>
-                    <Icon name="trash" size={18} />
-                  </button>
-                )}
-              </div>
-            ))
+                  <InfoButton label={m.title} onClick={() => showAbout(m)} />
+                  {m.kind !== "bible" && m.kind !== "commentary" && (
+                    <button
+                      className="mini accent"
+                      onClick={() => (m.kind === "dictionary" ? onDictionary(m.id) : m.kind === "lexicon" ? onLexicon() : onRead(m.id))}
+                    >
+                      {m.kind === "reference" || m.kind === "devotional" ? "Read" : "Open"}
+                    </button>
+                  )}
+                  {m.source === "app" && (
+                    <button className="round danger" aria-label={`Remove ${m.title}`} onClick={() => setRemoving(m)}>
+                      <Icon name="trash" size={18} />
+                    </button>
+                  )}
+                </div>
+              )),
+            ])
           ) : (
             <p className="empty" style={{ padding: "0 14px 12px" }}>
               None yet.
@@ -256,35 +307,42 @@ export function Library({
           <p className="label" style={{ padding: "12px 14px 4px", margin: 0 }}>
             To download
           </p>
-          {toGet.map((o) => {
-            const d = going[o.file];
-            return (
-              <div key={o.file} className="row">
-                <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 4, padding: "8px 0", minWidth: 0 }}>
-                  <span>{o.title}</span>
+          {sections(group, toGet).flatMap((sec) => [
+            sec.label && (
+              <p key={sec.label} className="label sub">
+                {sec.label}
+              </p>
+            ),
+            ...sec.items.map((o) => {
+              const d = going[o.file];
+              return (
+                <div key={o.file} className="row">
+                  <span className="grow" style={{ display: "flex", flexDirection: "column", gap: 4, padding: "8px 0", minWidth: 0 }}>
+                    <span>{o.title}</span>
+                    {d && !d.error ? (
+                      <span className="progress">
+                        <span style={{ width: `${Math.min(100, (d.done / Math.max(1, d.total)) * 100)}%` }} />
+                      </span>
+                    ) : (
+                      <span className="m" style={d?.error ? { color: "var(--red)" } : undefined}>
+                        {d?.error ? `Couldn't download: ${d.error}` : `${mb(o.gz)} to download · ${mb(o.size)} on the phone`}
+                      </span>
+                    )}
+                  </span>
+                  <InfoButton label={o.title} onClick={() => showOffer(o)} />
                   {d && !d.error ? (
-                    <span className="progress">
-                      <span style={{ width: `${Math.min(100, (d.done / Math.max(1, d.total)) * 100)}%` }} />
-                    </span>
+                    <button className="mini" aria-label={`Stop downloading ${o.title}`} onClick={() => api.cancelDownload(o.file)}>
+                      ✕
+                    </button>
                   ) : (
-                    <span className="m" style={d?.error ? { color: "var(--red)" } : undefined}>
-                      {d?.error ? `Couldn't download: ${d.error}` : `${mb(o.gz)} to download · ${mb(o.size)} on the phone`}
-                    </span>
+                    <button className="round" aria-label={`Download ${o.title}`} onClick={() => get(o)}>
+                      <Icon name="download" size={18} />
+                    </button>
                   )}
-                </span>
-                <InfoButton label={o.title} onClick={() => showOffer(o)} />
-                {d && !d.error ? (
-                  <button className="mini" aria-label={`Stop downloading ${o.title}`} onClick={() => api.cancelDownload(o.file)}>
-                    ✕
-                  </button>
-                ) : (
-                  <button className="round" aria-label={`Download ${o.title}`} onClick={() => get(o)}>
-                    <Icon name="download" size={18} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
+                </div>
+              );
+            }),
+          ])}
           {!toGet.length && (
             <p className="empty" style={{ padding: "0 14px 12px" }}>
               {offers.length ? "You have them all." : offline ? "The downloads can't be reached just now." : "Looking…"}
@@ -297,7 +355,8 @@ export function Library({
           </p>
         )}
         <p className="m" style={{ marginTop: 12, lineHeight: 1.5 }}>
-          Everything here is in the public domain, built for Two-edged Sword from its original sources.
+          The downloads are in the public domain or under an open licence, built for Two-edged Sword from their original sources. A module
+          you add yourself keeps its own terms. Each one's About (ⓘ) says which.
         </p>
       </div>
 
@@ -316,14 +375,26 @@ export function Library({
             </div>
             <div className="sbody">
               <p className="m" style={{ marginTop: 0 }}>
+                {/* Its terms, as its About text gives them (modules.ts), once that's read. */}
+                {about.html?.trim() ? `${licenceOf({ abbrev: about.abbrev, info: about.html })} · ` : ""}
                 {about.sub}
               </p>
               {about.html === null ? (
                 <p className="empty">Opening…</p>
               ) : about.html.trim() ? (
-                <div className="prose about">{renderHtml(about.html, { onImage: setImage })}</div>
+                <div className="prose about">
+                  {renderHtml(about.html, {
+                    onImage: setImage,
+                    onRef: onGo
+                      ? (r) => {
+                          setAbout(null);
+                          onGo(r);
+                        }
+                      : undefined,
+                  })}
+                </div>
               ) : (
-                <p className="empty">It has no description.</p>
+                <p className="empty">{noDescription(about.what)}</p>
               )}
             </div>
           </section>

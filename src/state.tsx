@@ -25,6 +25,7 @@ import {
   Payload,
   refuseMassRemoval,
   removedKeys,
+  RECENT_MAX,
   settle,
   SYNC_LIMIT,
   stable,
@@ -56,11 +57,11 @@ import { EMPTY_PRAYER, isPrayerKey, PrayerList, readPrayer } from "./prayer";
 import { api, JournalEntry, LibraryInfo, ModuleInfo } from "./api";
 import { claudeAlias } from "./assistant";
 import { Ref } from "./bible";
-import { Plan, WebDevotional } from "./plans";
+import { Plan, REMINDER, WebDevotional } from "./plans";
 import { forgetSizes } from "./sizes";
 import type { StudyTab } from "./StudyPane";
 import { HL_COLOURS, toggled, withHighlights, type HlColor } from "./marks";
-import { COMMENTARY_ORDER, DICTIONARY_ORDER, isXref } from "./study";
+import { COMMENTARY_ORDER, COMPARE_DEFAULT, DICTIONARY_ORDER, studyModules, xrefModules } from "./study";
 
 export type Theme = "auto" | "light" | "dark";
 /** A model id; which CLI answers follows from it (see assistant.ts). */
@@ -165,8 +166,8 @@ const DEFAULTS: Settings = {
   readEsword: true,
   eswordCopies: [],
   layout: "verse",
-  bible: "kjv",
-  compare: ["kjv", "asv", "kjv+"],
+  bible: READ_START.bible,
+  compare: COMPARE_DEFAULT,
   historyView: "before",
   favBibles: [],
   hiddenBibles: [],
@@ -199,7 +200,7 @@ const DEFAULTS: Settings = {
   guidesDone: {},
   allowLicensed: true,
   reminder: false,
-  reminderTime: "06:30",
+  reminderTime: REMINDER.time,
   whenBehind: "ask",
   studyPane: true,
   copyNumbers: READ_START.copyNumbers,
@@ -453,7 +454,6 @@ interface Ctx {
   strongsBible: string | null;
   lexicon: string | null;
   concordance: string | null;
-  tsk: string | null;
   /** The cross-reference modules, shown under the commentary rather than among the commentaries: the TSK, then OpenBible's. */
   xrefs: string[];
   /** Looks for modules again; `esword` says whether to read e-Sword X's library (the setting if left out). */
@@ -678,7 +678,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     doc: Doc | null;
     docAt: Record<string, string>;
     word?: string | null;
-  }>("place", { loc: { book: 43, chapter: 1 }, recent: [], doc: null, docAt: {}, word: null });
+  }>("place", { loc: READ_START.place, recent: [], doc: null, docAt: {}, word: null });
   const [plans, setPlans, plansLoaded, f5] = useStored<Plan[]>("plans", []);
   const [chats, setChats, , f6] = useStored<Chat[]>("chats", []);
   const [prayerRaw, setPrayer, prayerLoaded, f7] = useStored<PrayerList>("prayer", EMPTY_PRAYER);
@@ -836,17 +836,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const bibles = useMemo(() => (lib?.modules ?? []).filter((m) => m.kind === "bible"), [lib]);
   const mod = useCallback((kind: ModuleInfo["kind"], id: string) => lib?.modules.find((m) => m.kind === kind && m.id === id), [lib]);
-  const find = (kind: ModuleInfo["kind"], pref: string[], pred?: (m: ModuleInfo) => boolean) => {
-    const ms = (lib?.modules ?? []).filter((m) => m.kind === kind);
-    return pref.map((p) => ms.find((m) => m.id === p)).find(Boolean)?.id ?? ms.find((m) => pred?.(m))?.id ?? null;
-  };
-  const strongsBible = find("bible", ["kjv+"], (m) => m.strongs);
-  const lexicon = find("lexicon", ["strong"], (m) => /strong/i.test(m.title));
-  const concordance = find("lexicon", ["kjc"], (m) => /concordance/i.test(m.title));
+  const { strongsBible, lexicon, concordance } = useMemo(() => studyModules(lib?.modules ?? []), [lib]);
   // Cross-references as the phone finds them (study.ts): not Spurgeon's Treasury of David, a commentary.
-  const tsk = find("commentary", ["tsk"], (m) => isXref(m) && /treasury/i.test(m.title));
-  const openbible = find("commentary", ["openbible_xref"], (m) => isXref(m) && /cross-ref/i.test(m.title));
-  const xrefs = useMemo(() => [tsk, openbible].filter((x): x is string => !!x), [tsk, openbible]);
+  const xrefs = useMemo(() => xrefModules((lib?.modules ?? []).filter((m) => m.kind === "commentary")).map((m) => m.id), [lib]);
 
   // Fall back to the first Bible if the saved one is gone.
   useEffect(() => {
@@ -922,7 +914,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const sameRecent = (a: Recent, b: Recent) =>
     a.doc || b.doc ? a.doc?.module === b.doc?.module && a.doc?.title === b.doc?.title : a.book === b.book && a.chapter === b.chapter;
-  const addRecent = (r: Recent) => setNav((n) => ({ ...n, recent: [r, ...n.recent.filter((x) => !sameRecent(x, r))].slice(0, 50) }));
+  const addRecent = (r: Recent) =>
+    setNav((n) => ({ ...n, recent: [r, ...n.recent.filter((x) => !sameRecent(x, r))].slice(0, RECENT_MAX) }));
 
   const open = (l: Loc, s?: Screen, replace = false) => {
     addRecent({ book: l.book, chapter: l.chapter, ...(l.verse ? { verse: l.verse, to: l.to } : {}), at: new Date().toISOString() });
@@ -1239,7 +1232,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     strongsBible,
     lexicon,
     concordance,
-    tsk,
     xrefs,
     rescan: async (esword, eswordCopies) => {
       const l = await api.rescan(typeof esword === "boolean" ? esword : settings.readEsword, eswordCopies ?? settings.eswordCopies);
@@ -1307,7 +1299,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSession,
     doc: nav.doc,
     docAt: nav.docAt ?? {},
-    openDoc: (module, title, kind = "reference", para) => {
+    openDoc: (module, title, given, para) => {
+      // A place from a phone may come without its kind: the library knows which the book is.
+      const kind: DocKind = given ?? (lib?.modules.find((m) => m.id === module)?.kind === "devotional" ? "devotional" : "reference");
       setDocPara(para && title ? { module, title, kind, para } : null);
       // A devotional opens on today's reading (DocReader picks it); a book where it was left.
       const t = kind === "devotional" ? (title ?? "") : (title ?? nav.docAt?.[module] ?? "");

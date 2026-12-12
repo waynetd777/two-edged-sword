@@ -1,21 +1,13 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-// Stands in for the desktop's MapPlaces.tsx in the phone app (vite.config.ts): maps' clickable
-// places aren't on the phone yet, so a map shows as a plain picture.
-import type { Ref } from "../../../src/bible";
+// Stands in for the desktop's MapPlaces.tsx in the phone app (vite.config.ts), whose targets and card are made
+// for a mouse. In a book a map shows as a plain picture, which a tap opens full screen; a map's places are in
+// Study › Maps (MapsTab.tsx) and its full-screen viewer, read by the same code as the desktop's (src/places.ts).
+import { imagePlaces, Place } from "../../../src/places";
 
-export interface Place {
-  name: string;
-  sure: boolean;
-  x: number;
-  y: number;
-  r: number;
-  label?: [number, number, number, number];
-  refs: Ref[];
-}
-
-export const imagePlaces = (_img: Element): Place[] => [];
+export { imagePlaces };
+export type { Place };
 
 export function MapPicture({
   src,

@@ -8,7 +8,7 @@
 // copied. Only how the actions are shown stays with each app. Node-testable (tools/passage_test.ts).
 
 import { fmtRef, mentionsPassage, type Ref } from "./bible.ts";
-import { docHlKey, docLabel, parseDocLabel } from "./docref.ts";
+import { docHlKey, docLabel, paraName, parseDocLabel } from "./docref.ts";
 import { markKey, type Mark } from "./sync.ts";
 
 /** Verses `from`–`to` of a chapter, in a Bible. */
@@ -104,7 +104,7 @@ export function noteOf(p: Passage, texts: string[]): { verses: string[]; title?:
   if (p.kind === "verse") return { verses: [passageLabel(p)] };
   return {
     verses: [passageLabel(p)],
-    title: `${p.chapter} ¶${p.from}${p.to !== p.from ? `–${p.to}` : ""}`,
+    title: `${p.chapter} ${paraName(p.from, p.to)}`,
     body: `${texts.map((t) => `> ${t}`).join("\n>\n")}\n\n`,
   };
 }

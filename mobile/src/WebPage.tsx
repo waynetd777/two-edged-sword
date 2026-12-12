@@ -8,14 +8,15 @@
 // aloud from there, the word being read marked as in the reader. A site that won't be shown inside the
 // app opens in a full-screen view of its own (the tes-native plugin's open_web) instead.
 
-import { throughInvert } from "../../src/dom";
+import { isDark } from "../../src/dom";
+import { pickedParas, readingColors, useDark } from "../../src/webFrame";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { player, usePlayer } from "./player";
 import { MiniPlayer } from "./MiniPlayer";
 import { inverts, useWeb, webStore } from "./webStore";
-import type { OnlineDevotional } from "./plansShared";
+import { type OnlineDevotional, zoomed } from "./plansShared";
 
 /** The page open, if one is: which devotional, its address today, and (from Quiet time with audio) what
  *  to do once it's been read, the page then reading by itself from where its reading starts. */
@@ -41,12 +42,6 @@ const useOpen = () =>
     () => open,
   );
 
-/** Whether the phone is showing the dark theme now (Settings' choice, or the phone's own). */
-export function isDark(): boolean {
-  const t = document.documentElement.getAttribute("data-theme");
-  return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-}
-
 /** Opens an online devotional for today: framed in the app, or for a site that won't be, in a view of
  *  its own (where it can't be read aloud: `onRead` then waits for Next). */
 export function openWebDevotional(site: OnlineDevotional, day: Date, opts: { onRead?: () => void; onClose?: () => void } = {}) {
@@ -62,30 +57,9 @@ export function openWebDevotional(site: OnlineDevotional, day: Date, opts: { onR
 }
 export const closeWebDevotional = () => put(null);
 
-/** A colour of the app's as [r, g, b, a]. */
-function rgba(v: string): number[] {
-  const el = document.createElement("span");
-  el.style.color = v;
-  document.body.appendChild(el);
-  const c = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number);
-  el.remove();
-  return [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1];
-}
-/** The reader's colours for the word and paragraph being read, for frame.js to use in the page. */
-function readingColors(invert: boolean, dark: boolean) {
-  const css = getComputedStyle(document.documentElement);
-  const c = (name: string) => {
-    const v = rgba(css.getPropertyValue(name).trim());
-    return invert ? throughInvert(v) : `rgba(${v.join(", ")})`;
-  };
-  return { word: c("--hl-blue"), line: c("--accent"), para: c("--accentsoft"), blend: dark && !invert ? "screen" : "multiply" };
-}
-
-// What the page (another site's) may send: its paragraphs to read, a list of text within bounds. They
-// come escaped for HTML (the desktop reads them as such), so are unescaped to be said.
+// The page's paragraphs to read come escaped for HTML (the desktop reads them as such), so are
+// unescaped to be said.
 const unescape = (t: string) => t.replace(/&lt;/g, "<").replace(/&amp;/g, "&");
-const pickedParas = (v: unknown): string[] | null =>
-  Array.isArray(v) && v.length <= 5000 && v.every((p) => typeof p === "string" && p.length <= 50000) ? (v as string[]).map(unescape) : null;
 
 /** Over everything while it's open. */
 export function WebPageHost() {
@@ -97,18 +71,7 @@ function WebPage({ o }: { o: Open }) {
   const web = useWeb();
   const ps = usePlayer();
   const { site, url } = o;
-  const [dark, setDark] = useState(isDark);
-  useEffect(() => {
-    const q = matchMedia("(prefers-color-scheme: dark)");
-    const f = () => setDark(isDark());
-    q.addEventListener("change", f);
-    const m = new MutationObserver(f);
-    m.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => {
-      q.removeEventListener("change", f);
-      m.disconnect();
-    };
-  }, []);
+  const dark = useDark();
   const invert = dark && inverts(web, site.id);
   const zoom = web.zoom[site.id] ?? 1;
   const [reload, setReload] = useState(0);
@@ -141,7 +104,7 @@ function WebPage({ o }: { o: Open }) {
         const next = m.auto ? auto.current : null;
         if (m.auto && !next) return;
         auto.current = null;
-        const paras = pickedParas(m.picked);
+        const paras = pickedParas(m.picked)?.map(unescape);
         if (paras?.length) player.playWeb({ module: site.id, title: site.title }, paras, next ?? undefined);
         else next?.();
       } else if (m.cancel) {
@@ -202,11 +165,11 @@ function WebPage({ o }: { o: Open }) {
       {picking && <div className="webpage-hint">Tap where you want the reading to start</div>}
       {sizing && (
         <div className="webpage-size" role="group" aria-label="Text size">
-          <button className="secondary" onClick={() => webStore.setZoom(site.id, Math.max(0.6, Math.round((zoom - 0.1) * 10) / 10))}>
+          <button className="secondary" onClick={() => webStore.setZoom(site.id, zoomed(zoom, -1))}>
             A−
           </button>
           <span>{Math.round(zoom * 100)}%</span>
-          <button className="secondary" onClick={() => webStore.setZoom(site.id, Math.min(2.5, Math.round((zoom + 0.1) * 10) / 10))}>
+          <button className="secondary" onClick={() => webStore.setZoom(site.id, zoomed(zoom, 1))}>
             A+
           </button>
         </div>

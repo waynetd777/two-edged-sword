@@ -9,10 +9,10 @@ import { Topbar } from "./Shell";
 import { useApp } from "./state";
 import { bibleSizes, Popover } from "./ui";
 import {
-  ALL,
   apocryphaIn,
   Bib,
   comparable,
+  compareHint,
   compareTargets,
   Coverage,
   coverageOf,
@@ -21,15 +21,17 @@ import {
   era,
   ERAS,
   FAMILIES,
+  historyIntro,
   historySummary,
   KJV,
-  LATER,
+  lineOfDescent,
   matches,
   NT_TEXT,
   pairs,
   Source,
   the,
   TIERS,
+  treeLines,
   View,
 } from "./kjvSources";
 
@@ -50,9 +52,7 @@ function CompareButtons(p: { s: Source; bibles: Bib[]; onCompare: (ids: string[]
       ))}
     </div>
   ) : (
-    <p style={{ margin: "4px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "var(--muted)" }}>
-      With it and {targets.map((x) => the(x.name)).join(" or ")} in your library, compare them here.
-    </p>
+    <p style={{ margin: "4px 0 0", fontSize: 12.5, lineHeight: 1.5, color: "var(--muted)" }}>{compareHint(p.s)}</p>
   );
 }
 
@@ -74,38 +74,7 @@ export function KjvHistoryScreen() {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const draw = () => {
-      const o = el.getBoundingClientRect();
-      setLines(
-        edges.flatMap(([a, b]) => {
-          const ea = cards.current.get(a),
-            eb = cards.current.get(b);
-          if (!ea || !eb) return [];
-          const ra = ea.getBoundingClientRect(),
-            rb = eb.getBoundingClientRect();
-          // The tree runs left to right in time: from a card's right side to the next one's left.
-          if (view === "after") {
-            const x1 = ra.right - o.left,
-              y1 = ra.top + 22 - o.top,
-              x2 = rb.left - o.left,
-              y2 = rb.top + 22 - o.top,
-              dx = Math.max(18, (x2 - x1) / 2);
-            return [{ a, b, d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` }];
-          }
-          const x1 = ra.left + ra.width / 2 - o.left,
-            y1 = ra.bottom - o.top,
-            x2 = rb.left + rb.width / 2 - o.left,
-            y2 = rb.top - o.top;
-          // Same tier (Tyndale → Coverdale): from its side, over the top.
-          if (Math.abs(ra.top - rb.top) < 4) {
-            const ya = ra.top - o.top;
-            return [{ a, b, d: `M${x1},${ya} C${x1},${ya - 28} ${x2},${ya - 28} ${x2},${ya}` }];
-          }
-          const my = (y1 + y2) / 2;
-          return [{ a, b, d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}` }];
-        }),
-      );
-    };
+    const draw = () => setLines(treeLines(view, el.getBoundingClientRect(), (id) => cards.current.get(id)?.getBoundingClientRect()));
     draw();
     // Drawn again when the diagram or any card changes size: a card widening (its chips, the
     // Apocrypha's A, arriving) moves the others in its row.
@@ -113,26 +82,10 @@ export function KjvHistoryScreen() {
     ro.observe(el);
     cards.current.forEach((c) => ro.observe(c));
     return () => ro.disconnect();
-  }, [view, edges]);
+  }, [view]);
 
   // The hovered card's ancestors and descendants.
-  const lit = new Set<string>();
-  if (hover) {
-    const up = (id: string) => {
-      if (lit.has(id + "^")) return;
-      lit.add(id + "^");
-      lit.add(id);
-      edges.filter(([, b]) => b === id).forEach(([a]) => up(a));
-    };
-    const down = (id: string) => {
-      if (lit.has(id + "v")) return;
-      lit.add(id + "v");
-      lit.add(id);
-      edges.filter(([a]) => a === id).forEach(([, b]) => down(b));
-    };
-    up(hover);
-    down(hover);
-  }
+  const lit = hover ? lineOfDescent(edges, hover) : new Set<string>();
   const on = (id: string) => !hover || lit.has(id);
 
   // Closes a book open in Read, which would otherwise stay in front of the Bible (back returns to it).
@@ -163,13 +116,6 @@ export function KjvHistoryScreen() {
     cov[m.id] && coverageText(cov[m.id]) && !/\b(OT|NT|Old Testament|New Testament|Tanach)\b/i.test(m.title)
       ? ` (${coverageText(cov[m.id])})`
       : "";
-  const haveCount = ALL.filter((s) => matches(s, bibles).have.length).length;
-  const laterCount = LATER.filter((s) => matches(s, bibles).have.length).length;
-  const nearCount = ALL.filter((s) => {
-    const m = matches(s, bibles);
-    return !m.have.length && m.near.length;
-  }).length;
-
   // `narrow` for the tree after the KJV, whose columns must fit the window.
   const card = (s: Source, wide = false, narrow = false) => {
     const { have, near } = matches(s, bibles);
@@ -349,18 +295,8 @@ export function KjvHistoryScreen() {
                 {view === "before" ? "Where the King James Version came from" : "The English Bibles since the King James"}
               </h1>
               <div className="hint" style={{ fontSize: 12.5, marginTop: 6 }}>
-                {view === "before" ? (
-                  <>
-                    The translators worked from printed editions, each resting on manuscript traditions. {haveCount} of {ALL.length} are in
-                    your library, and the closest equivalent of {nearCount} more. Hover a card for its line of descent; click a chip to read
-                    it, or a “vs” chip to compare two side by side.
-                  </>
-                ) : (
-                  <>
-                    By family, oldest on the left; each line runs from a Bible to one revised from it. {laterCount} of {LATER.length} are in
-                    your library. Hover a card for its line of descent; click a chip to read it, or a “vs” chip to compare two side by side.
-                  </>
-                )}
+                {historyIntro(view, bibles, "By family, oldest on the left; each line runs from a Bible to one revised from it.")} Hover a
+                card for its line of descent; click a chip to read it, or a “vs” chip to compare two side by side.
               </div>
             </div>
             <span className="ks-chip ks-chip-have" style={{ cursor: "default" }}>

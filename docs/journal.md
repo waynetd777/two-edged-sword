@@ -20,6 +20,9 @@ The toolbar has headings, bold, italic, lists and quotes, and can:
 **Tags.** Type # in an entry to pick a tag from a list: your highlight themes first, then the tags
 you use most. Arrow keys and Enter choose one.
 
+**Links.** Under the title, **Linked to** lists the verses and book paragraphs the entry is on.
+Click one to go there; the × beside it unlinks it.
+
 **Find entries.** The tags above the list of entries filter it: your most used come first, and
 **+ more** shows the rest. The box above them filters by words, tags (with or without #) or verses;
 Esc clears it.

@@ -220,3 +220,58 @@ export const mdPlain = (md: string) =>
     .replace(/\\([\\*_=])|\*+|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, (_m, e) => e ?? "")
     .replace(/\s+/g, " ")
     .trim();
+
+/** A formatting button's kind, where the text is written as Markdown (the phone's editor). */
+export type MdFormat = "bold" | "italic" | "heading" | "quote" | "list";
+const MD_INLINE: Partial<Record<MdFormat, string>> = { bold: "**", italic: "*" };
+const MD_LINE: Partial<Record<MdFormat, string>> = { heading: "### ", quote: "> ", list: "- " };
+
+/** Markdown with a format put on what's selected (`from` to `to`), or taken off when it has it, and
+ *  where the selection is afterwards. Bold and italic go round the words chosen (with nothing
+ *  chosen, round the caret, to type between); a heading, quote or list marks each line chosen. */
+export function mdFormat(text: string, from: number, to: number, kind: MdFormat): { text: string; from: number; to: number } {
+  from = Math.max(0, Math.min(from, text.length));
+  to = Math.max(from, Math.min(to, text.length));
+  const mark = MD_INLINE[kind];
+  if (mark) {
+    // The spaces at the ends of what's chosen stay outside the marks ("** bold**" isn't bold).
+    while (from < to && /\s/.test(text[from])) from++;
+    while (to > from && /\s/.test(text[to - 1])) to--;
+    const before = text.slice(0, from).match(/\**$/)![0].length;
+    const after = text.slice(to).match(/^\**/)![0].length;
+    const n = Math.min(before, after, 3);
+    // Marked already (* is italic, ** bold, *** both): the marks come off.
+    if (mark.length === 2 ? n >= 2 : n === 1 || n === 3)
+      return {
+        text: text.slice(0, from - mark.length) + text.slice(from, to) + text.slice(to + mark.length),
+        from: from - mark.length,
+        to: to - mark.length,
+      };
+    return {
+      text: text.slice(0, from) + mark + text.slice(from, to) + mark + text.slice(to),
+      from: from + mark.length,
+      to: to + mark.length,
+    };
+  }
+  const prefix = MD_LINE[kind]!;
+  const start = text.lastIndexOf("\n", from - 1) + 1;
+  const nl = text.indexOf("\n", to);
+  const end = nl < 0 ? text.length : nl;
+  const lines = text.slice(start, end).split("\n");
+  const has = (l: string) => (kind === "heading" ? /^#{1,6}\s+/ : kind === "quote" ? /^>\s?/ : /^[-*]\s+/).test(l);
+  const marked = lines.filter((l) => l.trim());
+  // Every line has it: it comes off. Otherwise it goes on the lines without it (on an empty line too,
+  // when that's all there is, to type after).
+  const off = marked.length > 0 && marked.every(has);
+  const out = lines.map((l) => {
+    if (off) return l.replace(kind === "heading" ? /^#{1,6}\s+/ : kind === "quote" ? /^>\s?/ : /^[-*]\s+/, "");
+    return has(l) || (!l.trim() && marked.length > 0) ? l : prefix + l;
+  });
+  const block = out.join("\n");
+  // One line: the caret keeps its place in the words. Several: they stay chosen.
+  if (lines.length === 1) {
+    const d = block.length - lines[0].length;
+    return { text: text.slice(0, start) + block + text.slice(end), from: Math.max(start, from + d), to: Math.max(start, to + d) };
+  }
+  return { text: text.slice(0, start) + block + text.slice(end), from: start, to: start + block.length };
+}

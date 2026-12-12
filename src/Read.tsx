@@ -1,9 +1,10 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { LISTEN_SPEEDS, SLEEP_MINUTES, sleepLabel as sleepShort } from "./spoken";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Verse, Voice } from "./api";
-import { apocryphaName, book, BookSizes, fmtRef, isApocrypha, Ref, sectionOf, stepChapter, testament } from "./bible";
+import { apocryphaName, book, BookSizes, fmtRef, isApocrypha, missingWhy, Ref, sectionOf, stepChapter, testament } from "./bible";
 import { alignStrongs, EDITIONS, isOriginal, kjvGloss, plainText, Token, tokenize, variantSource } from "./esword";
 import { SongsButton } from "./ChapterSongs";
 import { Icon, Pause, Play } from "./icons";
@@ -648,18 +649,7 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
   const place = `${book(loc.book).name} ${loc.chapter}`;
   const name = bmod?.title ?? bible;
   const other = app.defaultBible !== bible ? app.mod("bible", app.defaultBible) : undefined;
-  const why =
-    !books || books.has(loc.book)
-      ? apo && loaded && !verses.length
-        ? " It doesn't have the Apocrypha."
-        : ""
-      : loc.book > 66
-        ? " It doesn't have the Apocrypha."
-        : [...books].every((b) => b <= 39)
-          ? " It has only the Old Testament."
-          : [...books].every((b) => b >= 40 && b <= 66)
-            ? " It has only the New Testament."
-            : ` It doesn't include ${book(loc.book).name}.`;
+  const why = missingWhy(books ?? null, loc.book, apo && loaded && !verses.length);
   const noChapter = loaded && !verses.length && !err;
   const noVerse = loaded && !!verses.length && !!loc.verse && !verses.some((v) => v.v === loc.verse) && !variances.byVerse.has(loc.verse);
   const hint = (text: string) => (
@@ -1081,8 +1071,6 @@ export function TextSizeButton() {
   );
 }
 
-const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-
 /** The player floats over the reading column: clear of the sidebar and the study pane. */
 export function PlayerBar({ focus = false }: { focus?: boolean }) {
   const app = useApp();
@@ -1115,11 +1103,9 @@ export function PlayerBar({ focus = false }: { focus?: boolean }) {
   const space = app.screen === "read" || (app.screen === "journal" && s.doc?.module === "journal");
   const pct = s.count ? Math.min(100, ((s.verse - 1 + (s.char > 0 && s.len ? Math.min(1, s.char / s.len) : 0)) / s.count) * 100) : 0;
   const minsLeft = s.sleepAt ? Math.max(1, Math.ceil((s.sleepAt - Date.now()) / 60000)) : 0;
-  const sleepLabel = s.sleepAt ? `${minsLeft} min` : s.sleepEndOfChapter ? "end of ch." : "";
+  const sleepLabel = sleepShort(s.sleepAt ? minsLeft : null, !!s.sleepEndOfChapter);
   const SLEEP: [number | "chapter" | null, string][] = [
-    [15, "In 15 minutes"],
-    [30, "In 30 minutes"],
-    [60, "In an hour"],
+    ...SLEEP_MINUTES.map((m): [number, string] => [m, m === 60 ? "In an hour" : `In ${m} minutes`]),
     ["chapter", "At the end of this chapter"],
     [null, "Off"],
   ];
@@ -1314,7 +1300,7 @@ export function PlayerBar({ focus = false }: { focus?: boolean }) {
                 <b>{app.settings.rate}×</b>
               </div>
               <div className="seg" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))" }}>
-                {SPEEDS.map((r) => (
+                {LISTEN_SPEEDS.map((r) => (
                   <button key={r} type="button" className={app.settings.rate === r ? "on" : ""} onClick={() => app.set({ rate: r })}>
                     {r}
                   </button>

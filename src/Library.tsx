@@ -5,6 +5,7 @@ import { useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { isMapBook, ModuleInfo } from "./api";
 import { Cover, JUSTIFIED, licenceOf, SOURCE, splitCover } from "./About";
+import { isTalmud, LIBRARY_GROUPS } from "./modules";
 import { htmlText, renderHtml } from "./esword";
 import { Icon } from "./icons";
 import { BibleSelect, Topbar } from "./Shell";
@@ -142,10 +143,8 @@ function Ordered({
   );
 }
 
-/** A tractate of the Talmud (tools/sefaria builds them as "Talmud: Berakhot"). */
 /** A fieldset's own box taken away: it's there only to disable its buttons together. */
 const unboxed = { border: 0, padding: 0, margin: 0, minWidth: 0 } as const;
-const isTalmud = (m: ModuleInfo) => m.kind === "reference" && m.title.startsWith("Talmud:");
 
 export function LibraryScreen() {
   const app = useApp();
@@ -156,14 +155,8 @@ export function LibraryScreen() {
   const [copyInfo, setCopyInfo] = useState<{ m: ModuleInfo; rect: DOMRect } | null>(null);
   const ms = app.lib?.modules ?? [];
   const n = (k: ModuleInfo["kind"]) => ms.filter((m) => m.kind === k).length;
-  // The cards after the dictionaries, study helps before books to read: maps, reference books and the Talmud apart, though all are reference books.
-  const groups: { key: string; label: string; of: (m: ModuleInfo) => boolean }[] = [
-    { key: "lexicon", label: "Lexicons", of: (m) => m.kind === "lexicon" },
-    { key: "maps", label: "Maps and timelines", of: isMapBook },
-    { key: "reference", label: "Reference books", of: (m) => m.kind === "reference" && !isMapBook(m) && !isTalmud(m) },
-    { key: "devotional", label: "Devotionals", of: (m) => m.kind === "devotional" },
-    { key: "talmud", label: "Talmud", of: isTalmud },
-  ];
+  // The cards after the dictionaries (modules.ts), as the phone groups them too.
+  const groups = LIBRARY_GROUPS;
   const hidden = app.settings.hiddenBibles;
   const showInfo: ShowInfo = (m, rect) => setInfo({ m, rect });
   // A rescan that fails says why, and the buttons come back.
@@ -555,7 +548,7 @@ export function LibraryScreen() {
               })()}
             </div>
             <div className="hint" style={{ fontSize: 12 }}>
-              {info.m.source === "bundled" ? "Built in" : `From ${SOURCE[info.m.source]}`}
+              {licenceOf(info.m)} · {info.m.source === "bundled" ? "Built in" : `From ${SOURCE[info.m.source]}`}
             </div>
           </div>
         </Popover>

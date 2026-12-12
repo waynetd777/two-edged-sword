@@ -7,10 +7,9 @@
 // plan's devotionals list) turns that off for that site. Open in window shows it in a window of its
 // own instead.
 
-import { throughInvert } from "./dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import { isDark } from "./dom";
+import { pickedParas, readingColors, useDark } from "./webFrame";
 import { Icon } from "./icons";
 import { onlineDevotionals } from "./plans";
 import { ReadingColumnTopbar, useEscExitsFocus } from "./ReadingColumn";
@@ -31,27 +30,6 @@ export const cancelAutoRead = () => {
 
 /** Whether an online devotional's page is inverted to look dark, in the dark theme. */
 export const inverts = (settings: Settings, id: string) => settings.webInvert[id] ?? true;
-
-/** A colour of the app's as [r, g, b, a]. */
-function rgba(v: string): number[] {
-  const el = document.createElement("span");
-  el.style.color = v;
-  document.body.appendChild(el);
-  const c = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number);
-  el.remove();
-  return [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1];
-}
-
-/** The reader's colours for the word and paragraph being read, for frame.js to use in the page. */
-function readingColors(invert: boolean, dark: boolean) {
-  const css = getComputedStyle(document.documentElement);
-  const c = (name: string) => {
-    const v = rgba(css.getPropertyValue(name).trim());
-    return invert ? throughInvert(v) : `rgba(${v.join(", ")})`;
-  };
-  // Blended so the word shows through the box: a light page darkens under it, a dark one lightens.
-  return { word: c("--hl-blue"), line: c("--accent"), para: c("--accentsoft"), blend: dark && !invert ? "screen" : "multiply" };
-}
 
 /** Whether this devotional's page is inverted in the dark theme: shown only then, as that's the
  *  only time it matters. In the devotionals list, and over the page itself. */
@@ -76,26 +54,6 @@ export function InvertButton({ id }: { id: string }) {
   );
 }
 
-/** Whether the app is showing its dark theme, kept up to date. */
-function useDark(): boolean {
-  const [dark, setDark] = useState(isDark);
-  useEffect(() => {
-    const check = () => setDark(isDark());
-    const mo = new MutationObserver(check);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    mq.addEventListener("change", check);
-    return () => {
-      mo.disconnect();
-      mq.removeEventListener("change", check);
-    };
-  }, []);
-  return dark;
-}
-
-// What the page (another site's) may send. Its paragraphs to read: a list of text, within bounds.
-const pickedParas = (v: unknown): string[] | null =>
-  Array.isArray(v) && v.length <= 5000 && v.every((p) => typeof p === "string" && p.length <= 50000) ? (v as string[]) : null;
 // The keys passed on from it: Space, Esc, the arrows, and ⌘ (Ctrl) with one of the app's shortcut keys.
 const CMD_KEYS = new Set([..."123456789kK,.[]=+-0pP\\"]);
 const pageKey = (k: unknown) => {

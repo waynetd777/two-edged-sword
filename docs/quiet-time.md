@@ -14,7 +14,8 @@ Choose a reading plan: the Bible in a year, the New Testament in 90 days, the Go
 Meyer's daily readings, a Psalm and a Proverb a day, or your own. You can add devotionals from
 your library, or Our Daily Bread and Heartlight online.
 
-- **Read** opens each of the day's readings in turn.
+- **Read** opens each of the day's readings in turn. Once part of the day is ticked off it says
+  **Continue**, and starts at the first part not read.
 - **Read with audio** reads them aloud, one after another.
 - Click a reading on the day's card to open just that one.
 - **Mark as unread** undoes today's mark.
@@ -40,7 +41,8 @@ your library, or Our Daily Bread and Heartlight online.
   the Bible reader.
 - ⌘+ and ⌘− make an online devotional's page bigger or smaller. Each site keeps its own size.
 
-Each part of the day is ticked off as you finish it. Under the progress bar are your streak, your
+Each part of the day is ticked off as you finish it. A part ticked on your phone or tablet shows
+as read here after a sync, and the other way round. Under the progress bar are your streak, your
 best run, and how many of the last seven days you read.
 
 In the calendar, a dot marks a day you read. Hover over a day to see its readings; click it to

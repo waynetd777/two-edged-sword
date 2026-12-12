@@ -9,7 +9,8 @@ import { announcement, announces } from "../../src/passage";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { fmtRef, stepChapter } from "../../src/bible";
-import { isLatin, scriptOf, speakable, speechText, spokenChapter } from "../../src/spoken";
+import { isLatin, LISTEN_SPEEDS, scriptOf, SLEEP_MINUTES, speakable, speechText, spokenChapter } from "../../src/spoken";
+import { bibleSizes } from "../../src/sizes";
 import { plainText } from "../../src/esword";
 import { bookTitles, docHtml, docParas, isDevotional } from "./DocView";
 import { entryParas, entrySpoken } from "../../src/entries";
@@ -18,6 +19,8 @@ import { api, save, saved, Verse } from "./api";
 
 /** Settings › Listen: whether a journal entry read aloud goes on into the next (the desktop's continueEntry). */
 export const continueEntry = () => saved("continueEntry", false);
+/** ...and whether a chapter read aloud goes on into the next (the desktop's continueChapter). */
+export const continueChapter = () => saved("continueChapter", true);
 
 export type Sleep = "off" | "15" | "30" | "60" | "chapter";
 
@@ -311,7 +314,7 @@ function listen() {
         }
       }
       if (then || d.web) return ended();
-      if (state.sleep === "chapter" || isDevotional(d.module) || over()) return stop();
+      if (state.sleep === "chapter" || isDevotional(d.module) || !continueChapter() || over()) return stop();
       bookTitles(d.module).then((t) => {
         const next = t[t.indexOf(d.chapter) + 1];
         if (next) speakDoc({ ...d, chapter: next }, 1);
@@ -319,9 +322,15 @@ function listen() {
       });
     } else if (e.kind === "end") {
       // On into the next chapter, unless the sleep timer said to stop at the end of this one.
-      const next = stepChapter(state.book, state.chapter, 1, null);
-      if (state.sleep === "chapter" || !next || over()) return stop();
-      speakFrom(state.bible, next[0], next[1], 1);
+      // The Bible's own next chapter (Daniel 13 where it has one, the Apocrypha), as swiping and the desktop go.
+      if (state.sleep === "chapter" || !continueChapter() || over()) return stop();
+      const { bible, book, chapter } = state;
+      bibleSizes(bible).then((sizes) => {
+        if (!state.on || state.bible !== bible || state.book !== book || state.chapter !== chapter) return;
+        const next = stepChapter(book, chapter, 1, sizes.size ? sizes : null);
+        if (next) speakFrom(bible, next[0], next[1], 1);
+        else stop();
+      });
     }
   }).catch(() => {
     listening = false;
@@ -395,10 +404,9 @@ export const player = {
     call("speech_resume").catch(() => {});
   },
   stop,
-  /** The next speed: 0.75×, 1×, 1.1×, 1.25×, 1.5×, 2×; it takes effect from the next verse. */
+  /** The next speed (spoken.ts LISTEN_SPEEDS); it takes effect from the next verse. */
   faster() {
-    const all = [0.75, 1, 1.1, 1.25, 1.5, 2];
-    const speed = all[(all.indexOf(state.speed) + 1) % all.length] ?? 1;
+    const speed = LISTEN_SPEEDS[(LISTEN_SPEEDS.indexOf(state.speed) + 1) % LISTEN_SPEEDS.length] ?? 1;
     save("listenSpeed", speed);
     set({ speed });
     // A day's reading keeps its pace until it's started again; a chapter or a book changes at once.
@@ -410,7 +418,7 @@ export const player = {
   },
   /** The next sleep timer: off, 15, 30 or 60 minutes, or the end of the chapter. */
   sleeper() {
-    const all: Sleep[] = ["off", "15", "30", "60", "chapter"];
+    const all: Sleep[] = ["off", ...SLEEP_MINUTES.map((m) => String(m) as Sleep), "chapter"];
     const sleep = all[(all.indexOf(state.sleep) + 1) % all.length];
     if (sleepTimer) clearTimeout(sleepTimer);
     const timed = sleep !== "off" && sleep !== "chapter";

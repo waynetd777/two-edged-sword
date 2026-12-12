@@ -1,27 +1,42 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
-import { book, fmtRef, parseRef, Ref, SECTIONS } from "../../src/bible";
-import { renderHtml, tokenize } from "../../src/esword";
+import { READ_START } from "../../src/reading";
+import { studyModules } from "../../src/study";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fmtRef, parseRef, Ref } from "../../src/bible";
+import { docSegments, plainText, renderHtml, tokenize } from "../../src/esword";
+import {
+  bibleCount,
+  commentRef,
+  DEFAULT_MODE,
+  DEFAULT_WHOLE,
+  firstShown,
+  journalMatches,
+  journalSnippet,
+  mark,
+  matchPara,
+  moreShown,
+  resultsHeading,
+  SEARCH_EMPTY,
+  SEARCH_HINT,
+  SEARCH_MODES,
+  SEARCH_RANGES,
+  SEARCH_SCOPES,
+  searchDocs,
+  searchRange,
+  SearchScope,
+  searchTerms,
+  searchTotals,
+  WHOLE_WORDS,
+} from "../../src/searching";
 import { api, Article, Module, save, saved, scene, SearchMode, SearchResults } from "./api";
 import { Icon } from "./icons";
+import { useJournal } from "./journal";
+import { entryDate, openEntry } from "./JournalEdit";
 import { NavButtons } from "./NavButtons";
 
-const RANGES: { name: string; from: number; to: number }[] = [
-  { name: "Whole Bible", from: 1, to: 78 },
-  { name: "Old Testament", from: 1, to: 39 },
-  { name: "New Testament", from: 40, to: 66 },
-  ...SECTIONS.filter((s) => ["Gospels", "Letters", "Prophets", "Wisdom"].includes(s.name)),
-];
-
-const MODES: { id: SearchMode; name: string }[] = [
-  { id: "all", name: "All the words" },
-  { id: "phrase", name: "The exact phrase" },
-  { id: "any", name: "Any of the words" },
-];
-
-type Scope = "bible" | "commentary" | "dictionary";
+type Scope = SearchScope;
 
 /** Where something found should open: a verse in Read, with a commentary's notes when it came from one. */
 export interface Jump {
@@ -29,6 +44,10 @@ export interface Jump {
   commentary?: string;
   /** A book to open instead, at the chapter last read in it. */
   book?: string;
+  /** The chapter of `book` to open (a devotional's day), and the paragraph in it to bring into view,
+   *  numbered as the page numbers them: a search result in a book. */
+  chapter?: string;
+  para?: number;
   /** A Bible to read, where Read is (KJV History's labels). */
   bible?: string;
   /** Bibles to set side by side in Compare (KJV History's "vs"). */
@@ -37,19 +56,6 @@ export interface Jump {
 
 /** The last search, for the rest of the session: switching tabs and back keeps it. */
 let last: { q: string; ran: string; res: SearchResults | null; scope: Scope; scroll: number } | null = null;
-
-/** Finds any of the terms, ignoring case; whole words only when asked (search.rs's rule: an apostrophe is part of a word). */
-function termsRe(terms: string[], whole: boolean): RegExp | null {
-  const ts = terms.filter(Boolean).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!ts.length) return null;
-  return new RegExp(whole ? `(?<![\\p{L}\\p{N}'])(${ts.join("|")})(?![\\p{L}\\p{N}'])` : `(${ts.join("|")})`, "giu");
-}
-
-function mark(text: string, terms: string[], whole: boolean): ReactNode {
-  const re = termsRe(terms, whole);
-  if (!re) return text;
-  return text.split(re).map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : <Fragment key={i}>{p}</Fragment>));
-}
 
 const plain = (html: string) =>
   tokenize(html)
@@ -108,11 +114,14 @@ export function Entry({
   module,
   topic,
   onJump,
+  onStrongs,
   onClose,
 }: {
   module: string;
   topic: string;
   onJump: (j: Jump) => void;
+  /** A Strong's number tapped in the entry: Word Study opens on it. */
+  onStrongs?: (num: string) => void;
   onClose: () => void;
 }) {
   const [a, setA] = useState<Article | null | undefined>(undefined);
@@ -149,7 +158,7 @@ export function Entry({
           ) : (
             <>
               <p className="label">{a.title}</p>
-              <div className="prose">{renderHtml(a.html, { onRef: (r) => onJump({ ref: r }) })}</div>
+              <div className="prose">{renderHtml(a.html, { onRef: (r) => onJump({ ref: r }), onStrongs })}</div>
             </>
           )}
         </div>
@@ -162,11 +171,14 @@ export function Search({
   modules,
   active,
   onJump,
+  onWordStudy,
   query,
 }: {
   modules: Module[];
   active: boolean;
   onJump: (j: Jump) => void;
+  /** Opens Word Study on a Strong's number tapped in a dictionary entry. */
+  onWordStudy: (num: string) => void;
   /** A word to search for now (a word tapped in a commentary, a dictionary or a book). */
   query?: { q: string; n: number } | null;
 }) {
@@ -174,11 +186,11 @@ export function Search({
   const [q, setQ] = useState(last?.q ?? "");
   const [ran, setRan] = useState(last?.ran ?? "");
   const [res, setRes] = useState<SearchResults | null>(last?.res ?? null);
-  const [scope, setScope] = useState<Scope>(last?.scope ?? "bible");
-  const [bible, setBible] = useState<string>(() => saved("searchBible", saved("bible", "kjv+")));
-  const [range, setRange] = useState<string>(() => saved("searchRange", "Whole Bible"));
-  const [mode, setMode] = useState<SearchMode>(() => saved("searchMode", "all"));
-  const [whole, setWhole] = useState<boolean>(() => saved("searchWhole", true));
+  const [scope, setScope] = useState<Scope>(last?.scope ?? "all");
+  const [bible, setBible] = useState<string>(() => saved("searchBible", saved("bible", READ_START.bible)));
+  const [range, setRange] = useState<string>(() => saved("searchRange", SEARCH_RANGES[0].name));
+  const [mode, setMode] = useState<SearchMode>(() => saved("searchMode", DEFAULT_MODE));
+  const [whole, setWhole] = useState<boolean>(() => saved("searchWhole", DEFAULT_WHOLE));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<"bible" | "range" | "mode" | null>(null);
@@ -216,8 +228,8 @@ export function Search({
     last = { q, ran, res, scope, scroll: list.current?.scrollTop ?? 0 };
   });
 
-  const r = RANGES.find((x) => x.name === range) ?? RANGES[0];
-  const strongsBible = bibles.find((b) => b.strongs && b.id.startsWith("kjv"))?.id ?? bibles.find((b) => b.strongs)?.id;
+  const r = searchRange(range);
+  const strongsBible = studyModules(bibles).strongsBible ?? undefined;
   const run = async (text = q) => {
     const t = text.trim();
     if (!t) return;
@@ -231,9 +243,6 @@ export function Search({
       setRes(out);
       setRan(t);
       if (list.current) list.current.scrollTop = 0;
-      if (!out.bible.count && out.commentaries.length) setScope("commentary");
-      else if (!out.bible.count && !out.commentaries.length && out.dictionaries.length) setScope("dictionary");
-      else setScope("bible");
     } catch (e) {
       if (id === runId.current) setErr(String(e));
     } finally {
@@ -246,9 +255,30 @@ export function Search({
   }, [bible, range, mode, whole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const asRef = q.trim() ? parseRef(q.trim()) : undefined;
-  const terms = res?.strongs ? [] : mode === "phrase" ? [ran] : ran.split(/\s+/);
-  const cCount = res?.commentaries.reduce((n, m) => n + m.count, 0) ?? 0;
-  const dCount = res?.dictionaries.reduce((n, m) => n + m.count, 0) ?? 0;
+  // A Strong's number isn't in the text, so there's nothing to mark, and the journal isn't looked through.
+  const terms = useMemo(() => (res?.strongs ? [] : searchTerms(ran, mode)), [ran, mode, res?.strongs]);
+  const entries = useJournal();
+  const journalHits = useMemo(
+    () => (res?.strongs ? [] : journalMatches(entries, ran, mode, whole)),
+    [entries, ran, mode, whole, res?.strongs],
+  );
+  const docs = useMemo(() => searchDocs(res), [res]);
+  const totals = searchTotals(res, journalHits.length);
+  /** Whether a part's results are shown: under Everything only when it has some. */
+  const show = (s: Exclude<Scope, "all">) => scope === s || (scope === "all" && totals[s] > 0);
+  /** A book's result opens its chapter at the first paragraph with the words in it, as the desktop's does. */
+  const openBook = async (module: string, doc: "reference" | "devotional", title: string) => {
+    let para: number | undefined;
+    try {
+      const html =
+        doc === "devotional" ? await api.devotion(module, title) : ((await api.article("reference", module, title))?.html ?? null);
+      const i = html ? matchPara(docSegments(html).map(plainText), terms, whole) : -1;
+      if (i >= 0) para = i + 1;
+    } catch {
+      // The chapter still opens, at its top.
+    }
+    onJump({ book: module, chapter: title, para });
+  };
   const bmod = bibles.find((b) => b.id === bible);
 
   return (
@@ -287,13 +317,13 @@ export function Search({
             {bmod?.abbrev || bible.toUpperCase()} <Icon name="down" size={12} />
           </button>
           <button className="chip" onClick={() => setChoosing("range")}>
-            {range} <Icon name="down" size={12} />
+            {r.name} <Icon name="down" size={12} />
           </button>
           <button className="chip" onClick={() => setChoosing("mode")}>
-            {{ all: "All words", phrase: "Phrase", any: "Any word" }[mode]} <Icon name="down" size={12} />
+            {SEARCH_MODES.find((m) => m.id === mode)?.short} <Icon name="down" size={12} />
           </button>
           <button className={`chip ${whole ? "on" : ""}`} aria-pressed={whole} onClick={() => setWhole(!whole)}>
-            Whole words
+            {WHOLE_WORDS}
           </button>
         </div>
       </header>
@@ -311,77 +341,92 @@ export function Search({
         {err && <p className="empty">The search failed: {err}</p>}
         {!busy && !res && !asRef && (
           <p className="empty" style={{ textAlign: "center", marginTop: 40 }}>
-            Words, a phrase, or a Strong's number like G26.
+            {SEARCH_EMPTY}
+            <br />
+            {SEARCH_HINT}.
           </p>
         )}
         {res && !busy && (
           <>
-            <div className="seg" role="tablist" style={{ margin: "0 0 12px" }}>
-              <button role="tab" aria-selected={scope === "bible"} onClick={() => setScope("bible")}>
-                Bible {res.bible.count}
-              </button>
-              <button role="tab" aria-selected={scope === "commentary"} onClick={() => setScope("commentary")}>
-                Commentary {cCount}
-              </button>
-              <button role="tab" aria-selected={scope === "dictionary"} onClick={() => setScope("dictionary")}>
-                Dictionary {dCount}
-              </button>
-            </div>
-
-            {scope === "bible" &&
-              (res.bible.count ? (
-                <>
-                  <p className="label">
-                    {res.bible.count > res.bible.hits.length
-                      ? `The first ${res.bible.hits.length} of ${res.bible.count} verses`
-                      : `${res.bible.count} ${res.bible.count === 1 ? "verse" : "verses"}`}
-                    {res.strongs ? ` with ${ran.toUpperCase()}` : ""} · {res.bible.abbrev || res.bible.title}
-                  </p>
-                  <div className="hits">
-                    {res.bible.hits.map((h) => (
-                      <button key={`${h.book}.${h.chapter}.${h.verse}`} className="hit" onClick={() => onJump({ ref: h })}>
-                        <span className="ref">{fmtRef(h)}</span>
-                        <span className="txt">{mark(plain(h.text), terms, whole)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="empty">No verses in the {bmod?.title ?? bible}.</p>
+            <div className="chips" role="tablist" aria-label="Look in" style={{ margin: "0 0 14px" }}>
+              {SEARCH_SCOPES.map((x) => (
+                <button
+                  key={x.id}
+                  role="tab"
+                  aria-selected={scope === x.id}
+                  className={`chip ${scope === x.id ? "on" : ""}`}
+                  onClick={() => {
+                    setScope(x.id);
+                    if (list.current) list.current.scrollTop = 0;
+                  }}
+                >
+                  {x.name} {totals[x.id].toLocaleString()}
+                </button>
               ))}
+            </div>
+            {scope === "all" && <p className="label">{resultsHeading(totals.all, ran)}</p>}
 
-            {scope === "commentary" &&
+            {show("bible") && (
+              <div className="found">
+                {res.bible.count ? (
+                  <>
+                    <p className="label">
+                      {bibleCount(res.bible.hits.length, res.bible.count)}
+                      {res.strongs ? ` with ${ran.toUpperCase()}` : ""} · {res.bible.abbrev || res.bible.title}
+                    </p>
+                    <div className="hits">
+                      {res.bible.hits.map((h) => (
+                        <button key={`${h.book}.${h.chapter}.${h.verse}`} className="hit" onClick={() => onJump({ ref: h })}>
+                          <span className="ref">{fmtRef(h)}</span>
+                          <span className="txt">{mark(plain(h.text), terms, whole)}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {res.bible.count > res.bible.hits.length && (
+                      <p className="more">{firstShown(res.bible.hits.length, res.bible.count, true)}</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="empty">No verses in the {bmod?.title ?? bible}.</p>
+                )}
+              </div>
+            )}
+
+            {show("commentary") &&
               (res.commentaries.length ? (
                 res.commentaries.map((m) => (
-                  <div key={m.module} style={{ marginBottom: 16 }}>
+                  <div key={m.module} className="found">
                     <p className="label">
                       {m.title} · {m.count}
                     </p>
                     <div className="hits">
                       {m.hits.map((h, i) => {
-                        const ref = { book: h.book, chapter: h.chapterBegin, verse: h.verseBegin || 1 };
+                        const ref = commentRef(h);
                         return (
-                          <button key={i} className="hit" onClick={() => onJump({ ref, commentary: m.module })}>
-                            <span className="ref">
-                              {book(h.book).name} {h.chapterBegin}
-                              {h.verseBegin ? `:${h.verseBegin}` : ""}
-                              {h.verseEnd && h.verseEnd !== h.verseBegin ? `–${h.verseEnd}` : ""}
-                            </span>
+                          <button
+                            key={i}
+                            className="hit"
+                            onClick={() =>
+                              onJump({ ref: { book: ref.book, chapter: ref.chapter, verse: ref.verse || 1 }, commentary: m.module })
+                            }
+                          >
+                            <span className="ref">{fmtRef(ref)}</span>
                             <span className="txt small">{mark(h.snippet, terms, whole)}</span>
                           </button>
                         );
                       })}
                     </div>
+                    {m.count > m.hits.length && <p className="more">{firstShown(m.hits.length, m.count, true)}</p>}
                   </div>
                 ))
               ) : (
                 <p className="empty">No commentary mentions it.</p>
               ))}
 
-            {scope === "dictionary" &&
+            {show("dictionary") &&
               (res.dictionaries.length ? (
                 res.dictionaries.map((m) => (
-                  <div key={m.module} style={{ marginBottom: 16 }}>
+                  <div key={m.module} className="found">
                     <p className="label">
                       {m.title} · {m.count}
                     </p>
@@ -393,10 +438,52 @@ export function Search({
                         </button>
                       ))}
                     </div>
+                    {m.count > m.hits.length && <p className="more">{moreShown(m.hits.length, m.count)}</p>}
                   </div>
                 ))
               ) : (
                 <p className="empty">No dictionary entry has it.</p>
+              ))}
+
+            {show("book") &&
+              (docs.length ? (
+                docs.map((m) => (
+                  <div key={m.module} className="found">
+                    <p className="label">
+                      {m.title} · {m.count}
+                    </p>
+                    <div className="hits">
+                      {m.hits.map((h, i) => (
+                        <button key={i} className="hit" onClick={() => openBook(m.module, m.doc, h.title)}>
+                          <span className="ref">{h.title}</span>
+                          <span className="txt small">{mark(h.snippet, terms, whole)}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {m.count > m.hits.length && <p className="more">{firstShown(m.hits.length, m.count)}</p>}
+                  </div>
+                ))
+              ) : (
+                <p className="empty">No book has it.</p>
+              ))}
+
+            {show("journal") &&
+              (journalHits.length ? (
+                <div className="found">
+                  {scope === "all" && <p className="label">Journal · {journalHits.length}</p>}
+                  <div className="hits">
+                    {journalHits.map((e) => (
+                      <button key={e.id} className="hit" onClick={() => openEntry(e.id)}>
+                        <span className="ref">{entryDate(e.created)}</span>
+                        <span className="txt small">
+                          <b>{e.title}.</b> {mark(journalSnippet(e.body), terms, whole)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="empty">{res.strongs ? "The journal isn't searched for a Strong's number." : "No journal entry has it."}</p>
               ))}
           </>
         )}
@@ -404,7 +491,7 @@ export function Search({
 
       {choosing === "bible" && (
         <Choose
-          title="Search in"
+          title="Bible"
           options={bibles.map((b) => ({ id: b.id, name: b.title, note: b.abbrev }))}
           value={bible}
           onPick={(id) => (setBible(id), setChoosing(null))}
@@ -413,24 +500,30 @@ export function Search({
       )}
       {choosing === "range" && (
         <Choose
-          title="Books"
-          options={RANGES.map((x) => ({ id: x.name, name: x.name }))}
-          value={range}
+          title="Range"
+          options={SEARCH_RANGES.map((x) => ({ id: x.name, name: x.name }))}
+          value={r.name}
           onPick={(id) => (setRange(id), setChoosing(null))}
           onClose={() => setChoosing(null)}
         />
       )}
       {choosing === "mode" && (
         <Choose
-          title="Find"
-          options={MODES}
+          title="Match"
+          options={SEARCH_MODES}
           value={mode}
           onPick={(id) => (setMode(id), setChoosing(null))}
           onClose={() => setChoosing(null)}
         />
       )}
       {entry && (
-        <Entry module={entry.module} topic={entry.topic} onJump={(j) => (setEntry(null), onJump(j))} onClose={() => setEntry(null)} />
+        <Entry
+          module={entry.module}
+          topic={entry.topic}
+          onJump={(j) => (setEntry(null), onJump(j))}
+          onStrongs={(n) => (setEntry(null), onWordStudy(n))}
+          onClose={() => setEntry(null)}
+        />
       )}
     </>
   );

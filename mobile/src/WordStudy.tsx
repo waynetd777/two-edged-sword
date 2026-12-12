@@ -3,9 +3,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { book, fmtRef, Ref, SHORT } from "../../src/bible";
-import { headwords, plainText, renderHtml, tokenize } from "../../src/esword";
-import { Lex, lexEntry, loadLex } from "../../src/lexicon";
+import { renderHtml, tokenize } from "../../src/esword";
+import { Lex, lexEntry, loadLex, OtherEntry, otherEntries, relatedEntries, relatedGloss, renderingTopics } from "../../src/lexicon";
+import { DICTIONARY_ORDER, studyModules } from "../../src/study";
+import { carries, isStrongsNum, lexiconPreview, lookupWords, WORD_DEFAULT, WORD_LIMITS, WORDS } from "../../src/words";
 import { api, Module, TopicHit, TranslitHit, VerseHit, WordNumber } from "./api";
+import { tell } from "./clip";
 import { Icon } from "./icons";
 import { NavButtons } from "./NavButtons";
 import type { Jump } from "./Search";
@@ -13,11 +16,7 @@ import { Entry } from "./Search";
 import { SayButton } from "./WordSheet";
 
 type Named = WordNumber & { word?: string; translit?: string };
-interface Other {
-  id: string;
-  title: string;
-  html: string;
-}
+type Related = Omit<Lex, "renderings">;
 
 /** A Strong's number's study: its entry, how the KJV renders it, where it's used, and what the library has
  *  on it, as the desktop's Word Study; or, for an English word, the Greek and Hebrew words it translates. */
@@ -36,13 +35,10 @@ export function WordStudy({
   onTarget: (t: string) => void;
   onJump: (j: Jump) => void;
 }) {
-  const isNum = /^[GH]\d+$/i.test(target);
-  const lexicon = modules.find((m) => m.kind === "lexicon" && m.id === "strong")?.id ?? modules.find((m) => m.kind === "lexicon")?.id;
-  const concordance = modules.find((m) => m.kind === "lexicon" && (m.id === "kjc" || /concordance/i.test(m.title)))?.id;
-  const sb =
-    modules.find((m) => m.kind === "bible" && m.strongs && m.id.startsWith("kjv"))?.id ??
-    modules.find((m) => m.kind === "bible" && m.strongs)?.id;
-  const [num, setNum] = useState(isNum ? target.toUpperCase() : "G26");
+  const isNum = isStrongsNum(target);
+  // The Strong's Bible, lexicon and concordance, chosen as the desktop chooses them (study.ts).
+  const { strongsBible: sb, lexicon, concordance } = useMemo(() => studyModules(modules), [modules]);
+  const [num, setNum] = useState(isNum ? target.toUpperCase() : WORD_DEFAULT);
   const [q, setQ] = useState(target);
   const [lookup, setLookup] = useState<{ q: string; words: Named[]; translit: TranslitHit[] } | null>(null);
   const [finding, setFinding] = useState(false);
@@ -50,7 +46,8 @@ export function WordStudy({
   const [dist, setDist] = useState<[number, number][]>([]);
   const [onlyBook, setOnlyBook] = useState<number | null>(null);
   const [verses, setVerses] = useState<VerseHit[] | null>(null);
-  const [others, setOthers] = useState<Other[]>([]);
+  const [others, setOthers] = useState<OtherEntry[]>([]);
+  const [related, setRelated] = useState<Related[]>([]);
   const [topics, setTopics] = useState<TopicHit[]>([]);
   const [entry, setEntry] = useState<{ module: string; topic: string } | null>(null);
   const [allBooks, setAllBooks] = useState(false);
@@ -73,21 +70,18 @@ export function WordStudy({
     const n = ++seq.current;
     setFinding(true);
     try {
-      const [words, translit] = await Promise.all([
-        sb ? api.strongsForWord(sb, t).catch(() => []) : [],
-        lexicon ? api.translitSearch(lexicon, t).catch(() => []) : [],
-      ]);
+      const [words, translit] = await Promise.all([sb ? api.strongsForWord(sb, t) : [], lexicon ? api.translitSearch(lexicon, t) : []]);
       const named = await Promise.all(
-        words
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 24)
-          .map(async (w) => {
-            const p = lexicon ? await lexEntry(lexicon, w.num) : null;
-            return { ...w, word: p?.word, translit: p?.translit };
-          }),
+        lookupWords(words).map(async (w) => {
+          const p = lexicon ? await lexEntry(lexicon, w.num) : null;
+          return { ...w, word: p?.word, translit: p?.translit };
+        }),
       );
       if (n !== seq.current) return;
       setLookup({ q: t, words: named, translit: translit.filter((x) => !named.some((w) => w.num === x.num)) });
+    } catch (err) {
+      // Said in the middle of the screen (App.tsx), as the desktop says it in a toast.
+      if (n === seq.current) tell(WORDS.failed(err), false);
     } finally {
       if (n === seq.current) setFinding(false);
     }
@@ -97,22 +91,21 @@ export function WordStudy({
     let live = true;
     setE(undefined);
     setDist([]);
-    loadLex(lexicon, concordance, num).then((l) => live && setE(l));
+    setRelated([]);
+    loadLex(lexicon, concordance, num).then(async (l) => {
+      if (!live) return;
+      setE(l);
+      if (!l || !lexicon) return;
+      const rel = await relatedEntries(lexicon, l);
+      if (live) setRelated(rel);
+    });
     if (sb)
       api
         .strongsByBook(sb, num)
         .then((d) => live && setDist(d))
         .catch(() => {});
     // The number's entries in the other lexicons (Abbott-Smith, …).
-    const ms = modules.filter((m) => m.kind === "lexicon" && m.id !== lexicon && m.id !== concordance);
-    Promise.all(
-      ms.map((m) =>
-        api
-          .article("lexicon", m.id, num)
-          .then((a) => (a && plainText(a.html).trim() ? { id: m.id, title: m.title, html: a.html } : null))
-          .catch(() => null),
-      ),
-    ).then((r) => live && setOthers(r.filter((x): x is Other => !!x)));
+    otherEntries(modules, [lexicon, concordance], num).then((r) => live && setOthers(r));
     return () => {
       live = false;
     };
@@ -123,7 +116,7 @@ export function WordStudy({
     let live = true;
     setVerses(null);
     api
-      .strongsVerses(sb, num, onlyBook, 300)
+      .strongsVerses(sb, num, onlyBook, WORD_LIMITS.verses)
       .then((v) => live && setVerses(v))
       .catch(() => live && setVerses([]));
     return () => {
@@ -131,18 +124,11 @@ export function WordStudy({
     };
   }, [num, onlyBook, sb]);
 
-  // Dictionary articles for the English words the KJV uses for it.
+  // Dictionary articles for the English words the KJV uses for it, in the desktop's dictionary order.
   const renderings = e?.renderings ?? [];
   useEffect(() => {
     let live = true;
-    (async () => {
-      const words = Array.from(new Set(renderings.slice(0, 3).flatMap(([w]) => headwords(w.split(/[\s(]/)[0]).slice(-1))));
-      const found: TopicHit[] = [];
-      for (const w of words)
-        for (const t of await api.findTopics(w).catch(() => []))
-          if (!found.some((f) => f.module === t.module && f.topic === t.topic)) found.push(t);
-      if (live) setTopics(found.slice(0, 8));
-    })();
+    renderingTopics(renderings, api.findTopics, DICTIONARY_ORDER).then((t) => live && setTopics(t));
     return () => {
       live = false;
     };
@@ -164,13 +150,13 @@ export function WordStudy({
             type="search"
             enterKeyHint="search"
             aria-label="A Strong's number, or an English or Greek word"
-            placeholder="G26, love, or agape"
+            placeholder={`${WORD_DEFAULT}, love, or agape`}
             value={q}
             onChange={(ev) => setQ(ev.target.value)}
             onKeyDown={(ev) => {
               if (ev.key !== "Enter" || !q.trim()) return;
               (ev.target as HTMLInputElement).blur();
-              onTarget(/^[GH]\d+$/i.test(q.trim()) ? q.trim().toUpperCase() : q.trim());
+              onTarget(isStrongsNum(q) ? q.trim().toUpperCase() : q.trim());
             }}
             autoCorrect="off"
             autoCapitalize="off"
@@ -182,7 +168,7 @@ export function WordStudy({
       <div className="results" ref={scroller}>
         {showing ? (
           finding ? (
-            <p className="empty">Looking up “{showing.q}”…</p>
+            <p className="empty">{WORDS.lookingUp(showing.q)}</p>
           ) : (
             <>
               <div className="list" style={{ marginBottom: 14 }}>
@@ -192,32 +178,38 @@ export function WordStudy({
                   <span className="m">›</span>
                 </button>
               </div>
-              <p className="label">Words the KJV translates “{showing.q}”</p>
-              {showing.words.length ? (
-                <div className="list">
-                  {showing.words.map((w) => (
-                    <button key={w.num} className="row" onClick={() => onTarget(w.num)}>
-                      <span className="orig small">{w.word}</span>
-                      <span className="grow">
-                        {w.translit}{" "}
-                        <span className="m">
-                          {w.forms
-                            .slice(0, 3)
-                            .map(([f, n]) => `${f} ${n}`)
-                            .join(" · ")}
+              {showing.words.length > 0 && (
+                <>
+                  <p className="label">
+                    {WORDS.translated(
+                      showing.q,
+                      showing.words.reduce((n, w) => n + w.count, 0),
+                    )}
+                  </p>
+                  <div className="list">
+                    {showing.words.map((w) => (
+                      <button key={w.num} className="row" onClick={() => onTarget(w.num)}>
+                        <span className="orig small">{w.word}</span>
+                        <span className="grow">
+                          {w.translit} <b className="count">{w.count}</b>{" "}
+                          <span className="m">
+                            {w.forms
+                              .slice(0, WORD_LIMITS.lookupForms)
+                              .map(([f, n]) => `${f} ${n}`)
+                              .join(" · ")}
+                          </span>
                         </span>
-                      </span>
-                      <span className="m">{w.num}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="empty">The KJV doesn't use “{showing.q}”.</p>
+                        <span className="m">{w.num}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
+              {!showing.words.length && !showing.translit.length && <p className="empty">{WORDS.noMatch(showing.q)}</p>}
               {showing.translit.length > 0 && (
                 <>
                   <p className="label" style={{ marginTop: 16 }}>
-                    Spelt like “{showing.q}”
+                    {WORDS.soundsLike(showing.q)}
                   </p>
                   <div className="list">
                     {showing.translit.map((w) => (
@@ -232,10 +224,12 @@ export function WordStudy({
               )}
             </>
           )
+        ) : !lexicon ? (
+          <p className="empty">{WORDS.needsLexicon}</p>
         ) : e === undefined ? (
           <p className="empty">Opening {num}…</p>
         ) : !e ? (
-          <p className="empty">{num} isn't in Strong's lexicon.</p>
+          <p className="empty">{WORDS.noEntry(num)}</p>
         ) : (
           <div className="study">
             <div className="head">
@@ -274,7 +268,7 @@ export function WordStudy({
               {renderings.length > 0 && (
                 <p className="m" style={{ margin: "6px 0 0" }}>
                   {renderings
-                    .slice(0, 8)
+                    .slice(0, WORD_LIMITS.studyRenderings)
                     .map(([w, n]) => `${w} ${n}`)
                     .join(" · ")}
                 </p>
@@ -307,10 +301,31 @@ export function WordStudy({
               </div>
             )}
 
+            {related.length > 0 && (
+              <div className="card flush">
+                <p className="label" style={{ padding: "12px 14px 4px", margin: 0 }}>
+                  {WORDS.related}
+                </p>
+                {related.map((r) => (
+                  <button key={r.num} className="row related" onClick={() => onTarget(r.num)}>
+                    <span className="grow">
+                      <span className="orig small" lang={r.num.startsWith("H") ? "he" : "el"}>
+                        {r.word}
+                      </span>{" "}
+                      <i className="translit">{r.translit}</i>
+                      {/* Two lines of the definition, as on the desktop. */}
+                      <span className="gloss">{relatedGloss(r.rest)}</span>
+                    </span>
+                    <span className="m">{r.num}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {topics.length > 0 && (
               <div className="card flush">
                 <p className="label" style={{ padding: "12px 14px 4px", margin: 0 }}>
-                  In your library
+                  {WORDS.library}
                 </p>
                 {topics.map((t) => (
                   <button key={`${t.module}/${t.topic}`} className="row" onClick={() => setEntry({ module: t.module, topic: t.topic })}>
@@ -325,7 +340,7 @@ export function WordStudy({
               {onlyBook ? `${book(onlyBook).name}: ` : ""}
               {verses === null
                 ? "Verses…"
-                : `${verses.length}${verses.length === 300 ? "+" : ""} ${verses.length === 1 ? "verse" : "verses"} with ${num}`}
+                : `${verses.length}${verses.length >= WORD_LIMITS.verses ? "+" : ""} ${verses.length === 1 ? "verse" : "verses"} with ${num}`}
               {onlyBook && (
                 <button className="link" style={{ marginLeft: 8 }} onClick={() => setOnlyBook(null)}>
                   All books
@@ -339,7 +354,7 @@ export function WordStudy({
                   <span className="txt">
                     {tokenize(v.text)
                       .filter((t) => !t.note)
-                      .map((t, i) => (t.strongs.includes(num) ? <mark key={i}>{t.text}</mark> : <span key={i}>{t.text}</span>))}
+                      .map((t, i) => (carries(t, num) ? <mark key={i}>{t.text}</mark> : <span key={i}>{t.text}</span>))}
                   </span>
                 </button>
               ))}
@@ -354,19 +369,19 @@ export function WordStudy({
   );
 }
 
-function OtherLexicon({ l, onStrongs, onRef }: { l: Other; onStrongs: (n: string) => void; onRef: (r: Ref) => void }) {
+/** Another lexicon's entry: a long one shows its opening until opened, cut where the desktop cuts it (words.ts). */
+function OtherLexicon({ l, onStrongs, onRef }: { l: OtherEntry; onStrongs: (n: string) => void; onRef: (r: Ref) => void }) {
   const [open, setOpen] = useState(false);
-  const paras = useMemo(() => l.html.match(/<p>[\s\S]*?<\/p>/g) ?? [l.html], [l.html]);
-  const long = paras.length > 3 || l.html.length > 900;
+  const { long, preview } = useMemo(() => lexiconPreview(l.html), [l.html]);
   return (
     <div className="card">
       <p className="label">{l.title}</p>
       <div className={`prose ${long && !open ? "fade" : ""}`}>
-        {renderHtml(open || !long ? l.html : paras.slice(0, 3).join(""), { inlineNums: true, onStrongs, onRef })}
+        {renderHtml(open ? l.html : preview, { inlineNums: true, onStrongs, onRef })}
       </div>
       {long && (
         <button className="link" style={{ marginTop: 6, fontSize: 13 }} onClick={() => setOpen(!open)}>
-          {open ? "Show less" : "Show all"}
+          {open ? WORDS.showLess : WORDS.showAll}
         </button>
       )}
     </div>

@@ -22,7 +22,7 @@ The screensaver and lock don't come on while the app's window is in front showin
   OpenBible.info (links that readers voted helpful).
 - **Dictionary**: type a word to look it up in all your dictionaries.
 - **Notes**: your journal entries on the verse.
-- **Maps** for the book: the built-in Bible Maps (fifteen, from the patriarchs to the seven churches, with two plans of
+- **Maps** for the verse (those marking its places first, then its chapter's, then maps for the book): the built-in Bible Maps (fifteen, from the patriarchs to the seven churches, with two plans of
   Jerusalem) and any map books of your own. Click a map to enlarge, zoom and move it.
   On Bible Maps, click a place's dot or name to list its verses. Hover a verse to read it; click it to open it.
 - **Ask**: questions about the verse or chapter ([Ask](ask.md)).
@@ -37,6 +37,14 @@ The screensaver and lock don't come on while the app's window is in front showin
 
 Click any word for its Greek or Hebrew, how the KJV translates it, and dictionary articles. The
 speaker button beside the word says it aloud. This works in commentaries, dictionaries and books too.
+
+- **In a Bible without Strong's numbers**, the word is found in the same verse of the KJV. When it
+  isn't there, you see the words the KJV most often translates it from.
+- **Anywhere else**, you see the Greek and Hebrew words the KJV most often translates it from.
+- **Search** finds the word in the Bible.
+- **Word study** opens the word's number in [Word Study](study.md#word-study). For a guessed word it
+  lists the Greek and Hebrew words to choose from.
+- **Dictionary** looks the word up in your dictionaries.
 
 <a href="images/index.md#reading"><picture><source media="(prefers-color-scheme: dark)" srcset="images/read-dictionary-dark.png"><img alt="Psalm 23 beside the Dictionary tab, open at Easton's article on Shepherd" src="images/read-dictionary-light.png"></picture></a>
 
@@ -109,7 +117,7 @@ On a map in Bible Maps, click a place's dot or name to list its verses, as in th
 
 <a href="images/index.md#reading"><picture><source media="(prefers-color-scheme: dark)" srcset="images/listen-dark.png"><img alt="Listening to 1 John 1, the word being spoken highlighted" src="images/listen-light.png"></picture></a>
 
-**Listen** (Space or ⌘P) reads the chapter aloud, highlighting each word, and carries on into the next chapter. The verse being read stays a third of the way down the page, and in a long verse or paragraph the page moves on as the words go down it. The same goes for books, devotionals and journal entries. The player sets the speed (0.5× to
+**Listen** (Space or ⌘P) reads the chapter aloud, highlighting each word, and carries on into the next chapter. The verse being read stays a third of the way down the page, and in a long verse or paragraph the page moves on as the words go down it. The same goes for books, devotionals and journal entries. In a book, Listen starts at the paragraph you've selected. The player sets the speed (0.5× to
 2×) and a sleep timer.
 
 | Keys | Does |

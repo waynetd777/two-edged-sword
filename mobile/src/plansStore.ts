@@ -5,7 +5,7 @@
 // plans, days, ticks and catching up.
 
 import { useSyncExternalStore } from "react";
-import { buildPlan as buildShared, Plan, PLAN_CHOICES, type PlanChoice, Sizes, withPlanStarted } from "./plansShared";
+import { buildPlan as buildShared, Plan, PLAN_CHOICES, type PlanChoice, type PlanSetup, Sizes, withPlanStarted } from "./plansShared";
 import { api, save, saved } from "./api";
 
 let plans: Plan[] = saved<Plan[]>("plans", []);
@@ -45,9 +45,14 @@ export function usePlans() {
 export type Choice = PlanChoice;
 export const CHOICES = PLAN_CHOICES;
 
-/** A new plan, starting today in `bible`, as the desktop's picker starts it. */
-export const buildPlan = (choice: Choice, bible: string): Promise<Plan> =>
-  buildShared(choice, { bible }, { sizes: (b) => api.chapterSizes(b) as Promise<Sizes>, meyer: () => api.commentaryRanges("meyer") });
+/** A new plan in `bible`, as the desktop's picker starts it: today, or as `setup` says (its start
+ *  date, weekdays only, the psalm and chapter to begin at). */
+export const buildPlan = (choice: Choice, bible: string, setup: Omit<PlanSetup, "bible"> = {}): Promise<Plan> =>
+  buildShared(
+    choice,
+    { ...setup, bible },
+    { sizes: (b) => api.chapterSizes(b) as Promise<Sizes>, meyer: () => api.commentaryRanges("meyer") },
+  );
 
 /** Starts a plan as the current one; the one before is kept, paused. */
 export function startPlan(p: Plan) {

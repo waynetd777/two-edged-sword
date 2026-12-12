@@ -3,30 +3,39 @@
 
 // Quiet time on the phone, as on the desktop (src/QuietTime.tsx): the day's steps in the plan's order
 // (plans.ts planSteps), each opened in turn under a bar with Back, Next and End. With Listen, each part
-// read aloud goes on to the next by itself. Worship and the closing verse need the computer (its Music
-// library and AI assistant), so they are left out here. The day's reading is ticked off part by part
-// as it's passed.
+// read aloud goes on to the next by itself. Worship's songs and the closing verse are chosen on the
+// computer (from its Music library, by its AI assistant): once it has chosen today's and they've synced,
+// the songs play here and the verse is shown; until then those steps are left out. The day's reading is
+// ticked off part by part as it's passed, under the keys every app uses (plans.ts partKeys).
 
-import { chime } from "../../src/chime";
+import { READ_START } from "../../src/reading";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PrayThrough } from "../../src/PrayerBoard";
 import { prayingNow } from "../../src/prayer";
+import { useStill } from "../../src/still";
 import { saved } from "./api";
+import { tell } from "./clip";
 import { todayTitle } from "./DocView";
 import { Icon } from "./icons";
 import { player, type PlanStretch } from "./player";
 import {
   onlineDevotionals,
+  doneToday,
+  mmss,
   Part,
   partLabel,
   partRef,
+  partTicked,
   Plan,
   planSteps,
   progressKey,
   psalmLabel,
-  tickPart,
+  readingPartsByStep,
+  readTime,
+  tickParts,
   today,
   todayFor,
+  WORDS,
   ymd,
 } from "./plansShared";
 import type { DayPicks } from "../../src/sync";
@@ -39,9 +48,7 @@ import type { Jump } from "./Search";
 import { closeWebDevotional, openWebDevotional } from "./WebPage";
 import { webStore } from "./webStore";
 import type { Module } from "./api";
-
-/** A part's key among the day's ticks (as the Today card's). */
-export const partKey = (x: { b: number; c: number; v?: number }) => `${x.b}.${x.c}${x.v ? `.${x.v}` : ""}`;
+import type { Ref } from "../../src/bible";
 
 /** One part of the phone's Quiet time. */
 type Step = { label: string } &
@@ -55,7 +62,7 @@ type Step = { label: string } &
     /** The songs the computer chose for a Worship step today, played in Music (iPhone and iPad) or Apple Music (Android). */
     | { kind: "worship"; songs: DayPicks["songs"]; intro?: string }
     /** The passage the computer chose to close the day with, and why (or, the blessing, why it closes instead). */
-    | { kind: "closing"; part: Part; why?: string }
+    | { kind: "closing"; part: Part; why?: string; note?: string }
   );
 
 interface Session {
@@ -63,6 +70,14 @@ interface Session {
   steps: Step[];
   i: number;
   audio: boolean;
+  /** The reading day it began on (progressKey) and when, as the desktop's session keeps them: one that
+   *  runs past 4am still ticks the day it began. */
+  dayKey: string;
+  started: number;
+  /** That day's parts. */
+  dayParts: Part[];
+  /** The Bible it's read in: the plan's, when it's in the library, or the one being read. */
+  bible: string;
   /** Changes for each step opened, so one opened again starts afresh. */
   n: number;
 }
@@ -89,18 +104,16 @@ export function phoneSteps(plan: Plan, modules: Module[]): Step[] {
   const parts = todayFor(plan).parts;
   const steps = planSteps(plan);
   const online = onlineDevotionals(webStore.get().sites);
-  const claimed = new Set(steps.flatMap((x) => (x.kind === "reading" && x.part !== undefined ? [x.part] : [])));
-  const given = new Set<number>();
-  const take = (ix: number[]) => ix.filter((i) => i < parts.length && !given.has(i) && given.add(i)).map((i) => parts[i]);
-  const reading = (ps: Part[]): Step => ({ kind: "reading", parts: ps, label: ps.map((p) => psalmLabel(partLabel(p))).join(" · ") });
-  const last = steps.map((x) => x.kind).lastIndexOf("reading");
+  // Which parts each Reading step reads, as on the computer (plans.ts).
+  const reads = readingPartsByStep(steps, parts.length);
+  const reading = (ix: number[]): Step => {
+    const ps = ix.map((i) => parts[i]);
+    return { kind: "reading", parts: ps, label: ps.map((p) => psalmLabel(partLabel(p))).join(" · ") };
+  };
   const out: Step[] = [];
   steps.forEach((x, i) => {
     if (x.kind === "reading") {
-      const ps = take(x.part !== undefined ? [x.part] : parts.map((_, k) => k).filter((k) => !claimed.has(k)));
-      // The rest of the day after the last Reading step.
-      if (i === last) ps.push(...take(parts.map((_, k) => k)));
-      if (ps.length) out.push(reading(ps));
+      if (reads.byStep[i].length) out.push(reading(reads.byStep[i]));
     } else if (x.kind === "devotional") {
       const o = online.find((y) => y.id === x.devotional);
       const m = modules.find((y) => y.id === x.devotional && y.kind === "devotional");
@@ -118,38 +131,58 @@ export function phoneSteps(plan: Plan, modules: Module[]): Step[] {
     } else if (x.kind === "closing") {
       // Once the computer has chosen it and it's synced; otherwise left out.
       const c = worshipStore.of(plan.id, x.id, ymd(today()))?.closing;
-      if (c) out.push({ kind: "closing", part: { b: c.b, c: c.c, v: c.v, v2: c.v2 }, why: c.why ?? c.note, label: "Closing verse" });
+      if (c) out.push({ kind: "closing", part: { b: c.b, c: c.c, v: c.v, v2: c.v2 }, why: c.why, note: c.note, label: "Closing verse" });
     }
     // Worship elsewhere: on the computer only.
   });
-  if (last < 0) {
-    const ps = take(parts.map((_, k) => k));
-    if (ps.length) out.push(reading(ps));
-  }
+  // No Reading step: the day's reading comes last.
+  if (reads.rest.length) out.push(reading(reads.rest));
   return out.some((x) => x.kind === "reading" && !x.every) ? out : [];
+}
+
+/** The plan's Bible when it's in the library: a plan is read in the Bible it was set up with, as on the computer. */
+export const planBible = (plan: Plan, modules: Module[]) =>
+  modules.some((m) => m.kind === "bible" && m.id === plan.bible) ? plan.bible : undefined;
+
+/** App's way to open a place in Read, as it is now (QuietHost keeps it). */
+let jumpNow: (j: Jump) => void = () => {};
+
+/** Opens a passage in Read, in `bible` when that isn't the one being read: Read changes Bible first
+ *  (a step back returns to the one before), then goes to the passage. */
+export function openIn(bible: string | undefined, ref: Ref) {
+  jumpNow(bible && bible !== saved("bible", READ_START.bible) ? { bible, ref } : { ref });
 }
 
 /** Starts today's Quiet time: from the first step not done yet, read aloud with `audio`. */
 export function startQuiet(plan: Plan, modules: Module[], audio: boolean) {
   const steps = phoneSteps(plan, modules);
   if (!steps.length) return;
-  const done = new Set(planDone(plan));
+  const day = today();
+  const dayKey = progressKey(plan, day);
+  const done = doneToday(plan, dayKey);
   const i = Math.max(
     0,
-    steps.findIndex((x) => x.kind !== "reading" || x.every || x.parts.some((p) => !done.has(partKey(p)))),
+    steps.findIndex((x) => x.kind !== "reading" || x.every || x.parts.some((p) => !partTicked(p, done))),
   );
-  put({ planId: plan.id, steps, i, audio, n: (session?.n ?? 0) + 1 });
+  const bible = planBible(plan, modules) ?? saved("bible", READ_START.bible);
+  put({
+    planId: plan.id,
+    steps,
+    i,
+    audio,
+    dayKey,
+    started: Date.now(),
+    dayParts: todayFor(plan).parts,
+    bible,
+    n: (session?.n ?? 0) + 1,
+  });
 }
-const planDone = (p: Plan) => (p.progress?.key === progressKey(p, today()) ? p.progress.done : []);
 
-/** Ticks off the day's parts in a step as it's passed: against the plan as it is now. */
-function tick(planId: string, parts: Part[]) {
-  for (const x of parts) {
-    const now = plansStore.get().find((p) => p.id === planId);
-    if (!now) return;
-    const keys = todayFor(now).parts.map(partKey);
-    if (keys.includes(partKey(x))) plansStore.update(tickPart(now, progressKey(now, today()), partKey(x), keys, today()));
-  }
+/** Ticks off the day's parts in a step as it's passed: against the plan as it is now, on the reading
+ *  day the session began (though it runs past 4am into the next). */
+function tick(s: Session, parts: Part[]) {
+  const now = plansStore.get().find((p) => p.id === s.planId);
+  if (now) plansStore.update(tickParts(now, s.dayKey, parts, s.dayParts, today(s.started)));
 }
 
 /** A day's parts as stretches to read aloud (whole chapters one by one, a verse range as it runs). */
@@ -173,18 +206,21 @@ function go(d: number) {
   const s = session;
   if (!s) return;
   const cur = s.steps[s.i];
-  if (d > 0 && cur.kind === "reading" && !cur.every) tick(s.planId, cur.parts);
+  if (d > 0 && cur.kind === "reading" && !cur.every) tick(s, cur.parts);
   const j = s.i + d;
   if (j < 0) return;
   player.stop();
   if (cur.kind === "worship") music("stop");
   closeWebDevotional();
   put(j >= s.steps.length ? null : { ...s, i: j, n: s.n + 1 });
+  // Said in the middle of the screen, as the computer says it.
+  if (j >= s.steps.length) tell(WORDS.done, true);
 }
 
 /** The bar, and what a step shows over the page (Pray through, Be still); opens each step as it comes. */
 export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
   const s = useSession();
+  jumpNow = onJump;
   const prayer = usePrayer();
   const step = s?.steps[s.i];
   // The bar's height, for what shows over the page to stop exactly above it (styles.css --qbar).
@@ -203,25 +239,25 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
   useEffect(() => {
     if (!s || !step) return;
     const plan = plansStore.get().find((p) => p.id === s.planId);
-    const bible = saved("bible", "kjv+");
+    const bible = s.bible;
     // A favourite passage at the end stays open once it's read, until Finish, as on the computer.
     const last = s.i === s.steps.length - 1 && ((step.kind === "reading" && !!step.every) || step.kind === "closing");
     const next = last ? () => {} : () => go(1);
     if (step.kind === "closing") {
       // Read aloud by its card, after time to read why it was chosen (ClosingCard).
-      onJump({ ref: partRef(step.part) });
+      openIn(bible, partRef(step.part));
       closingRead.current = () =>
         player.playPlan(bible, stretches([step.part]), () => {}, `${plan?.name ?? "Quiet time"} · ${step.label}`, next);
     } else if (step.kind === "reading") {
       const p = step.parts[0];
-      onJump({ ref: partRef(p) });
+      openIn(bible, partRef(p));
       if (s.audio)
         window.setTimeout(
           () =>
             player.playPlan(
               bible,
               stretches(step.parts),
-              (k) => !step.every && plan && tick(plan.id, [step.parts[k]]),
+              (k) => !step.every && tick(s, [step.parts[k]]),
               `${plan?.name ?? "Quiet time"} · ${step.label}`,
               next,
             ),
@@ -253,18 +289,25 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
       )}
       {step.kind === "still" && <StillSheet key={s.n} minutes={step.minutes} onDone={() => go(1)} />}
       {step.kind === "closing" && (
-        <ClosingCard key={s.n} label={partLabel(step.part)} why={step.why} audio={s.audio} onRead={() => closingRead.current()} />
+        <ClosingCard
+          key={s.n}
+          label={partLabel(step.part)}
+          why={step.why}
+          note={step.note}
+          audio={s.audio}
+          onRead={() => closingRead.current()}
+        />
       )}
       {step.kind === "worship" && <WorshipPage key={s.n} label={step.label} songs={step.songs} intro={step.intro} onDone={() => go(1)} />}
       <div ref={bar} className="qbar" role="region" aria-label="Quiet time">
-        <div className="qbar-dots" aria-label={`Step ${s.i + 1} of ${s.steps.length}`}>
+        <div className="qbar-dots" aria-label={WORDS.partOf(s.i + 1, s.steps.length)}>
           {s.steps.map((_, k) => (
             <span key={k} className={k === s.i ? "on" : k < s.i ? "past" : ""} />
           ))}
         </div>
         <div className={`qbar-row${step.kind === "worship" ? " music" : ""}`}>
           <div className="qbar-side">
-            <button className="ibtn" aria-label="Back a step" disabled={s.i === 0} onClick={() => go(-1)}>
+            <button className="ibtn" aria-label={WORDS.previous} disabled={s.i === 0} onClick={() => go(-1)}>
               <Icon name="back" />
             </button>
             <span className="qbar-now">
@@ -278,13 +321,14 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
             </div>
           )}
           <div className="qbar-side end">
-            <button className="primary qbar-next" onClick={() => go(1)}>
-              {nextStep ? "Next" : "Finish"}
+            {/* The bar has room for "Next" alone; what's next is said to a screen reader, as the computer's button says it. */}
+            <button className="primary qbar-next" aria-label={nextStep ? WORDS.next(nextStep.label) : WORDS.finish} onClick={() => go(1)}>
+              {nextStep ? "Next" : WORDS.finish}
               {nextStep ? <Icon name="forward" size={16} /> : <Icon name="check" size={16} />}
             </button>
             <button
               className="ibtn"
-              aria-label="End Quiet time"
+              aria-label={WORDS.end}
               onClick={() => {
                 player.stop();
                 if (step.kind === "worship") music("stop");
@@ -301,13 +345,22 @@ export function QuietHost({ onJump }: { onJump: (j: Jump) => void }) {
   );
 }
 
-/** Seconds to read `text` first (the computer's Quiet time). */
-const readTime = (text: string) => Math.min(40, Math.max(8, Math.round(text.split(/\s+/).filter(Boolean).length / 3) + 3));
-
 /** Over the page during the closing verse, above the bar: the passage, and how it sums up the day's
  *  readings. With Listen, it's read aloud after time to read that, or at once with Read now. */
-function ClosingCard({ label, why, audio, onRead }: { label: string; why?: string; audio: boolean; onRead: () => void }) {
-  const [readIn, setReadIn] = useState<number | null>(audio ? readTime(why ?? "") : null);
+function ClosingCard({
+  label,
+  why,
+  note,
+  audio,
+  onRead,
+}: {
+  label: string;
+  why?: string;
+  note?: string;
+  audio: boolean;
+  onRead: () => void;
+}) {
+  const [readIn, setReadIn] = useState<number | null>(audio ? readTime(`${why ?? ""} ${note ?? ""}`) : null);
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (readIn === null) return;
@@ -329,6 +382,7 @@ function ClosingCard({ label, why, audio, onRead }: { label: string; why?: strin
         </button>
       </div>
       {why && <p>{why}</p>}
+      {note && <p className="m">{note}</p>}
       {readIn !== null && (
         <div className="closing-start">
           <button
@@ -339,9 +393,9 @@ function ClosingCard({ label, why, audio, onRead }: { label: string; why?: strin
             }}
           >
             <Icon name="play" size={16} />
-            Read now
+            {WORDS.readNow}
           </button>
-          <span className="m">Reading in {readIn}s</span>
+          <span className="m">{WORDS.readIn(readIn)}</span>
         </div>
       )}
     </div>
@@ -389,44 +443,17 @@ function SongProgress({ time, length, playing }: { time: number; length: number;
   );
 }
 
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-
-/** Be still: a quiet pause, its time counting down, a bell at the end, then on. Kept by the clock, not by
- *  counting seconds, so a phone that slept meanwhile is right when it wakes. */
+/** Be still: a quiet pause, its time counting down, a bell at the end, then on (src/still.ts, as the computer's). */
 function StillSheet({ minutes, onDone }: { minutes: number; onDone: () => void }) {
-  const [end, setEnd] = useState(() => Date.now() + minutes * 60_000);
-  const [paused, setPaused] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const left = Math.max(0, Math.ceil((end - (paused ?? now)) / 1000));
-  useEffect(() => {
-    if (paused !== null) return;
-    if (left <= 0) {
-      chime();
-      const t = window.setTimeout(onDone, 2500);
-      return () => window.clearTimeout(t);
-    }
-    const t = window.setTimeout(() => setNow(Date.now()), 250);
-    return () => window.clearTimeout(t);
-  }, [now, paused, left]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { left, paused, toggle } = useStill(minutes, onDone);
   return (
     <div className="still" role="dialog" aria-label="Be still">
       <span className="label">Be still</span>
       <div className="still-time">{mmss(left)}</div>
       <p className="still-verse">Be still, and know that I am God. Psalm 46:10</p>
-      <button
-        className="secondary"
-        disabled={left <= 0}
-        onClick={() => {
-          if (paused === null) setPaused(Date.now());
-          else {
-            setEnd(end + (Date.now() - paused));
-            setPaused(null);
-            setNow(Date.now());
-          }
-        }}
-      >
-        <Icon name={paused === null ? "pause" : "play"} size={18} />
-        {paused === null ? "Pause" : "Carry on"}
+      <button className="secondary" disabled={left <= 0} onClick={toggle}>
+        <Icon name={paused ? "play" : "pause"} size={18} />
+        {paused ? "Carry on" : "Pause"}
       </button>
     </div>
   );

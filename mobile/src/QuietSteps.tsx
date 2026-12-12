@@ -5,7 +5,9 @@
 // order (synced with the plan). Edit shows each row's bin and handle, to remove a step or drag it
 // elsewhere; tapping a step opens its settings. Worship and the closing verse can't be added here (they
 // need the computer's Music library and AI assistant): ones set on the computer show, and can be moved or
-// removed, but are left out when the phone goes through Quiet time.
+// removed. Once the computer has chosen the day's songs and verse and they've synced, the phone plays
+// and shows them (QuietSession.tsx); until then it leaves those steps out. How a step is named, noted,
+// timed, added and moved is the desktop's (plans.ts).
 
 import { invoke } from "@tauri-apps/api/core";
 import { useRef, useState } from "react";
@@ -15,6 +17,10 @@ import type { Module } from "./api";
 import { Icon, type IconName } from "./icons";
 import {
   fillDate,
+  moveStep,
+  NEEDS_READING,
+  newStep,
+  newWebsite,
   partLabel,
   Plan,
   PlanStep,
@@ -23,13 +29,18 @@ import {
   refPart,
   STEP_KINDS,
   QUIET_PRESETS,
-  stepId,
   StepKind,
+  stepMinutes,
   stepName,
   stepNote,
   today,
   todayFor,
+  totalMinutes,
+  webAddress,
+  WEB_DATE_HINT,
+  withStepAdded,
   withSteps,
+  WORDS,
 } from "./plansShared";
 import { HL_DOT } from "../../src/marks";
 import { plansStore } from "./plansStore";
@@ -38,14 +49,14 @@ import { useOnline, webStore } from "./webStore";
 import { ANDROID, IOS, MUSIC_APP } from "./worshipStore";
 
 /** Each kind of step: its name, what it's for and colour as the desktop has them (plans.ts STEP_KINDS),
- *  with the phone's icon for it, and whether it plays on the Mac. */
+ *  with the phone's icon for it, and whether it's chosen on the computer. */
 const ICONS: Record<StepKind, IconName> = {
   prayer: "prayer",
   worship: "music",
   reading: "book",
   devotional: "paragraph",
   closing: "quote",
-  passage: "star",
+  passage: "bookmark",
   still: "clock",
 };
 const ON_MAC: StepKind[] = ["worship", "closing"];
@@ -81,20 +92,18 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
   // Named, and noted where it's the same, as the desktop does (plans.ts).
   const names = { devotional: devName, parts };
   const name = (x: PlanStep) => stepName(x, names);
+  const noReading = !steps.some((x) => x.kind === "reading");
   const note = (x: PlanStep) => {
-    if (x.kind === "worship" && (IOS || ANDROID)) return `Chosen on your Mac, played in ${MUSIC_APP}`;
-    if (x.kind === "closing") return "Chosen on your Mac";
-    if (KINDS[x.kind].mac) return "Plays on your Mac";
-    if (x.kind === "devotional") return online.some((o) => o.id === x.devotional) ? "Online" : "From your library";
-    return stepNote(x, { ...names, points });
+    // The same as the desktop's (plans.ts), but for where the songs and the verse come from.
+    const shared = stepNote(x, { ...names, points, noReading });
+    if (shared) return shared;
+    if (x.kind === "worship") return IOS || ANDROID ? `Chosen on your computer, played in ${MUSIC_APP}` : "Plays on your computer";
+    return x.kind === "closing" ? "Chosen on your computer" : "";
   };
+  const total = totalMinutes(steps, parts.length);
   const move = (id: string, to: number) => {
-    const xs = [...planSteps(plansStore.get().find((p) => p.id === plan.id) ?? plan)];
-    const from = xs.findIndex((x) => x.id === id);
-    if (from < 0 || to < 0 || to >= xs.length || to === from) return;
-    const [x] = xs.splice(from, 1);
-    xs.splice(to, 0, x);
-    set(xs);
+    const xs = moveStep(planSteps(plansStore.get().find((p) => p.id === plan.id) ?? plan), id, to);
+    if (xs) set(xs);
   };
   // Dragged by the handle: rows swap as the finger passes their middles.
   const startDrag = (e: React.PointerEvent, id: string) => {
@@ -122,20 +131,10 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
     window.addEventListener("pointercancel", onUp);
   };
   const add = (kind: StepKind) => {
-    const id = stepId();
-    const dev = modules.find((m) => m.kind === "devotional")?.id ?? online[0].id;
-    const fresh: PlanStep =
-      kind === "devotional"
-        ? { id, kind, devotional: dev }
-        : kind === "passage"
-          ? { id, kind, passage: { b: 20, c: 3, v: 5, v2: 6 } }
-          : kind === "still"
-            ? { id, kind, minutes: 3 }
-            : kind === "worship"
-              ? { id, kind, songs: 2 }
-              : { id, kind };
-    set([...steps, fresh]);
-    setOpen(kind === "prayer" || kind === "reading" ? null : id);
+    const fresh = newStep(kind, modules.find((m) => m.kind === "devotional")?.id ?? online[0].id);
+    // At the end: no step is chosen here, as one is in the desktop's list.
+    set(withStepAdded(steps, fresh));
+    setOpen(kind === "prayer" || kind === "reading" ? null : fresh.id);
   };
   const chosen = steps.find((x) => x.id === open);
 
@@ -172,8 +171,9 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
               <StepIcon kind={x.kind} />
               <span className="qstep-text">
                 <b>{name(x)}</b>
-                <span>{note(x)}</span>
+                <span className={note(x) === NEEDS_READING ? "warn" : ""}>{note(x)}</span>
               </span>
+              <span className="m qstep-min">{stepMinutes(x, parts.length)} min</span>
               {!editing && <span className="m">›</span>}
             </button>
             {editing && (
@@ -188,6 +188,10 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
         <Icon name="plus" size={18} />
         Add a step
       </button>
+      {/* Under the steps' minutes: about how long the whole of Quiet time takes. */}
+      <p className="m qsteps-total">
+        Total time <b>{WORDS.total(total)}</b>
+      </p>
 
       {open && (
         <>
@@ -211,7 +215,7 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
                   </button>
                 ))}
                 <p className="m" style={{ margin: "4px 4px 0" }}>
-                  Worship and Closing verse are added on your Mac: they need its Music library and AI assistant.
+                  Worship and Closing verse are added on your computer: they need its Music library and AI assistant.
                 </p>
                 {/* The desktop's ready-made orders (plans.ts), in place of the steps there are. */}
                 <p className="label" style={{ margin: "14px 4px 6px" }}>
@@ -228,7 +232,12 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
                   >
                     <span className="qstep-text">
                       <b>{p.name}</b>
-                      <span>{p.steps().map((x) => KINDS[x.kind].name).join(" · ")}</span>
+                      <span>
+                        {p
+                          .steps()
+                          .map((x) => KINDS[x.kind].name)
+                          .join(" · ")}
+                      </span>
                     </span>
                   </button>
                 ))}
@@ -244,6 +253,7 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
                 </div>
                 <StepSettings
                   step={chosen}
+                  noReading={noReading}
                   parts={parts}
                   modules={modules}
                   onChange={(y) => set(steps.map((z) => (z.id === y.id ? y : z)))}
@@ -282,22 +292,29 @@ function Seg<T extends string | number>({ value, options, onChange }: { value: T
 
 function StepSettings({
   step,
+  noReading,
   parts,
   modules,
   onChange,
 }: {
   step: PlanStep;
+  noReading: boolean;
   parts: string[];
   modules: Module[];
   onChange: (x: PlanStep) => void;
 }) {
   if (step.kind === "worship" || step.kind === "closing")
     return (
-      <p className="m qsheet-note">
-        {step.kind === "worship"
-          ? "Songs chosen from your Mac's Music library by its AI assistant. They play when you go through Quiet time on your Mac; on the phone this step is left out."
-          : "A verse chosen by your Mac's AI assistant to gather up the day. It's shown when you go through Quiet time on your Mac; on the phone this step is left out."}
-      </p>
+      <>
+        <p className="m qsheet-note">
+          {step.kind === "worship"
+            ? IOS || ANDROID
+              ? `Songs chosen from your computer's Music library by its AI assistant. Once it has chosen today's and they've synced, they play here in ${MUSIC_APP}; until then this step is left out.`
+              : "Songs chosen from your computer's Music library by its AI assistant. They play when you go through Quiet time on your computer; here this step is left out."
+            : "A verse chosen by your computer's AI assistant to gather up the day. Once it has chosen today's and it has synced, it's shown here (and read aloud with audio); until then this step is left out."}
+        </p>
+        {noReading && <p className="m qsheet-note warn">Add a Reading step: this one chooses from the day's reading.</p>}
+      </>
     );
   if (step.kind === "prayer")
     return <p className="m qsheet-note">Opens Pray through, one point at a time. Left out while your prayer list is empty.</p>;
@@ -397,7 +414,7 @@ function DevotionalChoice({
       ))}
       <span style={{ marginTop: 8 }}>Online</span>
       {online.map((o) => (
-        <Opt key={o.id} id={o.id} title={o.title} own={o.own} note={o.window ? "opens on its own" : undefined} />
+        <Opt key={o.id} id={o.id} title={o.title} own={o.own} note={o.window ? WORDS.ownView : undefined} />
       ))}
       <AddWebsite onAdd={(id) => pick(id)} />
     </div>
@@ -419,17 +436,18 @@ function AddWebsite({ onAdd }: { onAdd: (id: string) => void }) {
         Add a website…
       </button>
     );
-  const address = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
   const add = async () => {
     if (!title.trim() || !url.trim()) return;
-    if (address.startsWith("http://")) return setErr("The address must start with https://");
+    // The address rules are the desktop's (plans.ts).
+    const { address, error } = webAddress(url);
+    if (error) return setErr(error);
     setBusy(true);
     setErr(null);
     try {
       const frameable = await invoke<boolean>("web_frameable", { url: fillDate(address, today()) });
-      const id = `web:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      webStore.setSites((s) => [...s, { id, title: title.trim(), url: address, ...(frameable ? {} : { window: true }) }]);
-      onAdd(id);
+      const site = newWebsite(title, address, frameable);
+      webStore.setSites((s) => [...s, site]);
+      onAdd(site.id);
       setOpen(false);
       setTitle("");
       setUrl("");
@@ -459,9 +477,7 @@ function AddWebsite({ onAdd }: { onAdd: (id: string) => void }) {
         value={url}
         onChange={(e) => setUrl(e.target.value)}
       />
-      <p className="m">
-        For a page that changes address each day, put {"{yyyy}"}, {"{mm}"} and {"{dd}"} where today's date goes.
-      </p>
+      <p className="m">{WEB_DATE_HINT}</p>
       {err && (
         <p className="m" style={{ color: "var(--red)" }}>
           {err}

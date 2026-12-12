@@ -7,6 +7,7 @@
 // and synced with at start, on coming forward, every five minutes while open, a few seconds after a
 // change here, and from Settings.
 
+import { deviceName } from "./platform";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -170,18 +171,6 @@ function itemsNow(): Record<string, unknown> {
   return out;
 }
 
-/** What this device is called on the computer, and on a journal entry kept from both sides. */
-export const deviceName = () => {
-  const ua = navigator.userAgent;
-  return /iPad|Macintosh/.test(ua) && navigator.maxTouchPoints > 1
-    ? "iPad"
-    : /iPhone/.test(ua)
-      ? "iPhone"
-      : /Android/.test(ua)
-        ? "Android phone"
-        : "Phone";
-};
-
 const placesNow = (): Place[] =>
   bookmarks.recent().map((m) =>
     m.doc
@@ -191,6 +180,7 @@ const placesNow = (): Place[] =>
           book: m.ref!.book,
           chapter: m.ref!.chapter,
           ...(m.ref!.verse ? { verse: m.ref!.verse } : {}),
+          ...(m.ref!.to ? { to: m.ref!.to } : {}),
           ...(m.bible ? { bible: m.bible } : {}),
         },
   );
@@ -202,7 +192,7 @@ const fromPlace = (p: Place): Mark =>
         at: new Date(p.at).toISOString(),
       }
     : {
-        ref: { book: p.book ?? 1, chapter: p.chapter ?? 1, verse: p.verse ?? 1 },
+        ref: { book: p.book ?? 1, chapter: p.chapter ?? 1, verse: p.verse ?? 1, ...(p.to ? { to: p.to } : {}) },
         ...(p.bible ? { bible: p.bible } : {}),
         at: new Date(p.at).toISOString(),
       };
@@ -499,7 +489,7 @@ function failed(error: string, red: boolean) {
   set({ busy: false, error, fails, errAt: at, red });
 }
 
-/** How sync is going, for the dot on More (App.tsx) and the line at the top of More: nothing to show
+/** How sync is going, for the dot on ☰ and the line at the foot of the menu (Menu.tsx): nothing to show
  *  when all is well, or nothing is paired; amber when syncs have failed a few times and none has worked
  *  for over a day (a computer that's only off for a while isn't a problem); red when it needs the user. */
 export function phoneLevel(s: SyncState, now = Date.now()): Level {

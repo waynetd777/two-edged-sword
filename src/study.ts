@@ -9,6 +9,55 @@
 export const isXref = (c: { id: string; title: string }) =>
   c.id === "tsk" || c.id === "openbible_xref" || /treasury of scripture|cross-ref/i.test(c.title);
 
+/** The cross-references shown, of the commentary modules there are: the Treasury of Scripture Knowledge and
+ *  OpenBible's at most, in that order. Any other module stays among the commentaries. */
+export function xrefModules<T extends { id: string; title: string }>(ms: T[]): T[] {
+  const find = (id: string, title: RegExp) => ms.find((m) => m.id === id) ?? ms.find((m) => isXref(m) && title.test(m.title));
+  const found = [find("tsk", /treasury/i), find("openbible_xref", /cross-ref/i)].filter((m): m is T => !!m);
+  return found.filter((m, i) => found.indexOf(m) === i);
+}
+
+/** How many references a cross-reference note holds. */
+export const xrefCount = (html: string | null | undefined) => (html?.match(/<ref[\s>]/g) || []).length;
+
+/** With no cross-references for a verse: "None in the Treasury of Scripture Knowledge for this verse." */
+export const noXrefs = (title: string | undefined) => `None in ${title ?? "your cross-references"} for this verse.`;
+
+/** A commentary's name, short enough for a chip: "Barnes", "JFB", "Pulpit". */
+export function short(c: { abbrev: string; title: string }): string {
+  const a = c.abbrev.replace(/^(Albert|Adam|John|Matthew|Joseph|C\. ?I\.|F\. ?B\.) /, "");
+  if (a === "Jamieson-Fausset-Brown") return "JFB";
+  return a.length > 18 ? a.split(/[\s-]/)[0] : a;
+}
+
+/** A commentary note's span, as a chip shows it: "3–5", or "2:3–5" outside chapter `ch`; nothing for one verse. */
+export function rangeLabel(r: [number, number, number, number], ch: number) {
+  const [cb, vb, ce, ve] = r;
+  if (cb === ce && vb === ve) return "";
+  if (cb === ce) return `${cb === ch ? "" : cb + ":"}${vb}–${ve}`;
+  return `${cb}:${vb}–${ce}:${ve}`;
+}
+
+/** A verse's commentaries, the cross-references (`xrefs`, their ids) apart: those with notes on it, in `order`,
+ *  and the others. */
+export function commentariesHere<T extends { id: string; range: unknown }>(cov: T[], xrefs: string[], order: string[]) {
+  const ms = cov.filter((c) => !xrefs.includes(c.id));
+  return {
+    list: orderModules(
+      ms.filter((c) => c.range),
+      order,
+    ),
+    others: ms.filter((c) => !c.range),
+  };
+}
+
+/** The commentary shown: the one chosen when it has notes on the verse, else the first that has. */
+export const commentaryShown = <T extends { id: string }>(list: T[], chosen: string | null | undefined): T | undefined =>
+  (chosen ? list.find((c) => c.id === chosen) : undefined) ?? list[0];
+
+/** Beside a verse's commentaries: how many more have no notes on it. */
+export const nothingHere = (n: number) => `${n} with nothing here`;
+
 /** Which maps suit a book, by the words in their titles. */
 export function mapHint(b: number): RegExp {
   if (b === 1) return /patriarch|near east|ancient/i;
@@ -49,6 +98,65 @@ export function diffWords(a: string[], b: string[]): Set<number> {
   const out = new Set<number>();
   for (let k = 0; k < m; k++) if (!keep.has(k)) out.add(k);
   return out;
+}
+
+/** The Bibles Compare starts with on every device: built into both apps, all in the public domain. */
+export const COMPARE_DEFAULT = ["kjv", "asv", "bsb", "web"];
+
+/** Compare's wording, on every device. */
+export const COMPARE_WORDS = {
+  diff: "Highlight differences",
+  nums: "Strong's numbers",
+  vs: (abbrev: string) => `vs ${abbrev}`,
+  same: (abbrev: string) => `Same as ${abbrev}`,
+};
+
+/** Which column a column's differences are marked against: the first; and the first, against the
+ *  second. -1 when it stands alone. */
+export const compareBase = (i: number, columns: number) => (columns < 2 ? -1 : i === 0 ? 1 : 0);
+
+/** The words Compare marks in each column of a verse. `words` has each column's words as compareForm
+ *  gives them, undefined where a Bible hasn't the verse; null where there is nothing to mark against. */
+export function compareMarks(words: (string[] | undefined)[]): (Set<number> | null)[] {
+  return words.map((w, i) => {
+    const base = words[compareBase(i, words.length)];
+    return w && base ? diffWords(base, w) : null;
+  });
+}
+
+/** Whether a column reads exactly as the first does, to say so under it. */
+export const compareSame = (words: (string[] | undefined)[], marks: (Set<number> | null)[], i: number) =>
+  i > 0 && marks[i]?.size === 0 && words[i]?.length === words[0]?.length;
+
+/** Whether two Bibles are the same text, one with Strong's numbers ("kjv", "kjv+"). */
+export const sameText = (a: string, b: string) => a.replace(/\+$/, "") === b.replace(/\+$/, "");
+
+/** The modules the word helps read, chosen the same way everywhere: the Bible with Strong's numbers
+ *  (the KJV+ before any other), Strong's lexicon and the KJV concordance. null for one the library hasn't. */
+export function studyModules(ms: { kind: string; id: string; title: string; strongs?: boolean }[]): {
+  strongsBible: string | null;
+  lexicon: string | null;
+  concordance: string | null;
+} {
+  const find = (kind: string, id: string, or: (m: (typeof ms)[number]) => boolean) => {
+    const of = ms.filter((m) => m.kind === kind);
+    return (of.find((m) => m.id === id) ?? of.find(or))?.id ?? null;
+  };
+  return {
+    strongsBible: find("bible", "kjv+", (m) => !!m.strongs),
+    lexicon: find("lexicon", "strong", (m) => /strong/i.test(m.title)),
+    concordance: find("lexicon", "kjc", (m) => /concordance/i.test(m.title)),
+  };
+}
+
+/** Dictionary entries found for a word, in the order the dictionaries come in, the first `max`. */
+export function orderTopics<T extends { module: string }>(hits: T[], order: string[], max: number): T[] {
+  return orderModules(
+    hits.map((hit) => ({ id: hit.module, hit })),
+    order,
+  )
+    .slice(0, max)
+    .map((x) => x.hit);
 }
 
 /** The order commentaries and dictionaries come in: the desktop's to start with (Settings › Library

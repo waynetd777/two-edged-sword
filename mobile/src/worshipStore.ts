@@ -7,11 +7,10 @@
 
 import type { DayPicks } from "../../src/sync";
 import { save, saved } from "./api";
+import { ANDROID, IOS } from "./platform";
 
-/** An iPhone or iPad (an iPad calls itself a Mac, with touch): where Music can play the songs. */
-export const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-
-export const ANDROID = /Android/.test(navigator.userAgent);
+// On an iPhone or iPad, Music can play the songs; on Android, Apple Music (platform.ts says which this is).
+export { ANDROID, IOS };
 /** The app Worship's songs play in here. */
 export const MUSIC_APP = IOS ? "Music" : "Apple Music";
 

@@ -1,37 +1,16 @@
 /* Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
  * SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root. */
 
-/* Two-edged Sword. Both themes use GitHub's palettes: light is cool greys on white, dark is blue-black; both
-   with its blue accent.
-   Theme follows macOS unless Settings forces one (data-theme on <html>).
-   Keep --bg in step with index.html's splash and the window colour in lib.rs. */
+@import "./theme.css";
+
+/* Two-edged Sword. The colours shared with the phone app are in theme.css; these are the desktop's own.
+   Theme follows macOS unless Settings forces one (data-theme on <html>). */
 
 :root {
-  --bg: #f6f8fa;
-  --panel: #ffffff;
   --panel2: #f3f5f7;
-  --border: #d0d7de;
-  --text: #1f2328;
-  --muted: #59636e;
-  --accent: #0969da;
-  --onaccent: #ffffff;
-  --accentsoft: #ddf4ff;
-  --ring: #80ccff;
-  --red: #cf222e;
-  --amber: #bf8700;
-  --hl-red: #f6d6d2;
-  --hl-orange: #f8e2c8;
-  --hl-yellow: #f4ebb8;
-  --hl-green: #dcead9;
-  --hl-blue: #d8e6f5;
-  --hl-purple: #e6dcf4;
-  --hl-teal: #d4ece8;
-  --hl-grey: #d9dee6;
-  --sidebar: #eef1f4;
   --sbborder: #d8dee4;
   --hover: rgba(0, 0, 0, 0.045);
   --shadow: rgba(31, 35, 40, 0.18);
-  --scrim: rgba(31, 35, 40, 0.34);
   --tbbg: #24292f;
   --vt-bg: #ffffff;
   --vt-fg: #1f2328;
@@ -41,19 +20,10 @@
   --vt-border: #d0d7de;
   --track: #d0d7de;
   --dash: #c6ccd2;
-  --good: #1a7f37;
   --bad: #cf222e;
-  --pdbg: #dafbe1;
-  --pdfg: #1a7f37;
-  --pubg: #fff8c5;
-  --pufg: #7d4e00;
   --barsoft: #8fb8e8;
-  --navon-bg: #ddf4ff;
-  --navon-fg: #0969da;
   --serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --display: "EB Garamond", Garamond, Georgia, serif;
-  /* Greek and Hebrew words keep Garamond, whatever the reading font. */
-  --orig: "EB Garamond", Garamond, Georgia, serif;
   --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --read-size: 19px;
@@ -62,31 +32,10 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --plate: #fafafa;
-    --bg: #0d1117;
-    --panel: #161b22;
     --panel2: #11161d;
-    --border: #30363d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --accent: #58a6ff;
-    --onaccent: #0d1117;
-    --accentsoft: #132339;
-    --ring: #1f6feb;
-    --red: #ff7b72;
-    --amber: #d29922;
-    --hl-red: #49211f;
-    --hl-orange: #47301a;
-    --hl-yellow: #3f3914;
-    --hl-green: #1b3524;
-    --hl-blue: #172f4a;
-    --hl-purple: #2f2548;
-    --hl-teal: #133834;
-    --hl-grey: #323a45;
-    --sidebar: #010409;
     --sbborder: #21262d;
     --hover: rgba(177, 186, 196, 0.12);
     --shadow: rgba(1, 4, 9, 0.8);
-    --scrim: rgba(1, 4, 9, 0.6);
     --tbbg: #21262d;
     --vt-bg: #21262d;
     --vt-fg: #ece6da;
@@ -96,46 +45,18 @@
     --vt-border: transparent;
     --track: #30363d;
     --dash: #30363d;
-    --good: #3fb950;
     --bad: #f85149;
-    --pdbg: #12261e;
-    --pdfg: #7ee787;
-    --pubg: #2b2111;
-    --pufg: #e3b341;
     --barsoft: #2f4f7f;
-    --navon-bg: #1a2d45;
-    --navon-fg: #79b8ff;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"],
 .lyrics-body {
   --plate: #fafafa;
-  --bg: #0d1117;
-  --panel: #161b22;
   --panel2: #11161d;
-  --border: #30363d;
-  --text: #e6edf3;
-  --muted: #8b949e;
-  --accent: #58a6ff;
-  --onaccent: #0d1117;
-  --accentsoft: #132339;
-  --ring: #1f6feb;
-  --red: #ff7b72;
-  --amber: #d29922;
-  --hl-red: #49211f;
-  --hl-orange: #47301a;
-  --hl-yellow: #3f3914;
-  --hl-green: #1b3524;
-  --hl-blue: #172f4a;
-  --hl-purple: #2f2548;
-  --hl-teal: #133834;
-  --hl-grey: #323a45;
-  --sidebar: #010409;
   --sbborder: #21262d;
   --hover: rgba(177, 186, 196, 0.12);
   --shadow: rgba(1, 4, 9, 0.8);
-  --scrim: rgba(1, 4, 9, 0.6);
   --tbbg: #21262d;
   --vt-bg: #21262d;
   --vt-fg: #ece6da;
@@ -145,15 +66,8 @@
   --vt-border: transparent;
   --track: #30363d;
   --dash: #30363d;
-  --good: #3fb950;
   --bad: #f85149;
-  --pdbg: #12261e;
-  --pdfg: #7ee787;
-  --pubg: #2b2111;
-  --pufg: #e3b341;
   --barsoft: #2f4f7f;
-  --navon-bg: #1a2d45;
-  --navon-fg: #79b8ff;
   color-scheme: dark;
 }
 
@@ -257,68 +171,6 @@ html:not(.mac) .sidebar {
   height: auto;
   display: block;
   overflow: visible;
-  --wm-bg: #0b1f3a;
-  --wm-disc: #26354a;
-  --wm-1: #ffffff;
-  --wm-2: #d4dbe3;
-  --wm-3: #6b7784;
-  --wm-4: #eef1f5;
-  --wm-5: #9aa5b1;
-  --wm-edge: #3a434e;
-  --wm-shadow: rgba(0, 0, 0, 0.7);
-}
-/* Light: the dark logo's navy plate and disc, in silver. */
-.wordmark .medal {
-  --sw-light: #f3f6f9;
-  --sw-dark: #a9b4c0;
-  --sw-fuller: #66727f;
-  --sw-gold: #c9d1da;
-  --sw-grip: #4a5563;
-  --sw-wrap: #6d7987;
-  --sw-pin: #8b96a2;
-}
-/* Dark: the gold logo on its navy plate. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .wordmark {
-    --wm-bg: #0b1f3a;
-    --wm-disc: #26354a;
-    --wm-1: #fff6d8;
-    --wm-2: #efcb76;
-    --wm-3: #8f631c;
-    --wm-4: #f7dc95;
-    --wm-5: #b5832b;
-    --wm-edge: #6b4a17;
-    --wm-shadow: rgba(0, 0, 0, 0.7);
-  }
-  :root:not([data-theme="light"]) .wordmark .medal {
-    --sw-light: #efd9a4;
-    --sw-dark: #c6974a;
-    --sw-fuller: #8a6630;
-    --sw-gold: #d8b160;
-    --sw-grip: #6e4526;
-    --sw-wrap: #8e5d35;
-    --sw-pin: #b48a3e;
-  }
-}
-:root[data-theme="dark"] .wordmark {
-  --wm-bg: #0b1f3a;
-  --wm-disc: #26354a;
-  --wm-1: #fff6d8;
-  --wm-2: #efcb76;
-  --wm-3: #8f631c;
-  --wm-4: #f7dc95;
-  --wm-5: #b5832b;
-  --wm-edge: #6b4a17;
-  --wm-shadow: rgba(0, 0, 0, 0.7);
-}
-:root[data-theme="dark"] .wordmark .medal {
-  --sw-light: #efd9a4;
-  --sw-dark: #c6974a;
-  --sw-fuller: #8a6630;
-  --sw-gold: #d8b160;
-  --sw-grip: #6e4526;
-  --sw-wrap: #8e5d35;
-  --sw-pin: #b48a3e;
 }
 .nav {
   display: flex;
@@ -1611,25 +1463,6 @@ button.ks-chip {
 }
 /* Verse and journal highlights (.hl-*): a see-through tint of each colour's dot (HL_DOT), as the phone
    app has them, stronger on the dark theme's page. */
-:root {
-  --hl-dot-red: #e59a92;
-  --hl-dot-orange: #efb97e;
-  --hl-dot-yellow: #e9d271;
-  --hl-dot-green: #a9cf9f;
-  --hl-dot-blue: #9fc0e6;
-  --hl-dot-purple: #c1a9e3;
-  --hl-dot-teal: #8fcfc6;
-  --hl-dot-grey: #aab3bf;
-  --hl-mix: 25%;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --hl-mix: 22%;
-  }
-}
-:root[data-theme="dark"] {
-  --hl-mix: 22%;
-}
 /* Drawn like a highlighter pen: a band over the lower part of the line, slanted chisel ends, the ink
    heavier where the stroke starts and thinner along it, each wrapped line its own stroke. */
 .hl-red,
@@ -3332,19 +3165,7 @@ html.tray-view #root {
   margin: 0;
 }
 
-/* Red letters in a highlighted verse: a deeper red (a lighter one on dark), so they stand out from the
-   highlighter's ink, the warm colours especially. */
-:root {
-  --red-on-hl: #9a0b1f;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --red-on-hl: #ffb0a9;
-  }
-}
-:root[data-theme="dark"] {
-  --red-on-hl: #ffb0a9;
-}
+/* Red letters in a highlighted verse: a deeper red (--red-on-hl, theme.css). */
 .hl-red .red,
 .hl-orange .red,
 .hl-yellow .red,

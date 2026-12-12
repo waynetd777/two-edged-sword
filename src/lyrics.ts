@@ -184,3 +184,59 @@ export function artworkFor(name: string, artist: string, album: string): Promise
   }
   return p;
 }
+
+// ---------- the line being sung (the desktop's Lyrics page and the phone's Worship page) ----------
+
+/** How much larger the line being sung is drawn. */
+export const LIT = 1.32;
+
+/** A rest, where nothing is sung, shown as dots after line `after` (-1: before the first). */
+export interface LyricRest {
+  after: number;
+  from: number;
+  to: number;
+}
+
+/** Where a song's timed words are at `t` seconds in: the last line started (`cur`, -1 before the
+ *  first), the line to light (`lit`: none through a rest), and the rest there is now: the intro, an
+ *  empty line (a break the lyrics mark), or a long gap after a line once it's been sung. Rests show
+ *  only while it's `playing`; `duration` is the song's length (0 when it isn't known). */
+export function sungLine(
+  lyrics: Lyrics | null | undefined,
+  t: number,
+  playing: boolean,
+  duration: number,
+): { cur: number; lit: number; rest: LyricRest | null } {
+  let cur = -1;
+  if (lyrics?.timed) for (let i = 0; i < lyrics.lines.length && lyrics.lines[i].at! <= t + 0.2; i++) cur = i;
+  let rest: LyricRest | null = null;
+  if (lyrics?.timed && playing && lyrics.lines.length) {
+    const L = lyrics.lines;
+    const end = duration || L[L.length - 1].at! + 10;
+    const next = L[cur + 1]?.at ?? end;
+    if (cur < 0) {
+      if (L[0].at! > 3) rest = { after: -1, from: 0, to: L[0].at! };
+    } else if (!L[cur].text) rest = { after: cur, from: L[cur].at!, to: next };
+    else if (next - L[cur].at! > 10) {
+      // Roughly how long the line takes to sing.
+      const sung = L[cur].at! + Math.max(4, Math.min(L[cur].text.length * 0.15, 7));
+      if (t >= sung && cur < L.length - 1) rest = { after: cur, from: sung, to: next };
+    }
+    if (rest && rest.to - rest.from < 2.5) rest = null;
+  }
+  return { cur, lit: rest?.after === cur ? -1 : cur, rest };
+}
+
+/** How large line `i` is drawn: the line being sung stands forward (LIT); the ones next to it 1.16,
+ *  then each line further away a step closer to 0.62, the smallest. */
+export const lineScale = (i: number, lit: number) => (i === lit ? LIT : 0.62 + 0.54 * 0.82 ** (Math.abs(i - lit) - 1));
+
+/** How faint line `i` is: fainter the further from the line being sung, those already sung more so. */
+export const lineOpacity = (i: number, lit: number, cur: number) =>
+  i === lit ? 1 : Math.max(0.2, (i < cur ? 0.4 : 0.6) - 0.06 * Math.abs(i - lit));
+
+/** A rest's three dots at `t`: how filled each is (they fill in turn), and whether it's about to end. */
+export function restDots(r: { from: number; to: number }, t: number): { dots: number[]; ending: boolean } {
+  const p = Math.min(1, Math.max(0, (t - r.from) / (r.to - r.from)));
+  return { dots: [0, 1, 2].map((k) => 0.25 + 0.75 * Math.min(1, Math.max(0, p * 3 - k))), ending: r.to - t < 0.6 };
+}

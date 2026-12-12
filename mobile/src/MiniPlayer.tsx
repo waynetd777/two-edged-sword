@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
 import { fmtRef } from "../../src/bible";
+import { sleepLabel } from "../../src/spoken";
 import { Icon } from "./icons";
 import { player, usePlayer } from "./player";
 
@@ -15,14 +16,16 @@ export function MiniPlayer() {
         <Icon name={pl.paused ? "play" : "pause"} size={20} />
       </button>
       <span style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <span className="t">{pl.doc ? pl.doc.chapter || pl.doc.title : fmtRef({ book: pl.book, chapter: pl.chapter, verse: pl.verse })}</span>
+        <span className="t">
+          {pl.doc ? pl.doc.chapter || pl.doc.title : fmtRef({ book: pl.book, chapter: pl.chapter, verse: pl.verse })}
+        </span>
         <span className="s">{pl.paused ? "Paused" : "Listening"}</span>
       </span>
       <button className="mini" aria-label="Speed" onClick={player.faster}>
         {pl.speed}×
       </button>
       <button className="mini" aria-label="Sleep timer" onClick={player.sleeper}>
-        {pl.sleep === "off" ? "Sleep" : pl.sleep === "chapter" ? "End of ch." : `${pl.sleep} min`}
+        {sleepLabel(pl.sleep === "off" || pl.sleep === "chapter" ? null : +pl.sleep, pl.sleep === "chapter") || "Sleep"}
       </button>
       <button className="round" aria-label="Stop" onClick={player.stop}>
         <Icon name="stop" size={18} />
