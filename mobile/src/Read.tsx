@@ -3,7 +3,7 @@
 
 import { CSSProperties, Fragment, TouchEvent, useEffect, useMemo, useRef, useState } from "react";
 import { book, BookSizes, fmtRef, parseRef, Ref, stepChapter } from "../../src/bible";
-import { alignStrongs, tokenize, Token } from "../../src/esword";
+import { alignStrongs, plainText, tokenize, Token } from "../../src/esword";
 import { api, Module, save, saved, scene, useLibraryKey, Verse } from "./api";
 import { Icon } from "./icons";
 import { COMPARE_DEFAULT, CompareEdit, CompareView, useChapters } from "./Compare";
@@ -894,6 +894,21 @@ export function Read({
           />
         );
       })}
+      {/* Copy, for a verse: here, as the row under the text has no room for it on a phone. A paragraph
+          has its own button in its row. */}
+      {!onPara && (
+        <button
+          className="hlclear hlcopy"
+          aria-label={`Copy ${what}`}
+          onClick={() => {
+            const v = verses.find((x) => x.v === sel);
+            if (v) copyText(`${plainText(v.text)}\n${what} ${bmod?.abbrev ?? ""}`.trim(), `Copied ${what}`);
+            setHlOpen(false);
+          }}
+        >
+          <Icon name="copy" size={15} />
+        </button>
+      )}
       {hls[hlKey] && (
         <button
           className="hlclear"

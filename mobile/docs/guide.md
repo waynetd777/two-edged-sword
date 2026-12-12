@@ -13,6 +13,7 @@ Each section below folds open. Tap ☰ at the top left of any screen for the men
 - **Back and forward**: ‹ and › beside ☰ go back over every place you've been, as in a web browser.
 - **Bible**: tap the Bible's name at the top to change it.
 - **Highlight a verse**: tap the highlighter under the text, then a colour. It highlights the chosen verse. Tap the colour again, or ✕, to remove it.
+- **Copy a verse**: tap the highlighter, then the copy button at the end of the colours. The verse goes on the clipboard with its reference and Bible.
 
 ## Study a verse
 
