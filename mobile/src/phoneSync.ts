@@ -115,7 +115,8 @@ const set = (s: Partial<SyncState>) => {
 export function useSyncTap() {
   const [tap, setTap] = useState<"" | "going" | "done" | "failed">("");
   const s = useSync();
-  const going = tap === "going" || s.busy;
+  // A sync that follows by itself (changes made meanwhile go next) isn't shown over how the tap went.
+  const going = tap === "going" || (s.busy && tap === "");
   const sync = async () => {
     if (tap === "going") return;
     setTap("going");
