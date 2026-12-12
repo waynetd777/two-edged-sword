@@ -58,6 +58,44 @@ private fun sameSong(title: String, want: String): Boolean {
   return t.isNotEmpty() && w.isNotEmpty() && (t.startsWith(w) || w.startsWith(t))
 }
 
+/** A title's words, lower case, without a bracketed part ("(Live)", "[feat. …]"). */
+private fun words(s: String) =
+  s.lowercase().replace(Regex("""[(\[][^)\]]*[)\]]"""), " ").split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() }
+
+/** How alike two strings are, 0 to 1, by how few letters must change to turn one into the other. */
+private fun alike(a: String, b: String): Double {
+  if (a.isEmpty() || b.isEmpty()) return 0.0
+  var prev = IntArray(b.length + 1) { it }
+  for (i in 1..a.length) {
+    val cur = IntArray(b.length + 1)
+    cur[0] = i
+    for (j in 1..b.length) cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+    prev = cur
+  }
+  return 1.0 - prev[b.length].toDouble() / maxOf(a.length, b.length)
+}
+
+/** The same title as the library's, allowing for its tags being a little off: the words in another
+ *  order ("Lord Reign Me In" for "Lord, Reign in Me") or a slip of spelling. */
+private fun likeSong(title: String, want: String): Boolean {
+  if (sameSong(title, want)) return true
+  val t = words(title)
+  val w = words(want)
+  return t.isNotEmpty() && (t.sorted() == w.sorted() || alike(t.joinToString(""), w.joinToString("")) >= 0.85)
+}
+
+/** The library's artist, allowing for a slip of spelling ("Benton Brown"), also as one of several
+ *  ("Vineyard Music & Brenton Brown"). */
+private fun likeArtist(found: String, want: String): Boolean {
+  val a = normName(found)
+  val by = normName(want)
+  if (by.isEmpty()) return true
+  if (a.isEmpty()) return false
+  if (a.contains(by) || by.contains(a)) return true
+  return found.split(Regex("""\s*(?:&|,|\band\b|\bfeat\.?|\bft\.?|\bwith\b)\s*""", RegexOption.IGNORE_CASE))
+    .any { alike(normName(it), by) >= 0.85 }
+}
+
 /**
  * Worship in Quiet time on Android: the songs the computer chose for the day, played one after another
  * in Apple Music through its player (its media session), the one way another app can start a song there:
@@ -104,7 +142,7 @@ class WorshipPlayer(private val activity: Activity) {
   fun play(args: PlaySongsArgs, done: (Int, String) -> Unit) {
     if (!access()) return done(0, "access")
     Thread {
-      val found = args.songs.mapNotNull { s -> storeId(s, args.country)?.let { it to s.name } }
+      val found = args.songs.mapNotNull { s -> storeId(s, args.country) }
       main.post {
         if (found.isEmpty()) return@post done(0, "none")
         ids = found.map { it.first }
@@ -234,9 +272,9 @@ class WorshipPlayer(private val activity: Activity) {
     )
   }
 
-  /** The song's Apple Music id, from the iTunes search: the artist's own version only. */
-  private fun storeId(s: WorshipSongArg, country: String): String? = try {
-    val q = URLEncoder.encode("${s.name} ${s.artist}", "UTF-8")
+  /** Apple's search for `term` in the store of `country`: its songs, most relevant first. */
+  private fun search(term: String, country: String): List<JSONObject> {
+    val q = URLEncoder.encode(term, "UTF-8")
     val c = URL(
       "https://itunes.apple.com/search?term=$q&media=music&entity=song&limit=25&country=$country",
     ).openConnection() as HttpURLConnection
@@ -244,15 +282,20 @@ class WorshipPlayer(private val activity: Activity) {
     c.readTimeout = 10000
     val body = c.inputStream.bufferedReader().use { it.readText() }
     val results = JSONObject(body).getJSONArray("results")
-    val by = normName(s.artist)
-    (0 until results.length())
-      .map { results.getJSONObject(it) }
-      .firstOrNull { r ->
-        val a = normName(r.optString("artistName"))
-        sameSong(r.optString("trackName"), s.name) && r.has("trackId") &&
-          (by.isEmpty() || a.contains(by) || (a.isNotEmpty() && by.contains(a)))
-      }?.optLong("trackId")
-      ?.toString()
+    return (0 until results.length()).map { results.getJSONObject(it) }.filter { it.has("trackId") }
+  }
+
+  /** The song's Apple Music id and Apple's title for it, from the iTunes search. The artist's own version
+   *  if it's found, by the title alone if not: a library's tags are often a little off, or name a singer
+   *  where Apple names the band. */
+  private fun storeId(s: WorshipSongArg, country: String): Pair<String, String>? = try {
+    val titled = { r: JSONObject -> likeSong(r.optString("trackName"), s.name) }
+    val theirs = { r: JSONObject -> titled(r) && likeArtist(r.optString("artistName"), s.artist) }
+    val first = search("${s.name} ${s.artist}", country)
+    val hit = first.firstOrNull(theirs) ?: search(s.name, country).let { more ->
+      more.firstOrNull(theirs) ?: first.firstOrNull(titled) ?: more.firstOrNull(titled)
+    }
+    hit?.let { it.optLong("trackId").toString() to it.optString("trackName") }
   } catch (e: Exception) {
     Log.w("tes-native", "Apple Music lookup failed: ${e.message}")
     null

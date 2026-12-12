@@ -99,6 +99,9 @@ Music. Otherwise they start by themselves after a countdown, which leaves time t
   been chosen here (a little after the app opens, and at 4am when a new day starts) and synced. An iPhone or iPad plays them in Music,
   from its library or from Apple Music; an Android device plays them in Apple Music. The words and
   pictures show as they do here.
+- An Android device finds each song in Apple Music by its title and artist. A small slip in a song's
+  title or artist in your library is allowed for. If the artist doesn't match, the song with that title
+  is played.
 <!-- mac -->
 - Songs Music can't play aren't chosen: ones Apple Music no longer has, and ones unticked in Music.
 <!-- /mac -->
