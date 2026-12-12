@@ -8,20 +8,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  copyOf,
-  hlKeys,
-  noteOf,
-  offered,
-  passageLabel,
-  passageMark,
-  passageMarkKey,
-  passageName,
-  tapRun,
-  type ActionsFor,
-  type ParaPassage,
-  type VersePassage,
-} from "../src/passage.ts";
+import { copyOf, hlKeys, noteOf, offered, passageLabel, passageMark, passageMarkKey, passageName, tapRun, type ActionsFor, type ParaPassage, type VersePassage, announces, chapterNotes, listenFrom, notedParas, notedVerses, notesOn, type Passage } from "../src/passage.ts";
 
 const v1: VersePassage = { kind: "verse", bible: "kjv", abbrev: "KJV", book: 43, chapter: 3, from: 16, to: 16 };
 const v3: VersePassage = { ...v1, to: 18 };
@@ -92,4 +79,31 @@ test("a tap on a phone grows the run beside it, or starts again", () => {
   assert.deepEqual(tapRun({ from: 4, to: 6 }, 5), { from: 5, to: 5 });
   assert.deepEqual(tapRun({ from: 4, to: 6 }, 9), { from: 9, to: 9 });
   assert.equal(tapRun({ from: 5, to: 5 }, 5), null);
+});
+
+test("the notes on a passage, and which verses and paragraphs have any", () => {
+  const es = [
+    { id: "a", verses: ["John 3:16"] },
+    { id: "b", verses: ["John 3:17–18"] },
+    { id: "c", verses: ["A Book › Chapter 1 ¶4–6"] },
+    { id: "d", verses: ["A Book › Chapter 1"] },
+    { id: "e", verses: ["A Book › Chapter 2 ¶4"] },
+  ];
+  const v = (from: number, to = from): Passage => ({ kind: "verse", bible: "kjv", book: 43, chapter: 3, from, to });
+  const pa = (from: number, to = from): Passage => ({ kind: "para", module: "m", book: "A Book", chapter: "Chapter 1", from, to });
+  assert.deepEqual(notesOn(es, v(16)).map((e) => e.id), ["a"]);
+  assert.deepEqual(notesOn(es, v(16, 17)).map((e) => e.id), ["a", "b"]);
+  assert.deepEqual(notesOn(es, v(19)), []);
+  assert.deepEqual(notesOn(es, pa(6, 8)).map((e) => e.id), ["c"]);
+  assert.deepEqual(notesOn(es, pa(3)), []);
+  assert.deepEqual([...notedVerses(es, 43, 3, [15, 16, 17, 18, 19])], [16, 17, 18]);
+  assert.deepEqual([...notedParas(es, "A Book", "Chapter 1")], [4, 5, 6]);
+  assert.deepEqual(chapterNotes(es, "A Book", "Chapter 1").map((e) => e.id), ["c", "d"]);
+});
+
+test("Listen starts at the first verse or paragraph chosen, and announces only from the top", () => {
+  assert.equal(listenFrom(null), 1);
+  assert.equal(listenFrom({ kind: "para", module: "m", book: "B", chapter: "C", from: 4, to: 6 }), 4);
+  assert.ok(announces(1));
+  assert.ok(!announces(4));
 });

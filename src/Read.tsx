@@ -3,7 +3,7 @@
 
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Verse, Voice } from "./api";
-import { apocryphaName, book, BookSizes, fmtRef, isApocrypha, mentionsPassage, Ref, sectionOf, stepChapter, testament } from "./bible";
+import { apocryphaName, book, BookSizes, fmtRef, isApocrypha, Ref, sectionOf, stepChapter, testament } from "./bible";
 import { alignStrongs, EDITIONS, isOriginal, kjvGloss, plainText, Token, tokenize, variantSource } from "./esword";
 import { SongsButton } from "./ChapterSongs";
 import { Icon, Pause, Play } from "./icons";
@@ -14,7 +14,7 @@ import { StudyPane, StudyTab } from "./StudyPane";
 import { ApoPill, copyText, Popover, RefPicker, scrollToThird, Seg, SideNav, useBibleBooks, useBibleSizes, useDrag } from "./ui";
 import { FocusHints, useCopySelection } from "./ReaderTools";
 import { PassageToolbar } from "./PassageToolbar";
-import { copyOf, hlKeys, noteOf, passageMarkKey, type VersePassage } from "./passage";
+import { copyOf, hlKeys, listenFrom, notedVerses, noteOf, passageMarkKey, type VersePassage } from "./passage";
 import { markKey } from "./sync";
 import { toMark } from "./syncHub";
 import { WordLookup } from "./WordLookup";
@@ -44,10 +44,16 @@ const STUDY_PANE_RIGHT = "min(520px, max(440px, calc((100vw - 200px) * 0.44)))";
 /** The verses of a chapter that journal entries mention. */
 function useNotedVerses(b: number, chapter: number, verses: Verse[]) {
   const { journal } = useApp();
-  return useMemo(() => {
-    const on = journal.filter((e) => mentionsPassage(e, { book: b, chapter }));
-    return new Set(verses.filter((v) => on.some((e) => mentionsPassage(e, { book: b, chapter, verse: v.v }))).map((v) => v.v));
-  }, [journal, b, chapter, verses]);
+  return useMemo(
+    () =>
+      notedVerses(
+        journal,
+        b,
+        chapter,
+        verses.map((v) => v.v),
+      ),
+    [journal, b, chapter, verses],
+  );
 }
 
 /** A verse's words. Drawn again only when its props change: while a chapter is read aloud, only
@@ -534,7 +540,7 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
         bookmark: () => app.toggleBookmark(selRef, bible),
         note: () => app.startEntry(noteOf(passage, [])),
         compare: () => app.open({ ...loc, verse: sel.from, to: sel.to }, "compare"),
-        listen: () => player.play(bible, loc.book, loc.chapter, sel.from),
+        listen: () => player.play(bible, loc.book, loc.chapter, listenFrom(passage)),
         // Hidden with no assistant installed (assistant.ts).
         ask: canAsk
           ? () => {

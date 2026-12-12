@@ -7,8 +7,8 @@
 // one makes of it: its name and label, its highlight keys, its bookmark, its journal note and the text
 // copied. Only how the actions are shown stays with each app. Node-testable (tools/passage_test.ts).
 
-import { fmtRef, type Ref } from "./bible.ts";
-import { docHlKey, docLabel } from "./docref.ts";
+import { fmtRef, mentionsPassage, type Ref } from "./bible.ts";
+import { docHlKey, docLabel, parseDocLabel } from "./docref.ts";
 import { markKey, type Mark } from "./sync.ts";
 
 /** Verses `from`–`to` of a chapter, in a Bible. */
@@ -118,3 +118,54 @@ export function tapRun(run: { from: number; to: number } | null, n: number): { f
   if (run.from === run.to && n === run.from) return null;
   return { from: n, to: n };
 }
+
+// Journal notes on what's read: which entries a passage has, and which verses or paragraphs of a
+// chapter have any, for the note marks beside them. An entry is on a passage when one of its links
+// (fmtRef's "John 3:16–18", docLabel's "Book › Chapter ¶4–6") overlaps it.
+
+type Linked = { verses: string[] };
+
+/** The entries on a book's chapter: on any of its paragraphs, or on the whole chapter. */
+export const chapterNotes = <E extends Linked>(es: E[], book: string, chapter: string): E[] =>
+  es.filter((e) =>
+    e.verses.some((v) => {
+      const l = parseDocLabel(v);
+      return !!l && l.book === book && l.chapter === chapter;
+    }),
+  );
+
+/** The entries on a passage: on any of its verses or paragraphs. */
+export function notesOn<E extends Linked>(es: E[], p: Passage): E[] {
+  if (p.kind === "verse") return es.filter((e) => mentionsPassage(e, { book: p.book, chapter: p.chapter, verse: p.from, to: p.to }));
+  return es.filter((e) =>
+    e.verses.some((v) => {
+      const l = parseDocLabel(v);
+      return !!l && l.book === p.book && l.chapter === p.chapter && !!l.from && l.from <= p.to && (l.to ?? l.from) >= p.from;
+    }),
+  );
+}
+
+/** Which of a chapter's verses entries are on. */
+export function notedVerses(es: Linked[], book: number, chapter: number, verses: number[]): Set<number> {
+  const on = es.filter((e) => mentionsPassage(e, { book, chapter }));
+  return new Set(on.length ? verses.filter((v) => on.some((e) => mentionsPassage(e, { book, chapter, verse: v }))) : []);
+}
+
+/** Which paragraphs of a book's chapter entries are on. */
+export function notedParas(es: Linked[], book: string, chapter: string): Set<number> {
+  const on = new Set<number>();
+  for (const e of es)
+    for (const v of e.verses) {
+      const l = parseDocLabel(v);
+      if (l && l.book === book && l.chapter === chapter && l.from) for (let n = l.from; n <= (l.to ?? l.from); n++) on.add(n);
+    }
+  return on;
+}
+
+// Listen: from the first verse or paragraph chosen, or the top of the chapter with none, reading on to
+// its end; the chapter is announced only when read from its top.
+
+/** The verse, or the book paragraph as numbered on the page, that Listen starts at. */
+export const listenFrom = (p: Passage | null | undefined) => p?.from ?? 1;
+/** Whether reading from there starts by saying which chapter it is. */
+export const announces = (from: number) => from <= 1;

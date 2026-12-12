@@ -21,12 +21,17 @@ import { NavButtons } from "./NavButtons";
 import { WordSheet } from "./WordSheet";
 import type { Jump } from "./Search";
 import { Study } from "./Study";
-import { entriesOn, useJournal } from "./journal";
+import { useJournal } from "./journal";
 import { newEntryWith, VerseNotes } from "./JournalEdit";
 import {
   copyOf,
   hlKeys,
   noteOf,
+  notesOn,
+  notedParas,
+  notedVerses,
+  chapterNotes,
+  listenFrom,
   offered,
   passageMark,
   passageMarkKey,
@@ -37,7 +42,7 @@ import {
 } from "../../src/passage";
 import { copyText } from "./clip";
 import { prefsNow } from "./Settings";
-import { docHlKey, parseDocLabel } from "../../src/docref";
+import { docHlKey } from "../../src/docref";
 
 type Layout = "paragraph" | "verse";
 interface Loc {
@@ -330,32 +335,13 @@ export function Read({
   const paraMark = (n: number) => ({ doc: { module: doc!.module, chapter: doc!.chapter, title: bookTitle, para: n } });
   /** The chosen paragraphs' text, filled in by DocView. */
   const paraTexts = useRef<(from: number, to: number) => string[]>(() => []);
-  const docEntries = useMemo(
-    () =>
-      doc
-        ? jes.filter((e) =>
-            e.verses.some((v) => {
-              const l = parseDocLabel(v);
-              return l && l.book === bookTitle && l.chapter === doc.chapter;
-            }),
-          )
-        : [],
-    [jes, doc?.chapter, bookTitle], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const paraEntries = (n: number) =>
-    docEntries.filter((e) =>
-      e.verses.some((v) => {
-        const l = parseDocLabel(v);
-        return !!l && l.book === bookTitle && l.chapter === doc?.chapter && !!l.from && n >= l.from && n <= (l.to ?? l.from);
-      }),
-    );
+  // Notes as the desktop finds them (passage.ts): a paragraph's, and which of the chapter's have any.
+  const docEntries = useMemo(() => (doc ? chapterNotes(jes, bookTitle, doc.chapter) : []), [jes, doc?.chapter, bookTitle]); // eslint-disable-line react-hooks/exhaustive-deps
+  const notedParaSet = useMemo(() => (doc ? notedParas(docEntries, bookTitle, doc.chapter) : new Set<number>()), [docEntries]); // eslint-disable-line react-hooks/exhaustive-deps
   const paraMarks = (n: number) => {
     const c = hls[docHlKey(doc!.module, doc!.chapter, n)];
-    return { hl: c ? HL_DOT[c] : undefined, bookmarked: bm.has(paraMark(n)), noted: paraEntries(n).length > 0 };
+    return { hl: c ? HL_DOT[c] : undefined, bookmarked: bm.has(paraMark(n)), noted: notedParaSet.has(n) };
   };
-  // The chapter's verses that journal entries are on, for their note marks.
-  const onChapter = useMemo(() => entriesOn(jes, { book: loc.book, chapter: loc.chapter }), [jes, loc.book, loc.chapter]);
-  const noted = (v: number) => onChapter.length > 0 && entriesOn(onChapter, { book: loc.book, chapter: loc.chapter, verse: v }).length > 0;
   // Recent: each chapter read, once.
   useEffect(() => {
     if (doc) bookmarks.visited({ doc: { ...doc, title: docMod?.title ?? doc.module } });
@@ -371,6 +357,18 @@ export function Read({
   const [restore, setRestore] = useState<{ key: string; top: number } | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const [verses, versesOf] = useChapter(bible, loc);
+  // The chapter's verses that journal entries are on, for their note marks.
+  const notedSet = useMemo(
+    () =>
+      notedVerses(
+        jes,
+        loc.book,
+        loc.chapter,
+        verses.map((v) => v.v),
+      ),
+    [jes, loc.book, loc.chapter, verses],
+  );
+  const noted = (v: number) => notedSet.has(v);
   const bmod = bibles.find((b) => b.id === bible);
   // A Bible without Strong's numbers borrows them from its Strong's edition when it has one
   // (the KJV from the KJV+), as on the desktop: the words line up one for one.
@@ -869,7 +867,8 @@ export function Read({
       <Icon name="bookmark" size={20} fill={isMarked ? "currentColor" : undefined} />
     </button>
   );
-  const hasNotes = onPara ? paraEntries(prun!.from).length > 0 : noted(sel);
+  const passageNotes = notesOn(jes, passage);
+  const hasNotes = passageNotes.length > 0;
   const startNote = () => newEntryWith(noteOf(passage, texts()));
   const noteButton = (
     <button
@@ -964,11 +963,7 @@ export function Read({
       )}
     </div>
   ) : notesOpen ? (
-    onPara ? (
-      <VerseNotes entries={paraEntries(prun!.from)} name={what} onNew={startNote} onClose={() => setNotesOpen(false)} />
-    ) : (
-      <VerseNotes at={{ ...loc, verse: sel }} onNew={startNote} onClose={() => setNotesOpen(false)} />
-    )
+    <VerseNotes entries={passageNotes} name={what} onNew={startNote} onClose={() => setNotesOpen(false)} />
   ) : null;
 
   return (
@@ -1021,7 +1016,7 @@ export function Read({
                       { module: doc.module, chapter: doc.chapter, title: docMod?.title ?? doc.module },
                       1,
                       undefined,
-                      prun?.from,
+                      prun ? listenFrom(passage) : undefined,
                     )
               }
             >
@@ -1040,7 +1035,13 @@ export function Read({
               onClick={() =>
                 pl.on && !pl.doc
                   ? player.stop()
-                  : player.play(bible, loc.book, loc.chapter, sel, versesOf === `${loc.book}.${loc.chapter}` ? verses : undefined)
+                  : player.play(
+                      bible,
+                      loc.book,
+                      loc.chapter,
+                      listenFrom(passage),
+                      versesOf === `${loc.book}.${loc.chapter}` ? verses : undefined,
+                    )
               }
             >
               {/* Listen is a speaker in the top bar, here and in a book, as the desktop's. */}

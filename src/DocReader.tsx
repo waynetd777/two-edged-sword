@@ -14,7 +14,7 @@ import { AskPanel, withheld } from "./Ask";
 import { HighlightsButton, TextSizeButton, textToken, WordPick } from "./Read";
 import { FocusHints, useCopySelection } from "./ReaderTools";
 import { PassageToolbar } from "./PassageToolbar";
-import { copyOf, hlKeys, noteOf, type ParaPassage } from "./passage";
+import { chapterNotes, copyOf, hlKeys, listenFrom, notedParas as notedParasIn, noteOf, type ParaPassage } from "./passage";
 import { docHlKey, docLabel, parseDocLabel } from "./docref";
 import { WordLookup } from "./WordLookup";
 import { SearchField, Topbar } from "./Shell";
@@ -236,7 +236,7 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
         bookmark: () => app.toggleDocBookmark({ module: doc.module, title: doc.title, kind, para: sel.from }),
         note: noteOnSel,
         compare: null, // the Bible's translations: not for a book
-        listen: () => listen(sel.from - 1),
+        listen: () => listen(listenFrom(passage) - 1), // its index in segs
         // Hidden with no assistant installed (assistant.ts).
         ask: canAsk ? () => askAbout(sel.from - 1) : null,
         copy: copySel,
@@ -245,26 +245,9 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   );
 
   // Journal entries linked to this chapter (any of its paragraphs), for the Notes tab.
-  const notes = useMemo(
-    () =>
-      app.journal.filter((e) =>
-        e.verses.some((v) => {
-          const l = parseDocLabel(v);
-          return l && l.book === bookTitle && l.chapter === doc.title;
-        }),
-      ),
-    [app.journal, bookTitle, doc.title],
-  );
+  const notes = useMemo(() => chapterNotes(app.journal, bookTitle, doc.title), [app.journal, bookTitle, doc.title]);
   // The paragraphs those entries are on.
-  const notedParas = useMemo(() => {
-    const on = new Set<number>();
-    for (const e of notes)
-      for (const v of e.verses) {
-        const l = parseDocLabel(v);
-        if (l && l.book === bookTitle && l.chapter === doc.title && l.from) for (let n = l.from; n <= (l.to ?? l.from); n++) on.add(n);
-      }
-    return on;
-  }, [notes, bookTitle, doc.title]);
+  const notedParas = useMemo(() => notedParasIn(notes, bookTitle, doc.title), [notes, bookTitle, doc.title]);
 
   // Opened from a bookmark: bring its paragraph into view and flash it, once the chapter is in.
   const [flash, setFlash] = useState<number | null>(null);

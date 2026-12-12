@@ -6,6 +6,7 @@
 // drive the highlight in the text; at the end of a chapter it carries on into the next one when
 // Settings says so.
 
+import { announces } from "./passage";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, TtsEvent, Verse, Voice } from "./api";
@@ -477,14 +478,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (module: string, title: string, paragraphs: string[], from = 0, kind: "reference" | "devotional" = "reference", o: PlayOpts = {}) => {
       opts.current = o;
       // A devotional is announced by name and day ("Morning & Evening, September 24"), a book by its chapter.
-      announce.current =
-        from > 0
-          ? null
-          : o.url
-            ? title
-            : kind === "devotional"
-              ? `${appRef.current.mod("devotional", module)?.abbrev || module}, ${title}`
-              : title;
+      // Said only when read from the top (passage.ts announces; `from` here counts from 0).
+      announce.current = !announces(from + 1)
+        ? null
+        : o.url
+          ? title
+          : kind === "devotional"
+            ? `${appRef.current.mod("devotional", module)?.abbrev || module}, ${title}`
+            : title;
       verses.current = paragraphs.map((text, k) => ({ v: k + 1, text }));
       // From the start, a first paragraph that's only the chapter's title isn't read after the announcement.
       const i =

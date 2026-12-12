@@ -5,6 +5,7 @@
 // does: verse by verse, the word being read marked, on into the next chapter, with a speed and a sleep
 // timer. iOS reads the whole chapter it's given, so it carries on with the screen locked.
 
+import { announces } from "../../src/passage";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { fmtRef, stepChapter } from "../../src/bible";
@@ -240,7 +241,7 @@ async function speakDoc(d: { module: string; chapter: string; title: string }, f
   set({ on: true, paused: false, doc: d, bible: "", book: 0, chapter: 0, verse: items[0].id, at: -1, len: 0, error: undefined });
   const announce = isDevotional(d.module) ? `${d.title}, ${d.chapter}` : d.chapter;
   await call("speak", {
-    items: from > 1 ? items : [{ id: 0, text: announce }, ...items],
+    items: announces(from) ? [{ id: 0, text: announce }, ...items] : items,
     rate: state.speed,
     title: `${d.title} · ${d.chapter}`,
     voice: saved<string | null>("listenVoice", null),
