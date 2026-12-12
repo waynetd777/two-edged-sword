@@ -11,6 +11,7 @@
 // closing verse is chosen to wrap up the day (closing.ts); a favourite passage is read every day; Be
 // still is a timed pause ending with a bell.
 
+import { chime } from "./chime";
 import { useEffect, useRef, useState } from "react";
 import { Working } from "./Ask";
 import { api, isReadOnly, MusicState } from "./api";
@@ -820,32 +821,6 @@ export function QuietTime({ focus }: { focus: boolean }) {
       )}
     </>
   );
-}
-
-/** A soft bell, made here (no sound file): a few partials of a struck bowl, dying away. */
-function chime() {
-  try {
-    const ctx = new AudioContext();
-    const t = ctx.currentTime;
-    for (const [f, g] of [
-      [528, 0.22],
-      [1056, 0.06],
-      [1584, 0.03],
-    ]) {
-      const o = ctx.createOscillator();
-      const v = ctx.createGain();
-      o.frequency.value = f;
-      v.gain.setValueAtTime(0, t);
-      v.gain.linearRampToValueAtTime(g, t + 0.02);
-      v.gain.exponentialRampToValueAtTime(0.0001, t + 4);
-      o.connect(v).connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 4.1);
-    }
-    window.setTimeout(() => ctx.close(), 4500);
-  } catch {
-    // No sound to be had: the pause still ends.
-  }
 }
 
 /** The Be still part: a quiet pause, its time counting down, a bell at the end, then on. */

@@ -11,7 +11,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { HL, HL_DOT, hlLabel, VoiceSelect } from "./Read";
 import { BibleSelect, Topbar } from "./Shell";
 import { modelGroups, PROVIDER_NAME, pickModel, refreshAssistant, useAssistant } from "./assistant";
-import { READ_FONTS, ReadFont, useApp } from "./state";
+import { READ_FONTS, READ_SIZE, ReadFont, useApp } from "./state";
 import { confirmDelete, Popover, SearchList, Seg, Switch } from "./ui";
 import { WEBSITE } from "./website";
 import { slug } from "./guides";
@@ -96,8 +96,8 @@ export function SettingsScreen() {
                 <span style={{ fontSize: 12 }}>A</span>
                 <input
                   type="range"
-                  min={14}
-                  max={28}
+                  min={READ_SIZE.min}
+                  max={READ_SIZE.max}
                   value={s.readSize}
                   onChange={(e) => app.set({ readSize: +e.target.value })}
                   aria-label="Reading text size"

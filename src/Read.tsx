@@ -9,7 +9,7 @@ import { SongsButton } from "./ChapterSongs";
 import { Icon, Pause, Play } from "./icons";
 import { BibleSelect, RefButton, SearchField, Topbar } from "./Shell";
 import { useListenKey, usePlayer, voicesFor } from "./speech";
-import { DictAt, HL_COLOURS, HlColor, hlName, useApp, vkey } from "./state";
+import { DictAt, HL_COLOURS, HlColor, hlName, READ_SIZE, useApp, vkey } from "./state";
 import { StudyPane, StudyTab } from "./StudyPane";
 import { ApoPill, copyText, Popover, RefPicker, scrollToThird, Seg, SideNav, useBibleBooks, useBibleSizes, useDrag } from "./ui";
 import { FocusHints, useCopySelection } from "./ReaderTools";
@@ -1054,8 +1054,8 @@ export function TextSizeButton() {
               <span style={{ fontSize: 12 }}>A</span>
               <input
                 type="range"
-                min={14}
-                max={28}
+                min={READ_SIZE.min}
+                max={READ_SIZE.max}
                 value={app.settings.readSize}
                 onChange={(e) => app.set({ readSize: +e.target.value })}
                 style={{ flexGrow: 1 }}

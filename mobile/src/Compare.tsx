@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { compareForm, diffWords } from "../../src/study";
 import { useEffect, useState } from "react";
 import { Token } from "../../src/esword";
 import { api, Module, save, saved, useLibraryKey, Verse } from "./api";
@@ -9,32 +10,7 @@ import { Icon } from "./icons";
 /** The Bibles Compare starts with, as the mockups and the desktop's defaults have them. */
 export const COMPARE_DEFAULT = ["kjv", "asv", "bsb", "web", "ylt"];
 
-const norm = (s: string) => s.toLowerCase().replace(/[’']/g, "'");
-
-/** Indices of the words in b that aren't in the longest common run with a (the desktop's Compare.tsx). */
-function diffWords(a: string[], b: string[]): Set<number> {
-  const n = a.length,
-    m = b.length;
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const keep = new Set<number>();
-  let i = 0,
-    j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
-      keep.add(j);
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
-    else j++;
-  }
-  const out = new Set<number>();
-  for (let k = 0; k < m; k++) if (!keep.has(k)) out.add(k);
-  return out;
-}
-
-const words = (ts: Token[]) => ts.filter((t) => t.word).map((t) => norm(t.text));
+const words = (ts: Token[]) => ts.filter((t) => t.word).map((t) => compareForm(t.text));
 
 /** Each Bible's verses of a chapter, from the last copy at once and then from the module. */
 export function useChapters(ids: string[], l: { book: number; chapter: number }) {

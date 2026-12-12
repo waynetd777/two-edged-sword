@@ -7,6 +7,7 @@
 // library and AI assistant), so they are left out here. The day's reading is ticked off part by part
 // as it's passed.
 
+import { chime } from "../../src/chime";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PrayThrough } from "../../src/PrayerBoard";
 import { prayingNow } from "../../src/prayer";
@@ -386,32 +387,6 @@ function SongProgress({ time, length, playing }: { time: number; length: number;
       <span className="song-time">−{mmss(all - at)}</span>
     </span>
   );
-}
-
-/** A soft bell, made here (no sound file), as the desktop's. */
-function chime() {
-  try {
-    const ctx = new AudioContext();
-    const t = ctx.currentTime;
-    for (const [f, g] of [
-      [528, 0.22],
-      [1056, 0.06],
-      [1584, 0.03],
-    ]) {
-      const o = ctx.createOscillator();
-      const v = ctx.createGain();
-      o.frequency.value = f;
-      v.gain.setValueAtTime(0, t);
-      v.gain.linearRampToValueAtTime(g, t + 0.02);
-      v.gain.exponentialRampToValueAtTime(0.0001, t + 4);
-      o.connect(v).connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 4.1);
-    }
-    window.setTimeout(() => ctx.close(), 4500);
-  } catch {
-    // No sound to be had: the pause still ends.
-  }
 }
 
 const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;

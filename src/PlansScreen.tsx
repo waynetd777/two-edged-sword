@@ -6,6 +6,10 @@ import { api } from "./api";
 import { book, BOOKS, fmtRef, parseRef, psalmLabel, SECTIONS, SHORT } from "./bible";
 import { Icon, Play } from "./icons";
 import {
+  buildPlan,
+  PLAN_CHOICES,
+  type PlanChoice,
+  withPlanStarted,
   addDays,
   balanced,
   behind,
@@ -299,7 +303,7 @@ export function PlansScreen({ openPalette }: { openPalette: () => void }) {
   );
 }
 
-type Choice = "ppo" | "year" | "nt90" | "gospels" | "meyer";
+type Choice = PlanChoice;
 
 function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => void }) {
   const app = useApp();
@@ -318,68 +322,23 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
   const otherRef = parseRef(other);
   const otherOk = !!otherRef && otherRef.book !== 19 && otherRef.book !== 20;
 
-  const OPTIONS: { id: Choice; name: string; meta: string; group: string }[] = [
-    {
-      id: "ppo",
-      name: "Psalm, Proverb and one more",
-      meta: "3 chapters a day · Proverbs by the date · the rest in order, round and round",
-      group: "Through the Bible",
-    },
-    { id: "year", name: "The whole Bible in a year", meta: "365 days of similar length", group: "Through the Bible" },
-    { id: "nt90", name: "New Testament in 90 days", meta: "90 days of similar length", group: "Through the Bible" },
-    { id: "gospels", name: "The Gospels, a chapter a day", meta: "89 days", group: "Through the Bible" },
-    ...(meyer
-      ? [
-          {
-            id: "meyer" as Choice,
-            name: "F. B. Meyer, Through the Bible Day by Day",
-            meta: "a passage a day, each with his note",
-            group: "From your library",
-          },
-        ]
-      : []),
-  ];
+  // The plans offered, as the phone offers them (plans.ts); Meyer's once his notes are in the library.
+  const OPTIONS = PLAN_CHOICES.filter((o) => o.id !== "meyer" || meyer);
 
-  const build = async (): Promise<Plan> => {
-    const id = uid();
-    if (choice === "ppo")
-      return {
-        id,
-        kind: "ppo",
-        name: "Psalm, Proverb and one more",
-        start,
+  const build = (): Promise<Plan> =>
+    buildPlan(
+      choice,
+      {
         bible,
-        nextPsalm: psalm,
-        nextOther: [otherRef!.book, otherRef!.chapter],
+        start,
+        weekdaysOnly: weekdays,
+        psalm,
+        other: otherRef ? [otherRef.book, otherRef.chapter] : undefined,
         otherFrom,
         shortMonths,
-        doneDates: [],
-        active: true,
-      };
-    const s = await chapterSizes(bible);
-    const base = { id, kind: "sequence" as const, start, bible, weekdaysOnly: weekdays, done: [], skipped: [], shift: 0, active: true };
-    if (choice === "year") return { ...base, name: "The whole Bible in a year", days: balanced(s, 365) };
-    if (choice === "nt90")
-      return {
-        ...base,
-        name: "New Testament in 90 days",
-        days: balanced(
-          chaptersOf(
-            s,
-            BOOKS.filter((b) => b.n >= 40).map((b) => b.n),
-          ),
-          90,
-        ),
-      };
-    if (choice === "gospels") return { ...base, name: "The Gospels, a chapter a day", days: perDay(chaptersOf(s, [40, 41, 42, 43]), 1) };
-    const ranges = await api.commentaryRanges("meyer");
-    return {
-      ...base,
-      name: "Through the Bible Day by Day",
-      noteModule: "meyer",
-      days: ranges.map(([b, cb, vb, ce, ve]) => [{ b, c: cb, v: vb, c2: ce, v2: ve }]),
-    };
-  };
+      },
+      { sizes: chapterSizes, meyer: () => api.commentaryRanges("meyer") },
+    );
 
   useEffect(() => {
     let dead = false;
@@ -422,7 +381,7 @@ function PlanPicker({ onClose, onBuild }: { onClose: () => void; onBuild: () => 
       setBusy(false);
     }
     // The new plan becomes the current one; the old one is kept (paused) or removed.
-    app.setPlans((ps) => [...ps.filter((x) => keep || !x.active).map((x) => ({ ...x, active: false })), p]);
+    app.setPlans((ps) => withPlanStarted(ps, p, keep));
     onClose();
   };
   const opt = OPTIONS.find((o) => o.id === choice)!;
@@ -765,7 +724,7 @@ function PlanBuilder({ onClose }: { onClose: () => void }) {
           type="button"
           disabled={!days.length}
           onClick={() => {
-            app.setPlans((ps) => [...ps.map((p) => ({ ...p, active: false })), plan]);
+            app.setPlans((ps) => withPlanStarted(ps, plan));
             onClose();
           }}
         >

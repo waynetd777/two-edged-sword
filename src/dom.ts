@@ -47,3 +47,11 @@ export function textRange(nodes: Text[], starts: number[], a: number, len: numbe
   r.setEnd(n, off + 1);
   return r;
 }
+
+/** The colour that comes out as `c` (r, g, b, a) through a page's invert(1) hue-rotate(180deg), as a web
+ *  devotional is darkened: the filter undoes itself, so it is the filter applied to `c`. */
+export function throughInvert([r, g, b, a]: number[]): string {
+  const [x, y, z] = [255 - r, 255 - g, 255 - b];
+  const k = (v: number) => Math.round(Math.max(0, Math.min(255, v)));
+  return `rgba(${k(-0.574 * x + 1.43 * y + 0.144 * z)}, ${k(0.426 * x + 0.43 * y + 0.144 * z)}, ${k(0.426 * x + 1.43 * y - 0.856 * z)}, ${a})`;
+}

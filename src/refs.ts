@@ -4,7 +4,7 @@
 // Bible references found in ordinary text, for links (md.ts) and for saying them aloud (spoken.ts).
 // Its own file so the phone app (mobile/) can use it without the desktop app's state.
 
-import { book, findBook, Ref } from "./bible";
+import { book, findBook, type Ref } from "./bible.ts";
 
 // "John 3:16", "1 John 4:9-10", "Joh 3:16", "Num 21:8–9", "Ps 23:1"; as spoken, "1 John 5, verse 4"
 // and "Job 19, verses 25 to 27", "Genesis chapter 3:1 - 5"; a whole chapter, "Hebrews 11"; and a

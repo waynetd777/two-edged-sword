@@ -23,7 +23,7 @@ import { SCREEN_KEYS, Sidebar } from "./Shell";
 import { PrayerScreen } from "./PrayerScreen";
 import { NoVoiceHost, PlayerProvider, usePlayer } from "./speech";
 import { runScene } from "./scene";
-import { AppProvider, useApp } from "./state";
+import { AppProvider, READ_SIZE, useApp } from "./state";
 import { useKeepAwake } from "./awake";
 import { playingOurs, useMusicState, useOurSongs } from "./music";
 import { listen } from "@tauri-apps/api/event";
@@ -164,7 +164,7 @@ function Screens() {
         e.preventDefault();
       } else if (e.key === "=" || e.key === "+" || e.key === "-") {
         const size = app.settings.readSize + (e.key === "-" ? -1 : 1);
-        if (size >= 14 && size <= 28) app.set({ readSize: size });
+        if (size >= READ_SIZE.min && size <= READ_SIZE.max) app.set({ readSize: size });
         e.preventDefault();
       } else if (e.key === "\\") {
         app.set({ studyPane: !app.settings.studyPane });

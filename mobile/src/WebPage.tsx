@@ -8,6 +8,7 @@
 // aloud from there, the word being read marked as in the reader. A site that won't be shown inside the
 // app opens in a full-screen view of its own (the tes-native plugin's open_web) instead.
 
+import { throughInvert } from "../../src/dom";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
@@ -69,12 +70,6 @@ function rgba(v: string): number[] {
   const c = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number);
   el.remove();
   return [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1];
-}
-/** The colour that comes out as `c` through the page's invert(1) hue-rotate(180deg) (as the desktop's). */
-function throughInvert([r, g, b, a]: number[]): string {
-  const [x, y, z] = [255 - r, 255 - g, 255 - b];
-  const k = (v: number) => Math.round(Math.max(0, Math.min(255, v)));
-  return `rgba(${k(-0.574 * x + 1.43 * y + 0.144 * z)}, ${k(0.426 * x + 0.43 * y + 0.144 * z)}, ${k(0.426 * x + 1.43 * y - 0.856 * z)}, ${a})`;
 }
 /** The reader's colours for the word and paragraph being read, for frame.js to use in the page. */
 function readingColors(invert: boolean, dark: boolean) {

@@ -6,6 +6,8 @@
 // follows the date, while the Psalm and the other chapter move on each time a day is read.
 
 import { book, BOOKS, isApocrypha, psalmLabel, Ref } from "./bible";
+import type { HlColor } from "./marks";
+import { uid } from "./entries";
 
 /** One passage: whole chapters (c..c2), or a verse range when v is set. */
 export interface Part {
@@ -120,6 +122,50 @@ export type PlanStep = { id: string } &
     | { kind: "still"; minutes: number }
   );
 export type StepKind = PlanStep["kind"];
+
+/** Each kind of Quiet time step as every app names it: its name, what it's for, and its colour (one of
+ *  the highlight colours, under its icon). Each app draws its own icon. */
+export const STEP_KINDS: Record<StepKind, { name: string; blurb: string; colour: HlColor }> = {
+  prayer: { name: "Prayer", blurb: "Pray through your prayer list", colour: "purple" },
+  worship: { name: "Worship", blurb: "Songs chosen for today's reading", colour: "red" },
+  reading: { name: "Reading", blurb: "From your plan: all of today's, or one part", colour: "blue" },
+  devotional: { name: "Devotional", blurb: "From your library or online", colour: "green" },
+  closing: { name: "Closing verse", blurb: "A verse that gathers up the day", colour: "yellow" },
+  passage: { name: "Favourite passage", blurb: "The same passage every day", colour: "orange" },
+  still: { name: "Be still", blurb: "A quiet pause, with a bell at the end", colour: "teal" },
+};
+
+/** What a step's name and note need from the app: a devotional's name, today's reading's parts. */
+export interface StepNames {
+  devotional: (id: string) => string;
+  /** Today's reading's parts, as labelled ("Psalm 23"). */
+  parts: string[];
+}
+
+/** A step's name in the list. */
+export function stepName(x: PlanStep, n: StepNames): string {
+  if (x.kind === "reading") return x.part === undefined ? "Today's reading" : (n.parts[x.part] ?? `Reading ${x.part + 1}`);
+  if (x.kind === "devotional") return n.devotional(x.devotional);
+  if (x.kind === "worship" && x.style === "praise") return "Praise";
+  return STEP_KINDS[x.kind].name;
+}
+
+/** The line under a step's name, for the steps it's the same for everywhere ("" for the others, which
+ *  each app says for itself: where they play, which day's devotional). */
+export function stepNote(x: PlanStep, n: StepNames & { points: number }): string {
+  switch (x.kind) {
+    case "prayer":
+      return n.points ? `Pray through ${n.points} ${n.points === 1 ? "point" : "points"}` : "Your prayer list is empty";
+    case "reading":
+      return x.part === undefined ? n.parts.join(" · ") || "Today's chapters" : `Today's reading ${x.part + 1}`;
+    case "passage":
+      return psalmLabel(partLabel(x.passage));
+    case "still":
+      return `${x.minutes} ${x.minutes === 1 ? "minute" : "minutes"} of quiet`;
+    default:
+      return "";
+  }
+}
 
 /** A new step's id. */
 export const stepId = () => `st${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -629,3 +675,105 @@ export function todayReading(app: { plans: Plan[] }): Today | null {
 export function todayIfOngoing(p: Plan | undefined): Today | null {
   return p && !(p.kind === "sequence" && firstUndone(p) < 0) ? todayFor(p) : null;
 }
+
+// Starting a plan, the same on every device: the plans to choose from, and a new one built from a
+// choice. Each app loads a Bible's chapter sizes and Meyer's passages its own way, and says how.
+
+export type PlanChoice = "ppo" | "year" | "nt90" | "gospels" | "meyer";
+
+/** The plans to start from, in the order they're offered. Meyer's needs his notes in the library. */
+export const PLAN_CHOICES: { id: PlanChoice; name: string; meta: string; group: string }[] = [
+  {
+    id: "ppo",
+    name: "Psalm, Proverb and one more",
+    meta: "3 chapters a day · Proverbs by the date · the rest in order, round and round",
+    group: "Through the Bible",
+  },
+  { id: "year", name: "The whole Bible in a year", meta: "365 days of similar length", group: "Through the Bible" },
+  { id: "nt90", name: "New Testament in 90 days", meta: "90 days of similar length", group: "Through the Bible" },
+  { id: "gospels", name: "The Gospels, a chapter a day", meta: "89 days", group: "Through the Bible" },
+  {
+    id: "meyer",
+    name: "F. B. Meyer, Through the Bible Day by Day",
+    meta: "a passage a day, each with his note",
+    group: "From your library",
+  },
+];
+
+/** How a new plan is set up; what's left out is as the desktop's picker starts. */
+export interface PlanSetup {
+  bible: string;
+  /** Its first day, "2026-01-01" (today when left out). */
+  start?: string;
+  weekdaysOnly?: boolean;
+  /** Psalm, Proverb and one more: the psalm to start at, and the "one more" (book and chapter). */
+  psalm?: number;
+  other?: [number, number];
+  otherFrom?: PpoPlan["otherFrom"];
+  shortMonths?: PpoPlan["shortMonths"];
+}
+
+/** A new plan from a choice, active, with a new id. */
+export async function buildPlan(
+  choice: PlanChoice,
+  o: PlanSetup,
+  load: { sizes: (bible: string) => Promise<Sizes>; meyer: () => Promise<[number, number, number, number, number][]> },
+): Promise<Plan> {
+  const id = uid();
+  const start = o.start ?? ymd(today());
+  if (choice === "ppo")
+    return {
+      id,
+      kind: "ppo",
+      name: "Psalm, Proverb and one more",
+      start,
+      bible: o.bible,
+      nextPsalm: o.psalm ?? 1,
+      nextOther: o.other ?? [1, 1],
+      otherFrom: o.otherFrom ?? "all",
+      shortMonths: o.shortMonths ?? "last",
+      doneDates: [],
+      active: true,
+    };
+  const base = {
+    id,
+    kind: "sequence" as const,
+    start,
+    bible: o.bible,
+    weekdaysOnly: !!o.weekdaysOnly,
+    done: [],
+    skipped: [],
+    shift: 0,
+    active: true,
+  };
+  if (choice === "meyer") {
+    const ranges = await load.meyer();
+    return {
+      ...base,
+      name: "Through the Bible Day by Day",
+      noteModule: "meyer",
+      days: ranges.map(([b, cb, vb, ce, ve]) => [{ b, c: cb, v: vb, c2: ce, v2: ve }]),
+    };
+  }
+  const s = await load.sizes(o.bible);
+  if (choice === "year") return { ...base, name: "The whole Bible in a year", days: balanced(s, 365) };
+  if (choice === "nt90")
+    return {
+      ...base,
+      name: "New Testament in 90 days",
+      days: balanced(
+        chaptersOf(
+          s,
+          BOOKS.filter((b) => b.n >= 40 && b.n <= 66).map((b) => b.n),
+        ),
+        90,
+      ),
+    };
+  return { ...base, name: "The Gospels, a chapter a day", days: perDay(chaptersOf(s, [40, 41, 42, 43]), 1) };
+}
+
+/** The plans with a new one as the current one: the one before kept paused, or (`keep` false) removed. */
+export const withPlanStarted = (ps: Plan[], p: Plan, keep = true): Plan[] => [
+  ...ps.filter((x) => keep || !x.active).map((x) => ({ ...x, active: false })),
+  { ...p, active: true },
+];

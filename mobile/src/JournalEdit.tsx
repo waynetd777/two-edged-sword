@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { fmtRef, parseRef, Ref } from "../../src/bible";
 import { mdToHtml } from "../../src/md";
 import { Icon } from "./icons";
-import { Entry, entriesOn, journal, newId, nowLocal, useJournal, useJournalError } from "./journal";
+import { Entry, entriesOn, journal, nowLocal, useJournal, useJournalError } from "./journal";
+import { entryMatches, newEntry as blankEntry, toKeep, withLink } from "../../src/entries";
 
 // ---------- which entry is open: one editor for the whole app (App.tsx) ----------
 
@@ -105,16 +106,7 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
   const [entry, setEntry] = useState<Entry>(() => {
     const was = id ? journal.find(id) : undefined;
     if (was) return was;
-    const now = nowLocal();
-    return {
-      id: newId(),
-      title: start?.title ?? "",
-      created: now,
-      updated: now,
-      verses: start?.verses ?? [],
-      tags: [],
-      body: start?.body ?? "",
-    };
+    return blankEntry(start);
   });
   const isNew = useRef(!id || !journal.find(id));
   // An entry opens to read, formatted as the desktop shows it; a new one opens to write.
@@ -133,8 +125,9 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
   const keep = () => {
     window.clearTimeout(timer.current);
     if (!dirty.current) return;
-    const e = latest.current;
-    if (isNew.current && !e.title.trim() && !e.body.trim()) return;
+    // Saved as the desktop saves it (entries.ts): not while nothing is written, "Untitled" with no title.
+    const e = toKeep(latest.current);
+    if (!e) return;
     isNew.current = false;
     dirty.current = false;
     journal.save(e);
@@ -175,7 +168,7 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
       return;
     }
     const v = fmtRef(r);
-    if (!entry.verses.includes(v)) change({ verses: [...entry.verses, v] });
+    if (!entry.verses.includes(v)) change({ verses: withLink(entry.verses, v) });
     setAdding("");
     setAddErr(false);
   };
@@ -380,8 +373,8 @@ export function JournalList() {
   // The journal couldn't be read (set aside) or saved: said over the list too, not only in an entry.
   const journalError = useJournalError();
   const [q, setQ] = useState("");
-  const f = q.trim().toLowerCase();
-  const shown = f ? all.filter((e) => [e.title, e.body, ...e.verses, ...e.tags].some((x) => x.toLowerCase().includes(f))) : all;
+  // Searched as the desktop searches (entries.ts): the title, #tags, links and the text without its Markdown.
+  const shown = useMemo(() => (q.trim() ? all.filter((e) => entryMatches(e, q)) : all), [all, q]);
   return (
     <>
       {journalError && (

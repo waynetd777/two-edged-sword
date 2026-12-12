@@ -21,8 +21,11 @@ import {
   planSteps,
   psalmLabel,
   refPart,
+  STEP_KINDS,
   stepId,
   StepKind,
+  stepName,
+  stepNote,
   today,
   todayFor,
   withSteps,
@@ -33,17 +36,24 @@ import { usePrayer } from "./prayerStore";
 import { useOnline, webStore } from "./webStore";
 import { ANDROID, IOS, MUSIC_APP } from "./worshipStore";
 
-/** The verse highlight colours, as the highlight picker shows them. */
-const DOT = HL_DOT;
-const KINDS: Record<StepKind, { name: string; icon: IconName; blurb: string; colour: string; mac?: true }> = {
-  prayer: { name: "Prayer", icon: "prayer", blurb: "Pray through your prayer list", colour: DOT.purple },
-  worship: { name: "Worship", icon: "music", blurb: "Songs for today's reading", colour: DOT.red, mac: true },
-  reading: { name: "Reading", icon: "book", blurb: "From your plan: all of today's, or one part", colour: DOT.blue },
-  devotional: { name: "Devotional", icon: "paragraph", blurb: "From your library or online", colour: DOT.green },
-  closing: { name: "Closing verse", icon: "quote", blurb: "A verse that gathers up the day", colour: DOT.yellow, mac: true },
-  passage: { name: "Favourite passage", icon: "star", blurb: "The same passage every day", colour: DOT.orange },
-  still: { name: "Be still", icon: "clock", blurb: "A quiet pause, with a bell at the end", colour: DOT.teal },
+/** Each kind of step: its name, what it's for and colour as the desktop has them (plans.ts STEP_KINDS),
+ *  with the phone's icon for it, and whether it plays on the Mac. */
+const ICONS: Record<StepKind, IconName> = {
+  prayer: "prayer",
+  worship: "music",
+  reading: "book",
+  devotional: "paragraph",
+  closing: "quote",
+  passage: "star",
+  still: "clock",
 };
+const ON_MAC: StepKind[] = ["worship", "closing"];
+const KINDS = Object.fromEntries(
+  (Object.keys(STEP_KINDS) as StepKind[]).map((k) => [
+    k,
+    { ...STEP_KINDS[k], icon: ICONS[k], colour: HL_DOT[STEP_KINDS[k].colour], mac: ON_MAC.includes(k) },
+  ]),
+) as Record<StepKind, { name: string; blurb: string; icon: IconName; colour: string; mac: boolean }>;
 const ADDABLE: StepKind[] = ["prayer", "reading", "devotional", "passage", "still"];
 
 const StepIcon = ({ kind }: { kind: StepKind }) => (
@@ -67,26 +77,15 @@ export function StepsList({ plan, modules }: { plan: Plan; modules: Module[] }) 
   };
   const points = prayingNow(prayer).length;
   const devName = (id: string) => online.find((o) => o.id === id)?.title ?? modules.find((m) => m.id === id)?.title ?? "Devotional";
-  const name = (x: PlanStep) =>
-    x.kind === "reading"
-      ? x.part === undefined
-        ? "Today's reading"
-        : (parts[x.part] ?? `Reading ${x.part + 1}`)
-      : x.kind === "devotional"
-        ? devName(x.devotional)
-        : x.kind === "worship" && x.style === "praise"
-          ? "Praise"
-          : KINDS[x.kind].name;
+  // Named, and noted where it's the same, as the desktop does (plans.ts).
+  const names = { devotional: devName, parts };
+  const name = (x: PlanStep) => stepName(x, names);
   const note = (x: PlanStep) => {
     if (x.kind === "worship" && (IOS || ANDROID)) return `Chosen on your Mac, played in ${MUSIC_APP}`;
     if (x.kind === "closing") return "Chosen on your Mac";
     if (KINDS[x.kind].mac) return "Plays on your Mac";
-    if (x.kind === "prayer") return points ? `Pray through ${points} ${points === 1 ? "point" : "points"}` : "Your prayer list is empty";
-    if (x.kind === "reading") return x.part === undefined ? parts.join(" · ") : `Today's reading ${x.part + 1}`;
     if (x.kind === "devotional") return online.some((o) => o.id === x.devotional) ? "Online" : "From your library";
-    if (x.kind === "passage") return psalmLabel(partLabel(x.passage));
-    if (x.kind === "still") return `${x.minutes} ${x.minutes === 1 ? "minute" : "minutes"} of quiet`;
-    return "";
+    return stepNote(x, { ...names, points });
   };
   const move = (id: string, to: number) => {
     const xs = [...planSteps(plansStore.get().find((p) => p.id === plan.id) ?? plan)];

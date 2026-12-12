@@ -79,8 +79,8 @@ Open it from **☰ › Word Study**, or **Study this word** on a tapped word. Ty
 
 - **Write on a verse**: tap the note button under the text. With no entries on the verse it opens a new one; otherwise it lists them, with **New entry**.
 - **Verses with entries** have a note mark beside the verse number.
-- **An entry**: a title, its verses and the text. Tap a verse to go there, ✕ to take it off, or type one in **Add a verse**. It saves as you type; **Done** closes it.
-- **All entries**: ☰ › Journal, newest first, with a search box.
+- **An entry**: a title, its verses and the text. Tap a verse to go there, ✕ to take it off, or type one in **Add a verse**. It saves as you type, once it has a title or some text (with no title, it's called "Untitled"); **Done** closes it.
+- **All entries**: ☰ › Journal, newest first, with a search box. It finds words in the title or text, tags (type `#` and the tag) and verses, as on the computer.
 - **Formatting**: the text is Markdown, as on the computer: `**bold**`, `*italic*`, `- a list`.
 - **Sync**: entries go to the journal on your computer. One changed in both places is kept twice, the phone's titled "(from iPhone)".
 
@@ -101,7 +101,7 @@ Open it from **☰ › Word Study**, or **Study this word** on a tapped word. Ty
 - It needs Apple Music installed and signed in, with a subscription. The first time, tap **Turn on notification access…** and turn on Two-edged Sword in the list Android shows. It uses this only to start and follow the songs; it doesn't read your notifications.
 - **Closing verse** opens the passage your Mac chose to close the day, with a card saying how it sums up the readings. With Listen, it's read aloud after a short countdown; tap **Read now** to start at once. It stays open until **Finish**.
 <!-- /android -->
-- Under them it lists your plans, and starts a new one.
+- Under them it lists your plans, and starts a new one. A new plan starts today; Psalm, Proverb and one more starts at Psalm 1 and Genesis 1, as on the computer.
 <!-- android -->
 - The screen stays on in Read and through Quiet time, until ten minutes pass without a touch.
 <!-- /android -->

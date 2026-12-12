@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, Coverage, TopicHit } from "./api";
 import { fmtRef, Ref } from "./bible";
-import { headwords, plainText, renderHtml } from "./esword";
+import { guessStrongs, headwords, plainText, renderHtml } from "./esword";
 import { Lex, loadLex } from "./lexicon";
 import { Icon } from "./icons";
 import { WordPick } from "./Read";
@@ -78,22 +78,10 @@ export function WordLookup({
     let dead = false;
     setGuess([]);
     if (pick.token.strongs.length || !app.strongsBible || word.length < 3) return;
-    (async () => {
-      for (const h of headwords(word)) {
-        const ns = await api.strongsForWord(app.strongsBible!, h).catch(() => []);
-        if (ns.length) {
-          if (!dead)
-            setGuess(
-              ns
-                .slice()
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 2)
-                .map((n) => n.num),
-            );
-          return;
-        }
-      }
-    })();
+    // Guessed as the phone guesses (esword.tsx).
+    guessStrongs(word, (h) => api.strongsForWord(app.strongsBible!, h)).then((g) => {
+      if (!dead && g.length) setGuess(g);
+    });
     return () => {
       dead = true;
     };

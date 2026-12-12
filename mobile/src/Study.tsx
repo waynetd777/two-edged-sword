@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { isXref } from "../../src/study";
 import { ReactNode, TouchEvent, useEffect, useRef, useState } from "react";
 import { fmtRef, Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
@@ -13,11 +14,7 @@ import { DictionaryPanel } from "./Dictionary";
 import { Picker } from "./Picker";
 import type { Module } from "./api";
 
-/** Cross-references are commentary modules (the Treasury, OpenBible's), found as the desktop finds
- *  them (state.tsx xrefs); they have their own tab rather than being among the commentaries. */
-// Not "treasury" alone: Spurgeon's Treasury of David is a commentary.
-const isXref = (c: { id: string; title: string }) =>
-  c.id === "tsk" || c.id === "openbible_xref" || /treasury of scripture|cross-ref/i.test(c.title);
+// Cross-references (study.ts isXref) have their own tab rather than being among the commentaries.
 
 type Tab = "commentary" | "xrefs" | "dict" | "maps";
 

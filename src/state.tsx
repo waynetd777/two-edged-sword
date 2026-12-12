@@ -56,10 +56,11 @@ import { EMPTY_PRAYER, isPrayerKey, PrayerList, readPrayer } from "./prayer";
 import { api, JournalEntry, LibraryInfo, ModuleInfo } from "./api";
 import { claudeAlias } from "./assistant";
 import { Ref } from "./bible";
-import { Plan, WebDevotional, ymd } from "./plans";
+import { Plan, WebDevotional } from "./plans";
 import { forgetSizes } from "./sizes";
 import type { StudyTab } from "./StudyPane";
 import { HL_COLOURS, toggled, withHighlights, type HlColor } from "./marks";
+import { isXref } from "./study";
 
 export type Theme = "auto" | "light" | "dark";
 /** A model id; which CLI answers follows from it (see assistant.ts). */
@@ -151,15 +152,15 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
   theme: "auto",
-  readSize: 19,
-  readFont: "atkinson",
+  readSize: READ_START.size,
+  readFont: READ_START.font,
   studyTab: "commentary",
   docTab: "ask",
   studyCommentary: null,
   studyDict: null,
   dictModule: null,
   studyFollow: true,
-  redLetters: true,
+  redLetters: READ_START.red,
   kjvGlosses: true,
   readEsword: true,
   eswordCopies: [],
@@ -201,7 +202,7 @@ const DEFAULTS: Settings = {
   reminderTime: "06:30",
   whenBehind: "ask",
   studyPane: true,
-  copyNumbers: true,
+  copyNumbers: READ_START.copyNumbers,
   webDevotionals: [],
   webInvert: {},
   webZoom: {},
@@ -209,13 +210,9 @@ const DEFAULTS: Settings = {
 
 /** Faces for Scripture, commentary and notes. Greek and Hebrew stay in --display. */
 // In the order Settings lists them, the default first, as the phone app does.
-export const READ_FONTS = {
-  atkinson: { label: "Atkinson", stack: '"Atkinson Hyperlegible Next Variable", -apple-system, sans-serif' },
-  literata: { label: "Literata", stack: '"Literata Variable", Georgia, serif' },
-  source: { label: "Source Serif", stack: '"Source Serif 4 Variable", "Source Serif 4", Georgia, serif' },
-  inter: { label: "Inter", stack: '"Inter Variable", -apple-system, sans-serif' },
-};
-export type ReadFont = keyof typeof READ_FONTS;
+// The reading fonts, size and where they start are the phone's too (reading.ts).
+export { READ_FONTS, READ_SIZE, type ReadFont } from "./reading";
+import { READ_FONTS, READ_START, type ReadFont } from "./reading";
 
 /** A bookmarked passage, or (with `doc`) a paragraph of a reference book or devotional; `ref` is
  *  then unused ({ book: 0, chapter: 0 }). */
@@ -665,12 +662,9 @@ function useStored<T>(name: string, initial: T): [T, (f: (v: T) => T) => void, b
   return [v, update, loaded, failed];
 }
 
-export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-export const nowLocal = () => {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${ymd(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+// Ids and entry times are made as the phone makes them (entries.ts).
+export { nowLocal, uid } from "./entries";
+import { uid } from "./entries";
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [lib, setLib] = useState<LibraryInfo | null>(null);
@@ -849,8 +843,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const strongsBible = find("bible", ["kjv+"], (m) => m.strongs);
   const lexicon = find("lexicon", ["strong"], (m) => /strong/i.test(m.title));
   const concordance = find("lexicon", ["kjc"], (m) => /concordance/i.test(m.title));
-  const tsk = find("commentary", ["tsk"], (m) => /treasury/i.test(m.title));
-  const openbible = find("commentary", ["openbible_xref"], (m) => /cross-ref/i.test(m.title));
+  // Cross-references as the phone finds them (study.ts): not Spurgeon's Treasury of David, a commentary.
+  const tsk = find("commentary", ["tsk"], (m) => isXref(m) && /treasury/i.test(m.title));
+  const openbible = find("commentary", ["openbible_xref"], (m) => isXref(m) && /cross-ref/i.test(m.title));
   const xrefs = useMemo(() => [tsk, openbible].filter((x): x is string => !!x), [tsk, openbible]);
 
   // Fall back to the first Bible if the saved one is gone.

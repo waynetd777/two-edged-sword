@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { READ_FONTS, READ_SIZE, READ_START, type ReadFont } from "../../src/reading";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
 import { player, sample, usePlayer, Voice, voices } from "./player";
@@ -10,22 +11,17 @@ import { SyncSettings } from "./SyncSettings";
 
 export interface Prefs {
   theme: "system" | "light" | "dark";
-  font: "atkinson" | "literata" | "source" | "inter";
+  font: ReadFont;
   size: number;
   red: boolean;
   /** Verses copied with their numbers, as the desktop's # beside Copy (settings.copyNumbers). */
   copyNumbers: boolean;
 }
 
-/** The reading fonts, as the desktop offers them (state.tsx READ_FONTS); Atkinson is the default. */
-export const FONTS: Record<Prefs["font"], { label: string; stack: string }> = {
-  atkinson: { label: "Atkinson", stack: '"Atkinson Hyperlegible Next Variable", -apple-system, sans-serif' },
-  literata: { label: "Literata", stack: '"Literata Variable", Georgia, serif' },
-  source: { label: "Source Serif", stack: '"Source Serif 4 Variable", Georgia, serif' },
-  inter: { label: "Inter", stack: '"Inter Variable", -apple-system, sans-serif' },
-};
+/** The reading fonts, the text size's limits and where they start are the desktop's (reading.ts). */
+export const FONTS = READ_FONTS;
 
-const DEFAULTS: Prefs = { theme: "system", font: "atkinson", size: 19, red: true, copyNumbers: true };
+const DEFAULTS: Prefs = { theme: "system", ...READ_START };
 
 /** Settings as saved, each one checked: a font this version doesn't have (or anything else unknown) is
  *  the default, rather than a blank screen at launch. */
@@ -34,7 +30,7 @@ function checked(p: Partial<Prefs> | null): Prefs {
   return {
     theme: q.theme === "light" || q.theme === "dark" || q.theme === "system" ? q.theme : DEFAULTS.theme,
     font: typeof q.font === "string" && Object.prototype.hasOwnProperty.call(FONTS, q.font) ? (q.font as Prefs["font"]) : DEFAULTS.font,
-    size: typeof q.size === "number" && Number.isFinite(q.size) ? Math.min(28, Math.max(15, q.size)) : DEFAULTS.size,
+    size: typeof q.size === "number" && Number.isFinite(q.size) ? Math.min(READ_SIZE.max, Math.max(READ_SIZE.min, q.size)) : DEFAULTS.size,
     red: typeof q.red === "boolean" ? q.red : DEFAULTS.red,
     copyNumbers: typeof q.copyNumbers === "boolean" ? q.copyNumbers : DEFAULTS.copyNumbers,
   };
@@ -138,8 +134,8 @@ export function Settings({ modules }: { modules: Module[] }) {
             </span>
             <input
               type="range"
-              min={15}
-              max={28}
+              min={READ_SIZE.min}
+              max={READ_SIZE.max}
               step={1}
               value={p.size}
               aria-label="Reading text size"

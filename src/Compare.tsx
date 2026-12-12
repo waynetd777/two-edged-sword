@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { compareForm, diffWords } from "./study";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Verse } from "./api";
 import { AskPanel, useAskOpener, withheld } from "./Ask";
@@ -14,31 +15,6 @@ import { useApp } from "./state";
 import { ApoPill, bibleSizes, Popover, RefPicker, scrollToThird, SearchList, SideNav, Switch } from "./ui";
 import { WordLookup } from "./WordLookup";
 import { useAssistant } from "./assistant";
-
-const norm = (s: string) => s.toLowerCase().replace(/[’']/g, "'");
-
-/** Indices of the words in b that are not part of the longest common run with a. */
-function diffWords(a: string[], b: string[]): Set<number> {
-  const n = a.length,
-    m = b.length;
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--)
-    for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const keep = new Set<number>();
-  let i = 0,
-    j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
-      keep.add(j);
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
-    else j++;
-  }
-  const out = new Set<number>();
-  for (let k = 0; k < m; k++) if (!keep.has(k)) out.add(k);
-  return out;
-}
 
 /** A verse in one column; drawn again only when its props change (not for every word read aloud elsewhere). */
 const Marked = memo(function Marked({
@@ -196,7 +172,8 @@ export function CompareScreen({ openPalette }: { openPalette: () => void }) {
   // Each column's differences, verse by verse: from the first column, and the first's from the second.
   const colKey = cols.join(",");
   const diffs = useMemo(() => {
-    const words = (c: string | undefined, v: number) => (c ? (toks[c]?.get(v) ?? []).filter((t) => t.word).map((t) => norm(t.text)) : []);
+    const words = (c: string | undefined, v: number) =>
+      c ? (toks[c]?.get(v) ?? []).filter((t) => t.word).map((t) => compareForm(t.text)) : [];
     const m = new Map<string, Set<number>>();
     if (!diff) return m;
     for (const v of verseNums) {

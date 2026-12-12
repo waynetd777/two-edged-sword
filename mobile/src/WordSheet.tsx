@@ -4,7 +4,7 @@
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fmtRef } from "../../src/bible";
-import { headwords, lexiconParts, renderHtml, Token } from "../../src/esword";
+import { guessStrongs, headwords, lexiconParts, renderHtml, Token } from "../../src/esword";
 import { api, Article, TopicHit } from "./api";
 import { wordAtPoint } from "../../src/wordAt";
 import { Icon } from "./icons";
@@ -327,22 +327,9 @@ function TextWordSheet({
   useEffect(() => {
     let live = true;
     (async () => {
-      if (strongsBible && word.length >= 3)
-        for (const h of headwords(word)) {
-          const ns = await api.strongsForWord(strongsBible, h).catch(() => []);
-          if (ns.length) {
-            if (live)
-              setGuess(
-                ns
-                  .slice()
-                  .sort((a, b) => b.count - a.count)
-                  .slice(0, 2)
-                  .map((n) => n.num),
-              );
-            break;
-          }
-        }
-      if (live) setGuess((g) => g ?? []);
+      // Guessed as the desktop guesses (esword.tsx).
+      const g = strongsBible ? await guessStrongs(word, (h) => api.strongsForWord(strongsBible, h)) : [];
+      if (live) setGuess(g);
       for (const h of headwords(word)) {
         const t = await api.findTopics(h).catch(() => []);
         if (t.length) {

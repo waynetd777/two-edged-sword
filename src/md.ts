@@ -5,10 +5,10 @@
 // journal toolbar can make round-trips: headings (###), bold, italic, quotes, bullet and
 // numbered lists, and paragraphs. Verse references anywhere in the text become links.
 
-import { findRefs } from "./refs";
-import { escHtml as esc } from "./dom";
-import { HL_COLOURS } from "./state";
-export { findRefs } from "./refs";
+import { findRefs } from "./refs.ts";
+import { escHtml as esc } from "./dom.ts";
+import { HL_COLOURS } from "./marks.ts";
+export { findRefs } from "./refs.ts";
 
 /** Escaped text with verse references wrapped in links the page can catch. */
 function linkRefs(text: string): string {

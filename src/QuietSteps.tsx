@@ -18,8 +18,12 @@ import {
   PlanStep,
   planSteps,
   refPart,
+  STEP_KINDS,
   stepId,
   StepKind,
+  stepName,
+  type StepNames,
+  stepNote as sharedNote,
   today,
   todayFor,
   WebDevotional,
@@ -29,19 +33,22 @@ import { prayingNow } from "./prayer";
 import { uid, useApp } from "./state";
 import { InvertButton, inverts } from "./WebPage";
 import { HL_DOT } from "./ReaderTools";
-import type { HlColor } from "./state";
 import { Popover, Seg } from "./ui";
 
-/** Each kind of step: its name, icon (on one of the verse highlight colours), what it's for. */
-export const KINDS: Record<StepKind, { name: string; icon: string; blurb: string; colour: HlColor }> = {
-  prayer: { name: "Prayer", icon: "prayer", blurb: "Pray through your prayer list", colour: "purple" },
-  worship: { name: "Worship", icon: "music", blurb: "Songs chosen for today's reading", colour: "red" },
-  reading: { name: "Reading", icon: "read", blurb: "From your plan: all of today's, or one part", colour: "blue" },
-  devotional: { name: "Devotional", icon: "bible", blurb: "From your library or online", colour: "green" },
-  closing: { name: "Closing verse", icon: "quote", blurb: "A verse that gathers up the day", colour: "yellow" },
-  passage: { name: "Favourite passage", icon: "bookmark", blurb: "The same passage every day", colour: "orange" },
-  still: { name: "Be still", icon: "clock", blurb: "A quiet pause, with a bell at the end", colour: "teal" },
+/** Each kind of step: its name, what it's for and colour as the phone has them (plans.ts STEP_KINDS),
+ *  with the desktop's icon for it. */
+const ICONS: Record<StepKind, string> = {
+  prayer: "prayer",
+  worship: "music",
+  reading: "read",
+  devotional: "bible",
+  closing: "quote",
+  passage: "bookmark",
+  still: "clock",
 };
+export const KINDS = Object.fromEntries(
+  (Object.keys(STEP_KINDS) as StepKind[]).map((k) => [k, { ...STEP_KINDS[k], icon: ICONS[k] }]),
+) as Record<StepKind, (typeof STEP_KINDS)[StepKind] & { icon: string }>;
 const ORDER: StepKind[] = ["prayer", "worship", "reading", "devotional", "closing", "passage", "still"];
 
 /** Ready-made orders to start from. */
@@ -68,34 +75,21 @@ const PRESETS: { name: string; steps: () => PlanStep[] }[] = [
   },
 ];
 
-type Names = { devotional: (id: string) => string; part: (i: number) => string };
-
-/** A step's name in the list. */
-export function stepName(x: PlanStep, n: Names): string {
-  if (x.kind === "reading") return x.part === undefined ? "Today's reading" : n.part(x.part);
-  if (x.kind === "devotional") return n.devotional(x.devotional);
-  if (x.kind === "worship" && x.style === "praise") return "Praise";
-  return KINDS[x.kind].name;
-}
+type Names = StepNames;
 
 /** The line under a step's name. */
-function stepNote(x: PlanStep, n: Names & { all: string; points: number; noReading: boolean }): string {
+function stepNote(x: PlanStep, n: Names & { points: number; noReading: boolean }): string {
   if ((x.kind === "worship" || x.kind === "closing") && n.noReading) return "Needs a Reading step to choose from";
   switch (x.kind) {
-    case "prayer":
-      return n.points ? `Pray through ${n.points} ${n.points === 1 ? "point" : "points"}` : "Your prayer list is empty";
     case "worship":
       return `${x.songs} ${x.style ? `${x.style} ` : ""}${x.songs === 1 ? "song" : "songs"} for today's reading`;
-    case "reading":
-      return x.part === undefined ? n.all : `Today's reading ${x.part + 1}`;
     case "devotional":
       return dayTitle(today());
     case "closing":
       return "Chosen for today's reading";
-    case "passage":
-      return psalmLabel(partLabel(x.passage));
-    case "still":
-      return `${x.minutes} ${x.minutes === 1 ? "minute" : "minutes"} of quiet`;
+    default:
+      // The same on the phone (plans.ts).
+      return sharedNote(x, n);
   }
 }
 
@@ -119,14 +113,13 @@ function minutesOf(x: PlanStep, parts: number): number {
 }
 
 /** The names the steps go by, from the library and today's reading. */
-function useNames(plan: Plan): Names & { parts: string[] } {
+function useNames(plan: Plan): Names {
   const app = useApp();
   const online = onlineDevotionals(app.settings.webDevotionals);
   const parts = todayFor(plan).parts.map((x) => psalmLabel(partLabel(x)));
   return {
     parts,
     devotional: (id) => online.find((o) => o.id === id)?.title ?? app.mod("devotional", id)?.title ?? "Devotional",
-    part: (i) => parts[i] ?? `Reading ${i + 1}`,
   };
 }
 
@@ -153,7 +146,7 @@ export function StepsCard({ plan, update }: { plan: Plan; update: (p: Plan) => v
   const list = useRef<HTMLOListElement>(null);
   const points = prayingNow(app.prayer).length;
   const noReading = !steps.some((x) => x.kind === "reading");
-  const ctx = { ...names, all: names.parts.join(" · ") || "Today's chapters", points, noReading };
+  const ctx = { ...names, points, noReading };
   const total = steps.reduce((n, x) => n + minutesOf(x, names.parts.length), 0);
   const chosen = steps.find((x) => x.id === sel) ?? steps[0];
   // The plan as it is now, for a drag that changes it many times before React has drawn it.

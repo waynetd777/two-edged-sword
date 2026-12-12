@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { mapHint } from "./study";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cover, JUSTIFIED, licenceOf, SOURCE, splitCover } from "./About";
 import { api, Article, Commentary, Coverage, isMapBook, ModuleInfo, Verse } from "./api";
@@ -942,22 +943,6 @@ function NotesTab({ vref, selRef }: { vref: Ref; selRef: Ref | null }) {
       )}
     </div>
   );
-}
-
-/** Which maps suit a book, by the words in their titles. */
-function mapHint(b: number): RegExp {
-  if (b === 1) return /patriarch|near east|ancient/i;
-  if (b >= 2 && b <= 5) return /exodus|egypt|sinai/i;
-  if (b >= 6 && b <= 8) return /canaan|tribal|division/i;
-  if (b >= 9 && b <= 14) return /saul|david|solomon|united|kingdoms of israel|judah|assyrian|old testament/i;
-  if (b >= 15 && b <= 17) return /persian|old testament/i;
-  if (b === 27) return /persian|greek|babylon/i;
-  if (b >= 23 && b <= 39) return /assyrian|babylon|kingdoms of israel|judah|old testament/i;
-  if (b >= 40 && b <= 43) return /jesus|herod|roman rule/i;
-  if (b === 44) return /paul|apostles|early ministry|spread|roman empire/i;
-  if (b >= 45 && b <= 65) return /paul|roman empire|new testament|spread/i;
-  if (b === 66) return /seven churches|roman empire|new testament/i;
-  return /world of the new testament|roman empire|spread/i;
 }
 
 function MapsTab({ bookN }: { bookN: number }) {

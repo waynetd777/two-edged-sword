@@ -12,7 +12,8 @@ import { Icon } from "./icons";
 import { HL_PAINT, htmlToMd, mdPlain, mdToHtml } from "./md";
 import { HighlightsButton, HL_DOT, hlLabel } from "./Read";
 import { SearchField, Topbar } from "./Shell";
-import { HlColor, HlTheme, nowLocal, onFlush, themesOf, uid, useApp } from "./state";
+import { HlColor, HlTheme, nowLocal, onFlush, themesOf, useApp } from "./state";
+import { entryHay, entryMatches, newEntry, toKeep, withLink } from "./entries";
 import { ClearButton, confirmDelete, scrollToThird } from "./ui";
 import { useAssistant } from "./assistant";
 import { docModule, parseDocLabel } from "./docref";
@@ -29,6 +30,7 @@ import { cmdKey, FILES_APP, shortcut } from "./keys";
 
 // Worked out once per entry (the objects are kept until an entry changes): with thousands of
 // entries, doing it on every keystroke made typing slow.
+// An entry's text without its Markdown, for the list's preview, worked out once per entry.
 const plainOf = new WeakMap<JournalEntry, string>();
 const plain = (e: JournalEntry) => {
   let t = plainOf.get(e);
@@ -38,11 +40,12 @@ const plain = (e: JournalEntry) => {
   }
   return t;
 };
+// The words a search looks through, as the phone's search looks (entries.ts), worked out once per entry.
 const hayOf = new WeakMap<JournalEntry, string>();
 const hay = (e: JournalEntry) => {
   let t = hayOf.get(e);
   if (t === undefined) {
-    t = (e.title + " " + e.tags.map((t) => "#" + t).join(" ") + " " + e.verses.join(" ") + " " + plain(e)).toLowerCase();
+    t = entryHay(e);
     hayOf.set(e, t);
   }
   return t;
@@ -136,15 +139,7 @@ export function JournalScreen({
       setSelId(s.openId);
       return;
     }
-    const e: JournalEntry = {
-      id: uid(),
-      title: s.title ?? "",
-      created: nowLocal(),
-      updated: nowLocal(),
-      verses: s.verses ?? [],
-      tags: s.tags ?? [],
-      body: s.body ?? "",
-    };
+    const e: JournalEntry = newEntry(s);
     setDraft(e);
     setSelId(e.id);
   }, [app.journalSeed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -159,8 +154,7 @@ export function JournalScreen({
 
   const entries = useMemo(() => {
     const all = draft && !app.journal.some((e) => e.id === draft.id) ? [draft, ...app.journal] : app.journal;
-    const f = filter.toLowerCase();
-    return all.filter((e) => (!tag || e.tags.includes(tag)) && (!f || hay(e).includes(f)));
+    return all.filter((e) => (!tag || e.tags.includes(tag)) && entryMatches(e, filter, hay));
   }, [app.journal, draft, filter, tag]);
   // How often each tag is used: the filter's tags, most used first (past the first five they wait
   // behind "more"; the chosen one always shows), and the editor's tag suggestions.
@@ -186,8 +180,8 @@ export function JournalScreen({
     const run = async () => {
       window.clearTimeout(saveTimer.current);
       pendingSave.current = null;
-      if (!e.title.trim() && !e.body.trim()) return; // nothing to keep yet
-      const copy = { ...e, title: e.title.trim() || "Untitled" };
+      const copy = toKeep(e);
+      if (!copy) return; // nothing to keep yet
       lastSaved.current = copy;
       const p = app.saveEntry(copy);
       saving.current = p;
@@ -213,7 +207,7 @@ export function JournalScreen({
     if (cur) persist({ ...cur, ...patch, updated: nowLocal() });
   };
   const create = () => {
-    const e: JournalEntry = { id: uid(), title: "", created: nowLocal(), updated: nowLocal(), verses: [], tags: [], body: "" };
+    const e: JournalEntry = newEntry();
     setDraft(e);
     setSelId(e.id);
   };
@@ -481,7 +475,7 @@ function Editor({
   const [tagIdx, setTagIdx] = useState(0);
   const themes = useMemo(() => themesOf(app.settings.hlNames), [app.settings.hlNames]);
   const addTag = (t: string) => {
-    if (!entry.tags.includes(t)) onChange({ tags: [...entry.tags, t] });
+    if (!entry.tags.includes(t)) onChange({ tags: withLink(entry.tags, t) });
   };
   const saved_range = useRef<Range | null>(null);
   useEffect(() => {
@@ -567,7 +561,7 @@ function Editor({
     }
     document.execCommand("insertHTML", false, html);
     const now = latest.current.entry;
-    if (!now.verses.includes(fmtRef(r))) putBody(htmlToMd(ed.current), { verses: [...now.verses, fmtRef(r)] });
+    if (!now.verses.includes(fmtRef(r))) putBody(htmlToMd(ed.current), { verses: withLink(now.verses, fmtRef(r)) });
     else sync();
     return true;
   };
@@ -887,7 +881,7 @@ function Editor({
             const r = parseRef(t);
             if (!r) return false;
             const s = fmtRef(r);
-            if (!entry.verses.includes(s)) onChange({ verses: [...entry.verses, s] });
+            if (!entry.verses.includes(s)) onChange({ verses: withLink(entry.verses, s) });
             setLinkAt(null);
             return true;
           }}

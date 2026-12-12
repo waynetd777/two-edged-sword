@@ -7,6 +7,7 @@
 // plan's devotionals list) turns that off for that site. Open in window shows it in a window of its
 // own instead.
 
+import { throughInvert } from "./dom";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { isDark } from "./dom";
@@ -39,14 +40,6 @@ function rgba(v: string): number[] {
   const c = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number);
   el.remove();
   return [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1];
-}
-
-/** The colour that comes out as `c` through the page's invert(1) hue-rotate(180deg): the filter
- *  undoes itself, so it is the filter applied to `c`. */
-function throughInvert([r, g, b, a]: number[]): string {
-  const [x, y, z] = [255 - r, 255 - g, 255 - b];
-  const k = (v: number) => Math.round(Math.max(0, Math.min(255, v)));
-  return `rgba(${k(-0.574 * x + 1.43 * y + 0.144 * z)}, ${k(0.426 * x + 0.43 * y + 0.144 * z)}, ${k(0.426 * x + 1.43 * y - 0.856 * z)}, ${a})`;
 }
 
 /** The reader's colours for the word and paragraph being read, for frame.js to use in the page. */

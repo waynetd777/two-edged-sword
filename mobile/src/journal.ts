@@ -55,14 +55,8 @@ const write = () => {
   writeTimer = window.setTimeout(() => void writeNow().catch(() => {}), 300);
 };
 
-/** Local time as the desktop writes it, "2026-09-23T07:02". */
-export const nowLocal = () => {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-/** An id as the desktop makes them (state.tsx uid). */
-export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// Ids, times, new entries and what's saved, as the desktop makes them (src/entries.ts).
+export { nowLocal, uid as newId } from "../../src/entries";
 
 /** The entries read, without any that aren't entries (a damaged or hand-edited file). */
 function entriesOf(es: unknown[]): Entry[] {
