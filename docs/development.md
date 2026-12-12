@@ -564,6 +564,7 @@ reference, and images inline as `data:` URLs.
 | `src/` | The screens (`Read.tsx`, `Compare.tsx`, `WordStudy.tsx`, `QuietTime.tsx`, `Journal.tsx`…), shared state (`state.tsx`), the Rust calls (`api.ts`), e-Sword markup rendering (`esword.tsx`) |
 | `src/dom.ts`, `src/sizes.ts`, `src/readingDay.ts` | HTML escaping, dark mode and text highlights; each Bible's chapter sizes (cleared on rescan); the reading day, which turns at 4am |
 | `src/ReaderTools.tsx`, `src/ReadingColumn.tsx` | Pieces shared by Read, the book reader, Lyrics, the web devotional and Journal: highlight dots, copy, focus-mode hints and the top bar |
+| `src/passage.ts`, `src/PassageToolbar.tsx` | The actions on verses or a book's paragraphs chosen (highlight, bookmark, note, compare, listen, ask, copy), shared by the desktop and the phone app: their labels, highlight keys, bookmarks, notes and copied text (`tools/passage_test.ts`). Each app answers for every action in an `ActionsFor` record, null where it leaves one out; the desktop draws them with `PassageToolbar`. CLAUDE.md › Four places |
 | `src/lexicon.ts` | Cached lexicon and concordance lookups for Word Study and the word popover |
 | `src/speech.tsx` | Reading aloud: word highlighting, sleep timer |
 | `src/awake.ts`, `keep_awake` in `lib.rs` | Keeping the screen awake (with `caffeinate`) while reading aloud, while songs we put on play in Music (`playingOurs` in `music.ts`, watched from `App.tsx`), or while Read or Compare is in front, or Quiet time is open, and used in the last 10 minutes (closing the window ends it) |

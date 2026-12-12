@@ -13,6 +13,8 @@ export interface Prefs {
   font: "atkinson" | "literata" | "source" | "inter";
   size: number;
   red: boolean;
+  /** Verses copied with their numbers, as the desktop's # beside Copy (settings.copyNumbers). */
+  copyNumbers: boolean;
 }
 
 /** The reading fonts, as the desktop offers them (state.tsx READ_FONTS); Atkinson is the default. */
@@ -23,7 +25,7 @@ export const FONTS: Record<Prefs["font"], { label: string; stack: string }> = {
   inter: { label: "Inter", stack: '"Inter Variable", -apple-system, sans-serif' },
 };
 
-const DEFAULTS: Prefs = { theme: "system", font: "atkinson", size: 19, red: true };
+const DEFAULTS: Prefs = { theme: "system", font: "atkinson", size: 19, red: true, copyNumbers: true };
 
 /** Settings as saved, each one checked: a font this version doesn't have (or anything else unknown) is
  *  the default, rather than a blank screen at launch. */
@@ -34,6 +36,7 @@ function checked(p: Partial<Prefs> | null): Prefs {
     font: typeof q.font === "string" && Object.prototype.hasOwnProperty.call(FONTS, q.font) ? (q.font as Prefs["font"]) : DEFAULTS.font,
     size: typeof q.size === "number" && Number.isFinite(q.size) ? Math.min(28, Math.max(15, q.size)) : DEFAULTS.size,
     red: typeof q.red === "boolean" ? q.red : DEFAULTS.red,
+    copyNumbers: typeof q.copyNumbers === "boolean" ? q.copyNumbers : DEFAULTS.copyNumbers,
   };
 }
 
@@ -50,6 +53,9 @@ export function applyPrefs(given = prefs) {
   root.style.setProperty("--read-size", `${p.size}px`);
   root.classList.toggle("no-red", !p.red);
 }
+
+/** The settings now, outside React. */
+export const prefsNow = () => prefs;
 
 export function setPrefs(patch: Partial<Prefs>) {
   prefs = checked({ ...prefs, ...patch });
@@ -149,6 +155,11 @@ export function Settings({ modules }: { modules: Module[] }) {
         <label className="row switch" style={{ justifyContent: "space-between" }}>
           <span className="grow">Words of Jesus in red</span>
           <input type="checkbox" checked={p.red} onChange={(e) => setPrefs({ red: e.target.checked })} />
+          <span className="knob" aria-hidden="true" />
+        </label>
+        <label className="row switch" style={{ justifyContent: "space-between" }}>
+          <span className="grow">Copy verses with their numbers</span>
+          <input type="checkbox" checked={p.copyNumbers} onChange={(e) => setPrefs({ copyNumbers: e.target.checked })} />
           <span className="knob" aria-hidden="true" />
         </label>
       </div>

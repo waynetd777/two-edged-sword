@@ -39,7 +39,7 @@ import {
 } from "../../src/sync";
 import { save, saved, scene, type Module } from "./api";
 import { ago, DAY, lastLine, type Level } from "../../src/syncStatus";
-import { bookmarks, Mark } from "./bookmarks";
+import { bookmarks, Mark, syncMark } from "./bookmarks";
 import { highlights, HlColor } from "./highlights";
 import { Entry, journal } from "./journal";
 import { plansStore } from "./plansStore";
@@ -136,18 +136,6 @@ function docAtNow(): Record<string, string> {
   return out;
 }
 
-const toSync = (m: Mark): SyncMark =>
-  m.doc
-    ? { module: m.doc.module, title: m.doc.chapter, para: m.doc.para ?? 0, ...(m.doc.kind ? { kind: m.doc.kind } : {}), created: m.at }
-    : {
-        book: m.ref!.book,
-        chapter: m.ref!.chapter,
-        ...(m.ref!.verse ? { verse: m.ref!.verse } : {}),
-        ...(m.ref!.to && m.ref!.to !== m.ref!.verse ? { to: m.ref!.to } : {}),
-        bible: m.bible ?? "",
-        created: m.at,
-      };
-
 /** A book's title, for a bookmark or place that came from the desktop (which doesn't send it). */
 const bookTitle = (module: string) => saved<Module[]>("modules", []).find((x) => x.id === module)?.title ?? module;
 
@@ -168,7 +156,7 @@ const fromSync = (m: SyncMark): Mark =>
 function itemsNow(): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const m of bookmarks.list()) {
-    const s = toSync(m);
+    const s = syncMark(m);
     out[markKey(s)] = s;
   }
   for (const [k, c] of Object.entries(highlights.get())) out[`hl|${k}`] = c;

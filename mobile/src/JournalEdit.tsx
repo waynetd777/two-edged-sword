@@ -13,7 +13,10 @@ import { Entry, entriesOn, journal, newId, nowLocal, useJournal, useJournalError
 
 // ---------- which entry is open: one editor for the whole app (App.tsx) ----------
 
-type Editing = { id: string } | { verse?: string } | null;
+/** A new entry's start: what it's on (verses or a book's paragraphs, as labels), and for a book's
+ *  paragraphs a title and the text quoted (passage.ts noteOf). */
+type Start = { verses: string[]; title?: string; body?: string };
+type Editing = { id: string } | { start: Start } | null;
 let editing: Editing = null;
 const editWatchers = new Set<() => void>();
 const setEditing = (e: Editing) => {
@@ -22,9 +25,9 @@ const setEditing = (e: Editing) => {
 };
 /** Opens an entry, or a new one (on a verse, when given). */
 export const openEntry = (id: string) => setEditing({ id });
-export const newEntry = (verse?: Ref) => setEditing({ verse: verse ? fmtRef(verse) : undefined });
-/** A new entry on a book's paragraph, by its label ("Book › Chapter ¶3", docref.ts), as the desktop links one. */
-export const newEntryOn = (label: string) => setEditing({ verse: label });
+export const newEntry = (verse?: Ref) => setEditing({ start: { verses: verse ? [fmtRef(verse)] : [] } });
+/** A new entry on a passage chosen, as passage.ts's noteOf starts it (the desktop's the same). */
+export const newEntryWith = (start: Start) => setEditing({ start });
 
 /** "2026-09-23T07:02" → "23 September 2026". */
 export const entryDate = (s: string) => {
@@ -61,9 +64,9 @@ export function JournalHost({ onGo }: { onGo: (r: Ref) => void }) {
   if (!e) return null;
   return (
     <JournalEdit
-      key={"id" in e ? e.id : `new-${e.verse ?? ""}`}
+      key={"id" in e ? e.id : `new-${e.start.verses.join(",")}`}
       id={"id" in e ? e.id : undefined}
-      verse={"verse" in e ? e.verse : undefined}
+      start={"start" in e ? e.start : undefined}
       onClose={() => setEditing(null)}
       onGo={(r) => {
         setEditing(null);
@@ -97,13 +100,21 @@ function grow(el: HTMLTextAreaElement | null) {
   el.style.height = `${el.scrollHeight}px`;
 }
 
-function JournalEdit({ id, verse, onClose, onGo }: { id?: string; verse?: string; onClose: () => void; onGo: (r: Ref) => void }) {
+function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start; onClose: () => void; onGo: (r: Ref) => void }) {
   // A new entry is only kept once something is written in it.
   const [entry, setEntry] = useState<Entry>(() => {
     const was = id ? journal.find(id) : undefined;
     if (was) return was;
     const now = nowLocal();
-    return { id: newId(), title: "", created: now, updated: now, verses: verse ? [verse] : [], tags: [], body: "" };
+    return {
+      id: newId(),
+      title: start?.title ?? "",
+      created: now,
+      updated: now,
+      verses: start?.verses ?? [],
+      tags: [],
+      body: start?.body ?? "",
+    };
   });
   const isNew = useRef(!id || !journal.find(id));
   // An entry opens to read, formatted as the desktop shows it; a new one opens to write.
@@ -327,14 +338,14 @@ function EntryRow({ e, onOpen }: { e: Entry; onOpen: () => void }) {
 
 /** The verse's entries, in the panel the note button opens, and a new one. */
 export function VerseNotes(
-  p: { at: Ref; onClose: () => void } | { entries: Entry[]; name: string; onNew: () => void; onClose: () => void },
+  p: { at: Ref; onNew?: () => void; onClose: () => void } | { entries: Entry[]; name: string; onNew: () => void; onClose: () => void },
 ) {
   const all = useJournal();
   // A verse's entries, or (a book's paragraph) the entries given, with what makes a new one.
   const es = "at" in p ? entriesOn(all, p.at) : p.entries;
   const name = "at" in p ? fmtRef(p.at) : p.name;
   const onClose = p.onClose;
-  const makeNew = () => ("at" in p ? newEntry(p.at) : p.onNew());
+  const makeNew = () => (p.onNew ? p.onNew() : "at" in p && newEntry(p.at));
   return (
     <div className="notestrip" role="group" aria-label={`Journal entries on ${name}`}>
       <div className="list">

@@ -6,6 +6,7 @@
 
 import { useSyncExternalStore } from "react";
 import { save, saved } from "./api";
+import { markKey, type Mark as SyncMark } from "../../src/sync";
 
 export interface Mark {
   /** A verse (or, from the desktop, verses or a chapter)... */
@@ -25,10 +26,20 @@ const changed = () => {
   watchers.forEach((w) => w());
 };
 
-const same = (a: Mark, b: Mark) =>
-  a.doc || b.doc
-    ? a.doc?.module === b.doc?.module && a.doc?.chapter === b.doc?.chapter && a.doc?.para === b.doc?.para
-    : a.ref?.book === b.ref?.book && a.ref?.chapter === b.ref?.chapter && a.ref?.verse === b.ref?.verse;
+/** A bookmark as sync keeps it (and passage.ts compares): a book's whole chapter is paragraph 0. */
+export const syncMark = (m: Mark): SyncMark =>
+  m.doc
+    ? { module: m.doc.module, title: m.doc.chapter, para: m.doc.para ?? 0, ...(m.doc.kind ? { kind: m.doc.kind } : {}), created: m.at }
+    : {
+        book: m.ref!.book,
+        chapter: m.ref!.chapter,
+        ...(m.ref!.verse ? { verse: m.ref!.verse } : {}),
+        ...(m.ref!.to && m.ref!.to !== m.ref!.verse ? { to: m.ref!.to } : {}),
+        bible: m.bible ?? "",
+        created: m.at,
+      };
+/** The same bookmark: the same place, as sync tells them apart (a run of verses differs from its first). */
+const same = (a: Mark, b: Mark) => markKey(syncMark(a)) === markKey(syncMark(b));
 /** The same chapter: what Recent keeps one of. */
 const sameChapter = (a: Mark, b: Mark) =>
   a.doc || b.doc
@@ -53,6 +64,8 @@ export const bookmarks = {
   },
   recent: () => recent,
   has: (m: Omit<Mark, "at">) => marks.some((x) => same(x, { ...m, at: "" })),
+  /** Whether a bookmark has this sync key (passage.ts passageMarkKey). */
+  hasKey: (k: string) => marks.some((x) => markKey(syncMark(x)) === k),
   toggle(m: Omit<Mark, "at">) {
     const full = { ...m, at: new Date().toISOString() };
     marks = marks.some((x) => same(x, full)) ? marks.filter((x) => !same(x, full)) : [full, ...marks];

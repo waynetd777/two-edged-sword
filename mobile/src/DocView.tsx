@@ -4,7 +4,7 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
-import { docSegments, isTitlePara, renderHtml, wordRangeAt } from "../../src/esword";
+import { docSegments, isTitlePara, plainText, renderHtml, wordRangeAt } from "../../src/esword";
 import { api, Article } from "./api";
 import { useBookmarks } from "./bookmarks";
 import { Icon } from "./icons";
@@ -60,6 +60,8 @@ export function DocView({
   readingAt,
   sel,
   onPick,
+  onChoose,
+  texts,
   marks,
   goPara,
 }: {
@@ -67,8 +69,13 @@ export function DocView({
    *  one ask from the next. */
   goPara?: { n: number; k: number } | null;
   /** The paragraph chosen (numbered as shown), for the highlighter, bookmark and note buttons. */
-  sel?: number | null;
+  sel?: { from: number; to: number } | null;
+  /** A tap on paragraph `n` (Read grows the run or starts again, passage.ts tapRun). */
   onPick?: (n: number) => void;
+  /** Paragraph `n` alone chosen: opened from a bookmark on it. */
+  onChoose?: (n: number) => void;
+  /** Filled with the chosen paragraphs' plain text, by number, for copying and notes (as the desktop's). */
+  texts?: { current: (from: number, to: number) => string[] };
   /** Each paragraph's colour, and whether it's bookmarked or in the journal, by its number. */
   marks?: (n: number) => { hl?: string; bookmarked?: boolean; noted?: boolean };
   /** The paragraph being read aloud (from 1), to mark. */
@@ -154,7 +161,7 @@ export function DocView({
     went.current = goPara.k;
     requestAnimationFrame(() => {
       body.current?.querySelector(`[data-n="${goPara.n}"]`)?.scrollIntoView({ block: "center" });
-      if (sel !== goPara.n) onPick?.(goPara.n);
+      onChoose?.(goPara.n);
     });
   }, [a, goPara]); // eslint-disable-line react-hooks/exhaustive-deps
   // The paragraphs, parsed and drawn once per chapter: Listen re-renders this for every word it reads,
@@ -171,11 +178,10 @@ export function DocView({
     // paragraph's number is the same on every device.
     // A paragraph that's one <p> is shown inline, so its highlight follows the lines, as on the desktop.
     const inline = (h: string) => /^\s*<p[\s>]/i.test(h) && (h.match(/<p[\s>]/gi)?.length ?? 0) === 1 && !/<(img|table|div|ul|ol)/i.test(h);
-    return {
-      paras: segs.map((seg) => ({ el: renderHtml(seg, handlers), inl: inline(seg) })),
-      skipped: docSegments(a.html).length - segs.length,
-    };
-  }, [a, chapter]);
+    const skipped = docSegments(a.html).length - segs.length;
+    if (texts) texts.current = (from, to) => segs.slice(from - 1 - skipped, to - skipped).map((h) => plainText(h));
+    return { paras: segs.map((seg) => ({ el: renderHtml(seg, handlers), inl: inline(seg) })), skipped };
+  }, [a, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -219,7 +225,7 @@ export function DocView({
                 key={i}
                 data-para={i + 1}
                 data-n={n}
-                className={`dpara ${reading === i + 1 ? "speaking" : ""} ${sel === n ? "sel" : ""} ${m.hl ? "hl" : ""}`}
+                className={`dpara ${reading === i + 1 ? "speaking" : ""} ${sel && n >= sel.from && n <= sel.to ? "sel" : ""} ${m.hl ? "hl" : ""}`}
                 style={m.hl ? ({ "--hl": m.hl } as CSSProperties) : undefined}
                 // A tap on the paragraph (not a link or a picture) chooses it, as a tap on a verse does.
                 onClick={(e) => !(e.target as HTMLElement).closest("a, img, .ref, button") && onPick?.(n)}

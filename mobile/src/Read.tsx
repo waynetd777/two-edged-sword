@@ -1,7 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { CSSProperties, Fragment, TouchEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, Fragment, ReactNode, TouchEvent, useEffect, useMemo, useRef, useState } from "react";
 import { book, BookSizes, fmtRef, parseRef, Ref, stepChapter } from "../../src/bible";
 import { alignStrongs, plainText, tokenize, Token } from "../../src/esword";
 import { api, Module, save, saved, scene, useLibraryKey, Verse } from "./api";
@@ -21,9 +21,22 @@ import { WordSheet } from "./WordSheet";
 import type { Jump } from "./Search";
 import { Study } from "./Study";
 import { entriesOn, useJournal } from "./journal";
-import { newEntry, newEntryOn, VerseNotes } from "./JournalEdit";
+import { newEntryWith, VerseNotes } from "./JournalEdit";
+import {
+  copyOf,
+  hlKeys,
+  noteOf,
+  offered,
+  passageMark,
+  passageMarkKey,
+  passageName,
+  tapRun,
+  type ActionsFor,
+  type Passage,
+} from "../../src/passage";
 import { copyText } from "./clip";
-import { docHlKey, docLabel, parseDocLabel } from "../../src/docref";
+import { prefsNow } from "./Settings";
+import { docHlKey, parseDocLabel } from "../../src/docref";
 
 type Layout = "paragraph" | "verse";
 interface Loc {
@@ -272,8 +285,24 @@ export function Read({
   const pl = usePlayer();
   const bm = useBookmarks();
   const hls = useHighlights();
-  /** A book's paragraph chosen (by its number as shown), as a verse is chosen. */
-  const [psel, setPsel] = useState<number | null>(null);
+  /** A book's paragraphs chosen (by their numbers as shown), as verses are chosen. */
+  const [prun, setPrun] = useState<{ from: number; to: number } | null>(null);
+  /** The last verse of the run chosen, when it's more than `sel` alone (a tap beside it grows it). */
+  const [selTo, setSelTo] = useState<number | null>(null);
+  const runTo = selTo !== null && selTo > sel ? selTo : sel;
+  // Any other move of the chosen verse (Study, Listen, a reference) chooses it alone.
+  const keepRun = useRef(false);
+  useEffect(() => {
+    if (keepRun.current) keepRun.current = false;
+    else setSelTo(null);
+  }, [sel, loc.book, loc.chapter]);
+  /** A tap on verse `v`: beside the run it grows it, elsewhere it chooses that verse (passage.ts tapRun). */
+  const chooseVerse = (v: number) => {
+    const r = tapRun({ from: sel, to: runTo }, v) ?? { from: v, to: v };
+    if (r.from !== sel) keepRun.current = true;
+    setSel(r.from);
+    setSelTo(r.to > r.from ? r.to : null);
+  };
   /** The highlighter's colours, open above the study bar for the verse it names. */
   const [hlOpen, setHlOpenRaw] = useState(false);
   /** The verse's journal entries, open in the same place. One of the two at a time. */
@@ -289,14 +318,20 @@ export function Read({
   useEffect(() => {
     setHlOpenRaw(false);
     setNotesOpenRaw(false);
-  }, [sel, loc.book, loc.chapter, psel]);
-  const marked = (v: number) => bm.has({ ref: { book: loc.book, chapter: loc.chapter, verse: v }, bible });
+  }, [sel, selTo, loc.book, loc.chapter, prun]);
+  // A verse is marked when a bookmark covers it, as on the desktop (a run's bookmark marks each verse).
+  const marked = (v: number) =>
+    bm
+      .list()
+      .some((m) => m.ref && m.ref.book === loc.book && m.ref.chapter === loc.chapter && v >= m.ref.verse && v <= (m.ref.to ?? m.ref.verse));
   // A book's paragraph, chosen as a verse is, for its colour, bookmark and journal entries: kept as the
   // desktop keeps them (docref.ts), so they sync both ways.
   const jes = useJournal();
-  useEffect(() => setPsel(null), [doc?.module, doc?.chapter]);
+  useEffect(() => setPrun(null), [doc?.module, doc?.chapter]);
   const bookTitle = docMod?.title ?? doc?.module ?? "";
   const paraMark = (n: number) => ({ doc: { module: doc!.module, chapter: doc!.chapter, title: bookTitle, para: n } });
+  /** The chosen paragraphs' text, filled in by DocView. */
+  const paraTexts = useRef<(from: number, to: number) => string[]>(() => []);
   const docEntries = useMemo(
     () =>
       doc
@@ -655,7 +690,7 @@ export function Read({
     }
   };
 
-  const pick = (v: number) => setSel(v);
+  const pick = (v: number) => chooseVerse(v);
   // ---- Listening ----
   // The player moves on by itself (the next chapter, a book's next chapter): the reader follows. `following`
   // tells that move from one you make yourself, which starts reading the new page from the top.
@@ -785,26 +820,34 @@ export function Read({
     setChoosing(false);
   };
 
-  // The highlighter and Compare: beside the study bar, or (iPad, docked) in the study pane's header.
-  // The pen with a bar beneath, as Word's: in the verse's colour, or the pen's own when it has none.
-  // What the buttons act on: the verse chosen, or (a book open) its paragraph chosen.
-  const onPara = !!doc && psel !== null;
-  const hlKey = onPara ? docHlKey(doc!.module, doc!.chapter, psel!) : vkey(loc.book, loc.chapter, sel);
-  const what = onPara ? `paragraph ${psel}` : fmtRef({ ...loc, verse: sel });
-  const isMarked = onPara ? bm.has(paraMark(psel!)) : marked(sel);
-  const toggleMark = () =>
-    onPara ? bookmarks.toggle(paraMark(psel!)) : bookmarks.toggle({ ref: { book: loc.book, chapter: loc.chapter, verse: sel }, bible });
-  const paraLabel = onPara ? docLabel(bookTitle, doc!.chapter, psel!) : "";
-  const hlNow = hls[hlKey];
-  // The paragraph's text as shown, then where it's from, as the desktop copies it.
-  const copyPara = () => {
-    const el = page.current?.querySelector(`[data-n="${psel}"] > .dtext`) as HTMLElement | null;
-    const text = (el?.innerText ?? "")
-      .replace(/[ \t]+/g, " ")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-    if (text) copyText(`${text}\n— ${paraLabel}`, `Copied paragraph ${psel}`);
+  // What the buttons act on: the verses chosen, or (a book open) its paragraphs chosen, as passage.ts
+  // has them, the same as the desktop's toolbar (CLAUDE.md, Four places).
+  const onPara = !!doc && prun !== null;
+  const passage: Passage = onPara
+    ? { kind: "para", module: doc!.module, book: bookTitle, chapter: doc!.chapter, docKind: docMod?.kind, ...prun! }
+    : { kind: "verse", bible, abbrev: bmod?.abbrev, book: loc.book, chapter: loc.chapter, from: sel, to: runTo };
+  const what = passageName(passage);
+  const keys = hlKeys(passage);
+  const isMarked = bookmarks.hasKey(passageMarkKey(passage));
+  const toggleMark = () => {
+    const m = passageMark(passage, "");
+    bookmarks.toggle(
+      "module" in m
+        ? { doc: { module: m.module, chapter: m.title, title: bookTitle, para: m.para, ...(m.kind ? { kind: m.kind } : {}) } }
+        : { ref: { book: m.book, chapter: m.chapter, verse: m.verse ?? 0, ...(m.to ? { to: m.to } : {}) }, bible: m.bible },
+    );
   };
+  /** The chosen verses' or paragraphs' plain text, in order. */
+  const texts = () =>
+    passage.kind === "para"
+      ? paraTexts.current(passage.from, passage.to)
+      : verses.filter((v) => v.v >= passage.from && v.v <= passage.to).map((v) => plainText(v.text));
+  const copyPassage = () => {
+    const c = copyOf(passage, texts(), prefsNow().copyNumbers);
+    void copyText(c.text, c.said);
+  };
+  // The pen with a bar beneath, as Word's: in the first one's colour, or the pen's own when it has none.
+  const hlNow = hls[keys[0]];
   const hlButton = (
     <button
       className={`round listen hlbtn ${hlOpen ? "open" : ""}`}
@@ -828,8 +871,8 @@ export function Read({
       <Icon name="bookmark" size={20} fill={isMarked ? "currentColor" : undefined} />
     </button>
   );
-  const hasNotes = onPara ? paraEntries(psel!).length > 0 : noted(sel);
-  const startNote = () => (onPara ? newEntryOn(paraLabel) : newEntry({ ...loc, verse: sel }));
+  const hasNotes = onPara ? paraEntries(prun!.from).length > 0 : noted(sel);
+  const startNote = () => newEntryWith(noteOf(passage, texts()));
   const noteButton = (
     <button
       className={`round listen notebtn ${notesOpen ? "open" : ""} ${hasNotes ? "has" : ""}`}
@@ -840,6 +883,22 @@ export function Read({
       <Icon name="note" size={22} />
     </button>
   );
+  const copyButton = (
+    <button className="round listen copybtn" aria-label={`Copy ${what}`} onClick={copyPassage}>
+      <Icon name="copy" size={22} />
+    </button>
+  );
+  // The actions as this screen offers them, in passage.ts's order; each left out says where it is instead.
+  const does: ActionsFor<ReactNode> = {
+    highlight: hlButton,
+    bookmark: bmkButton,
+    note: noteButton,
+    compare: null, // the view switch at the start of the row is Compare here
+    listen: null, // the speaker at the top reads from the verse or paragraph chosen
+    ask: null, // Ask runs through AI tools on the Mac (src/assistant.ts); a phone has none
+    copy: onPara ? copyButton : null, // a verse's is in the highlighter's strip: a phone's row has no room
+  };
+  const actions = offered(passage, does).map((a) => <Fragment key={a.id}>{a.it}</Fragment>);
   // What's shown in place of the text: the chapter, Study (a phone; an iPad has it beside the text) or
   // Compare. One control with the current one lit, so it reads as a choice of view, not three buttons.
   const view = comparing ? "compare" : study && !docked ? "study" : "text";
@@ -878,8 +937,7 @@ export function Read({
   const popup = hlOpen ? (
     <div className="hlstrip" role="group" aria-label={`Highlight ${what}`}>
       {HL_COLORS.map((c) => {
-        const k = hlKey;
-        const on = hls[k] === c;
+        const on = hlNow === c;
         return (
           <button
             key={c}
@@ -888,7 +946,7 @@ export function Read({
             aria-label={c}
             aria-pressed={on}
             onClick={() => {
-              highlights.set(k, on ? null : c);
+              for (const k of keys) highlights.set(k, on ? null : c);
               setHlOpen(false);
             }}
           />
@@ -901,20 +959,19 @@ export function Read({
           className="hlclear hlcopy"
           aria-label={`Copy ${what}`}
           onClick={() => {
-            const v = verses.find((x) => x.v === sel);
-            if (v) copyText(`${plainText(v.text)}\n${what} ${bmod?.abbrev ?? ""}`.trim(), `Copied ${what}`);
+            copyPassage();
             setHlOpen(false);
           }}
         >
           <Icon name="copy" size={15} />
         </button>
       )}
-      {hls[hlKey] && (
+      {keys.some((k) => hls[k]) && (
         <button
           className="hlclear"
           aria-label="Remove the highlight"
           onClick={() => {
-            highlights.set(hlKey, null);
+            for (const k of keys) highlights.set(k, null);
             setHlOpen(false);
           }}
         >
@@ -924,9 +981,9 @@ export function Read({
     </div>
   ) : notesOpen ? (
     onPara ? (
-      <VerseNotes entries={paraEntries(psel!)} name={`paragraph ${psel}`} onNew={startNote} onClose={() => setNotesOpen(false)} />
+      <VerseNotes entries={paraEntries(prun!.from)} name={what} onNew={startNote} onClose={() => setNotesOpen(false)} />
     ) : (
-      <VerseNotes at={{ ...loc, verse: sel }} onClose={() => setNotesOpen(false)} />
+      <VerseNotes at={{ ...loc, verse: sel }} onNew={startNote} onClose={() => setNotesOpen(false)} />
     )
   ) : null;
 
@@ -970,7 +1027,7 @@ export function Read({
           <>
             <button
               className={`ibtn speak ${pl.on && pl.doc ? "on" : ""}`}
-              aria-label={pl.on && pl.doc ? "Stop reading aloud" : psel ? `Listen from paragraph ${psel}` : "Listen to this chapter"}
+              aria-label={pl.on && pl.doc ? "Stop reading aloud" : prun ? `Listen from paragraph ${prun.from}` : "Listen to this chapter"}
               aria-pressed={!!(pl.on && pl.doc)}
               onClick={() =>
                 pl.on && pl.doc
@@ -980,7 +1037,7 @@ export function Read({
                       { module: doc.module, chapter: doc.chapter, title: docMod?.title ?? doc.module },
                       1,
                       undefined,
-                      psel ?? undefined,
+                      prun?.from,
                     )
               }
             >
@@ -1057,9 +1114,11 @@ export function Read({
                 onChapter={(c) => openDoc(doc.module, c)}
                 reading={readingDoc}
                 readingAt={readingDoc ? pl.at : undefined}
-                sel={psel}
+                sel={prun}
                 goPara={goPara}
-                onPick={(n) => setPsel(psel === n ? null : n)}
+                onPick={(n) => setPrun(tapRun(prun, n))}
+                onChoose={(n) => setPrun({ from: n, to: n })}
+                texts={paraTexts}
                 marks={paraMarks}
               />
             ) : comparing ? (
@@ -1095,7 +1154,7 @@ export function Read({
                       <div
                         key={v.v}
                         data-v={v.v}
-                        className={`v ${v.v === sel ? "sel" : ""} ${playingHere && pl.verse === v.v ? "speaking" : ""} ${hls[vkey(loc.book, loc.chapter, v.v)] ? "hl" : ""}`}
+                        className={`v ${v.v >= sel && v.v <= runTo ? "sel" : ""} ${playingHere && pl.verse === v.v ? "speaking" : ""} ${hls[vkey(loc.book, loc.chapter, v.v)] ? "hl" : ""}`}
                         style={
                           hls[vkey(loc.book, loc.chapter, v.v)]
                             ? ({ "--hl": HL_DOT[hls[vkey(loc.book, loc.chapter, v.v)]] } as CSSProperties)
@@ -1124,7 +1183,7 @@ export function Read({
                             active={word?.v === v.v ? word.i : undefined}
                             said={playingHere && pl.verse === v.v && pl.at >= 0 ? pl.at : undefined}
                             onWord={(i, num) => {
-                              setSel(v.v);
+                              chooseVerse(v.v);
                               setWord({ v: v.v, i, num });
                             }}
                           />
@@ -1138,7 +1197,7 @@ export function Read({
                       <span
                         key={v.v}
                         data-v={v.v}
-                        className={`pv ${v.v === sel ? "sel" : ""} ${playingHere && pl.verse === v.v ? "speaking" : ""} ${hls[vkey(loc.book, loc.chapter, v.v)] ? "hl" : ""}`}
+                        className={`pv ${v.v >= sel && v.v <= runTo ? "sel" : ""} ${playingHere && pl.verse === v.v ? "speaking" : ""} ${hls[vkey(loc.book, loc.chapter, v.v)] ? "hl" : ""}`}
                         style={
                           hls[vkey(loc.book, loc.chapter, v.v)]
                             ? ({ "--hl": HL_DOT[hls[vkey(loc.book, loc.chapter, v.v)]] } as CSSProperties)
@@ -1165,7 +1224,7 @@ export function Read({
                           active={word?.v === v.v ? word.i : undefined}
                           said={playingHere && pl.verse === v.v && pl.at >= 0 ? pl.at : undefined}
                           onWord={(i, num) => {
-                            setSel(v.v);
+                            chooseVerse(v.v);
                             setWord({ v: v.v, i, num });
                           }}
                         />{" "}
@@ -1228,9 +1287,7 @@ export function Read({
             actions={
               <>
                 {viewSeg}
-                {hlButton}
-                {bmkButton}
-                {noteButton}
+                {actions}
               </>
             }
             tray={popup}
@@ -1248,22 +1305,15 @@ export function Read({
       {!docked && !doc && !pl.on && (
         <div className="studyrow">
           {viewSeg}
-          {hlButton}
-          {bmkButton}
-          {noteButton}
+          {actions}
         </div>
       )}
       {/* A book's paragraph chosen: the same buttons, on phones and tablets alike. */}
       {onPara && popup}
       {onPara && (
         <div className="studyrow pararow">
-          <span className="paraname">¶{psel}</span>
-          {hlButton}
-          {bmkButton}
-          {noteButton}
-          <button className="round listen copybtn" aria-label={`Copy paragraph ${psel}`} onClick={copyPara}>
-            <Icon name="copy" size={22} />
-          </button>
+          <span className="paraname">¶{prun!.from === prun!.to ? prun!.from : `${prun!.from}–${prun!.to}`}</span>
+          {actions}
         </div>
       )}
 

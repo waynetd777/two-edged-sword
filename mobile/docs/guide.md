@@ -12,8 +12,9 @@ Each section below folds open. Tap ☰ at the top left of any screen for the men
 - **A word**: tap it to see its Strong's number and meaning. Tap the speaker to hear it said, **Study this word** for its Word Study, or **Done** to close it.
 - **Back and forward**: ‹ and › beside ☰ go back over every place you've been, as in a web browser.
 - **Bible**: tap the Bible's name at the top to change it.
-- **Highlight a verse**: tap the highlighter under the text, then a colour. It highlights the chosen verse. Tap the colour again, or ✕, to remove it.
-- **Copy a verse**: tap the highlighter, then the copy button at the end of the colours. The verse goes on the clipboard with its reference and Bible.
+- **Choose verses**: tap a verse to choose it. Tap the verse just after or before to add it, for a run of verses. Tap anywhere else to start again.
+- **Highlight**: tap the highlighter under the text, then a colour. It highlights the verses chosen. Tap the colour again, or ✕, to remove it.
+- **Copy**: tap the highlighter, then the copy button at the end of the colours. The verses go on the clipboard with their reference and Bible, with their numbers unless Settings says otherwise.
 
 ## Study a verse
 
@@ -136,7 +137,8 @@ Our Daily Bread, Heartlight and websites of your own can be a Devotional step. T
 - **To download**: more modules, free. Tap the arrow to download one.
 - **ⓘ**: a module's About, with its cover. Tap the cover to see it full screen.
 - **Read** opens a book or devotional. To go to another chapter, tap the chapter name at the top.
-- A book's paragraphs are numbered as on your computer. Tap a paragraph to choose it: the highlighter, bookmark, note and copy buttons appear under the text for it. Copy puts its text on the clipboard, with the book, chapter and paragraph after it. Tap it again to let it go.
+- A book's paragraphs are numbered as on your computer. Tap a paragraph to choose it: the highlighter, bookmark, note and copy buttons appear under the text for it. Tap the paragraph just after or before to add it; tap a lone chosen paragraph again to let it go.
+- Copy puts the text on the clipboard, with the book, chapter and paragraph after it. A note quotes the paragraphs and links to them.
 
 ## Add your own modules
 
@@ -181,6 +183,7 @@ Under ☰ › Settings:
 - **Theme**: System, Light or Dark.
 - **Reading font** and **Reading text size**.
 - **Words of Jesus in red**.
+- **Copy verses with their numbers**.
 - **Voice** and **Speed** for Listen.
 - **Daily reminder**: a time to be reminded to read.
 - **Sync**: pairing with Two-edged Sword on your computer.
