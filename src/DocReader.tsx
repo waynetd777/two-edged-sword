@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, Article, JournalEntry } from "./api";
 import { fmtRef } from "./bible";
-import { docSegments, isTitlePara, plainText, renderHtml, wordRangeAt } from "./esword";
+import { docSegments, plainText, renderHtml, titleSkip, wordRangeAt } from "./esword";
 import { ImageViewer } from "./ImageViewer";
 import { imagePlaces, Place, PlacePopover } from "./MapPlaces";
 import { SongsButton } from "./ChapterSongs";
@@ -61,6 +61,8 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   const player = usePlayer();
   const [image, setImage] = useState<string | null>(null);
   const segs = useMemo(() => (art ? docSegments(art.html) : []), [art]);
+  // The title paragraph left out, if there is one (esword.tsx titleSkip, as the phone does).
+  const skip = useMemo(() => titleSkip(segs, doc.title), [segs, doc.title]);
   const images = useMemo(() => segs.flatMap((h) => Array.from(h.matchAll(/<img[^>]+src="(data:image\/[^"]+)"/gi), (m) => m[1])), [segs]);
   // A map's places (its dots): the one clicked, and each picture's for the full-screen viewer.
   const [place, setPlace] = useState<{ place: Place; rect: DOMRect } | null>(null);
@@ -637,7 +639,7 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
                   {segs.map((h, k) => {
                     // A first paragraph that's only the chapter's title, shown just above: not shown again.
                     // It keeps its number, so the paragraphs' numbers (bookmarks, journal references) don't move.
-                    if (k === 0 && segs.length > 1 && isTitlePara(h, doc.title)) return null;
+                    if (k < skip) return null;
                     // Laid out as a verse row: number, text (highlighted line by line), and markers.
                     const n = k + 1;
                     const isSel = !!sel && n >= sel.from && n <= sel.to;

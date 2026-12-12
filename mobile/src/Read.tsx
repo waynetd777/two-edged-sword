@@ -1014,9 +1014,7 @@ export function Read({
                   : // From the paragraph chosen, as the Bible reads from the verse chosen.
                     player.playDoc(
                       { module: doc.module, chapter: doc.chapter, title: docMod?.title ?? doc.module },
-                      1,
-                      undefined,
-                      prun ? listenFrom(passage) : undefined,
+                      prun ? listenFrom(passage) : 1,
                     )
               }
             >

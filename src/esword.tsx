@@ -353,6 +353,11 @@ const BLOCK = new Set(["p", "table", "div", "h1", "h2", "h3", "h4", "h5", "h6", 
  */
 /** A chapter's first paragraph that is only the chapter's own title ("1. The Prophetic Word"): the reader
  *  shows the title above it and Listen announces it, so it is neither shown nor read again. */
+/** How many of a chapter's paragraphs (docSegments) come before the first one shown and read: 1 when
+ *  the first is only its title, else 0. Every paragraph keeps its number (its index + 1) either way, so
+ *  bookmarks, highlights and journal links are the same on every device. Both apps go by this. */
+export const titleSkip = (segs: string[], title: string): number => (segs.length > 1 && isTitlePara(segs[0], title) ? 1 : 0);
+
 export function isTitlePara(seg: string | undefined, title: string): boolean {
   if (!seg) return false;
   const norm = (t: string) =>

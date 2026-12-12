@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { copyOf, hlKeys, noteOf, offered, passageLabel, passageMark, passageMarkKey, passageName, tapRun, type ActionsFor, type ParaPassage, type VersePassage, announces, chapterNotes, listenFrom, notedParas, notedVerses, notesOn, type Passage } from "../src/passage.ts";
+import { copyOf, hlKeys, noteOf, offered, passageLabel, passageMark, passageMarkKey, passageName, tapRun, type ActionsFor, type ParaPassage, type VersePassage, announcement, announces, chapterNotes, listenFrom, notedParas, notedVerses, notesOn, type Passage } from "../src/passage.ts";
 
 const v1: VersePassage = { kind: "verse", bible: "kjv", abbrev: "KJV", book: 43, chapter: 3, from: 16, to: 16 };
 const v3: VersePassage = { ...v1, to: 18 };
@@ -106,4 +106,9 @@ test("Listen starts at the first verse or paragraph chosen, and announces only f
   assert.equal(listenFrom({ kind: "para", module: "m", book: "B", chapter: "C", from: 4, to: 6 }), 4);
   assert.ok(announces(1));
   assert.ok(!announces(4));
+  // A book whose first paragraph (its title) is left out starts at paragraph 2: that's still the top.
+  assert.ok(announces(2, 2));
+  assert.ok(!announces(3, 2));
+  assert.equal(announcement("Chapter 1"), "Chapter 1");
+  assert.equal(announcement("December 12", "A Devotional"), "A Devotional, December 12");
 });

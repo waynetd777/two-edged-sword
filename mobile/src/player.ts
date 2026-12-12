@@ -5,12 +5,12 @@
 // does: verse by verse, the word being read marked, on into the next chapter, with a speed and a sleep
 // timer. iOS reads the whole chapter it's given, so it carries on with the screen locked.
 
-import { announces } from "../../src/passage";
+import { announcement, announces } from "../../src/passage";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { fmtRef, stepChapter } from "../../src/bible";
 import { isLatin, scriptOf, speakable, speechText, spokenChapter } from "../../src/spoken";
-import { docSegments, plainText } from "../../src/esword";
+import { plainText } from "../../src/esword";
 import { bookTitles, docHtml, docParas, isDevotional } from "./DocView";
 import { api, save, saved, Verse } from "./api";
 
@@ -222,26 +222,27 @@ async function speakWeb(d: { module: string; title: string }, paras: string[]) {
   }).catch((e) => set({ ...IDLE, speed: state.speed, sleep: state.sleep, error: String(e) }));
 }
 
-async function speakDoc(d: { module: string; chapter: string; title: string }, from: number, shown?: number) {
+/** A book's chapter read from paragraph `from`, numbered as the page numbers it (the desktop's numbers,
+ *  DocView docParas); from the top, a title paragraph left out is announced instead. */
+async function speakDoc(d: { module: string; chapter: string; title: string }, from: number) {
   const html = await docHtml(d.module, d.chapter).catch(() => null);
   const paras = html ? docParas(html, d.chapter) : [];
-  // From a paragraph as numbered on the page (a title paragraph left out still counts, DocView).
-  if (shown && html) from = Math.max(1, shown - (docSegments(html).length - paras.length));
+  const first = paras[0]?.n ?? 1;
   pageAt.clear();
   const items = paras
-    .map((p, i) => {
+    .map((p) => {
       // As a book's paragraph is said, and where each spoken character is in its text on the page.
-      const { spoken, at } = speakable(plainText(p));
-      pageAt.set(i + 1, at);
-      return { id: i + 1, text: spoken };
+      const { spoken, at } = speakable(plainText(p.html));
+      pageAt.set(p.n, at);
+      return { id: p.n, text: spoken };
     })
     .filter((x) => x.id >= from && x.text.trim());
   // Nothing to read: on to what follows, if Quiet time is waiting for it.
   if (!items.length) return ended();
   set({ on: true, paused: false, doc: d, bible: "", book: 0, chapter: 0, verse: items[0].id, at: -1, len: 0, error: undefined });
-  const announce = isDevotional(d.module) ? `${d.title}, ${d.chapter}` : d.chapter;
+  const announce = announcement(d.chapter, isDevotional(d.module) ? d.title : undefined);
   await call("speak", {
-    items: announces(from) ? [{ id: 0, text: announce }, ...items] : items,
+    items: announces(from, first) ? [{ id: 0, text: announce }, ...items] : items,
     rate: state.speed,
     title: `${d.title} · ${d.chapter}`,
     voice: saved<string | null>("listenVoice", null),
@@ -338,11 +339,11 @@ export const player = {
     return speakFrom(bible, book, chapter, verse, verses);
   },
   /** `next`: Quiet time's, for when the day's reading of it ends. */
-  playDoc(d: { module: string; chapter: string; title: string }, from = 1, next?: () => void, shown?: number) {
+  playDoc(d: { module: string; chapter: string; title: string }, from = 1, next?: () => void) {
     listen();
     plan = null;
     then = next ?? null;
-    return speakDoc(d, from, shown);
+    return speakDoc(d, from);
   },
   /** An online devotional's paragraphs (WebPage.tsx); `next` as playDoc's. */
   playWeb(d: { module: string; title: string }, paras: string[], next?: () => void) {

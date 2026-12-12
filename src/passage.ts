@@ -167,5 +167,8 @@ export function notedParas(es: Linked[], book: string, chapter: string): Set<num
 
 /** The verse, or the book paragraph as numbered on the page, that Listen starts at. */
 export const listenFrom = (p: Passage | null | undefined) => p?.from ?? 1;
-/** Whether reading from there starts by saying which chapter it is. */
-export const announces = (from: number) => from <= 1;
+/** Whether reading from there starts by saying which chapter it is: from the first verse, or a book's
+ *  first paragraph shown (`first`: 2 when its title paragraph is left out, esword.tsx titleSkip). */
+export const announces = (from: number, first = 1) => from <= first;
+/** What's said first: a book's chapter, or a devotional's name (its title) and the day. */
+export const announcement = (chapter: string, devotional?: string) => (devotional ? `${devotional}, ${chapter}` : chapter);

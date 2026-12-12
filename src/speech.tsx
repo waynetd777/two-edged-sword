@@ -6,14 +6,14 @@
 // drive the highlight in the text; at the end of a chapter it carries on into the next one when
 // Settings says so.
 
-import { announces } from "./passage";
+import { announcement, announces } from "./passage";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, TtsEvent, Verse, Voice } from "./api";
 import { useKeepAwake } from "./awake";
 import { book, stepChapter } from "./bible";
 import { BLOCKS, escHtml } from "./dom";
-import { docSegments, isTitlePara, plainText } from "./esword";
+import { docSegments, plainText, titleSkip } from "./esword";
 import { mdToHtml } from "./md";
 import { bibleSizes } from "./sizes";
 import { useApp } from "./state";
@@ -318,7 +318,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         announce.current = next;
         st.current = { ...st.current, doc, paused: false };
         // A first paragraph that's only the chapter's title isn't read after the announcement.
-        const first = segs.length > 1 && isTitlePara(segs[0], next) ? 1 : 0;
+        const first = titleSkip(segs, next);
         setState((p) => ({ ...p, doc, paused: false, verse: first + 1, count: segs.length, char: -1 }));
         // Turn the page too, if the book is open.
         if (appRef.current.doc?.module === module && appRef.current.doc.title === title) appRef.current.openDoc(module, next, kind);
@@ -478,18 +478,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (module: string, title: string, paragraphs: string[], from = 0, kind: "reference" | "devotional" = "reference", o: PlayOpts = {}) => {
       opts.current = o;
       // A devotional is announced by name and day ("Morning & Evening, September 24"), a book by its chapter.
-      // Said only when read from the top (passage.ts announces; `from` here counts from 0).
-      announce.current = !announces(from + 1)
+      // A first paragraph that's only the chapter's title isn't read; the chapter is said instead, when
+      // read from the top (passage.ts announces; `from` here counts from 0).
+      const skip = titleSkip(paragraphs, title);
+      announce.current = !announces(from + 1, skip + 1)
         ? null
         : o.url
           ? title
           : kind === "devotional"
-            ? `${appRef.current.mod("devotional", module)?.abbrev || module}, ${title}`
-            : title;
+            ? announcement(title, appRef.current.mod("devotional", module)?.title || module)
+            : announcement(title);
       verses.current = paragraphs.map((text, k) => ({ v: k + 1, text }));
-      // From the start, a first paragraph that's only the chapter's title isn't read after the announcement.
-      const i =
-        from === 0 && paragraphs.length > 1 && isTitlePara(paragraphs[0], title) ? 1 : Math.max(0, Math.min(from, paragraphs.length - 1));
+      const i = Math.max(skip, Math.min(from, paragraphs.length - 1));
       const next = {
         ...st.current,
         on: true,

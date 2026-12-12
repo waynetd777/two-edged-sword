@@ -4,7 +4,7 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
-import { docSegments, isTitlePara, plainText, renderHtml, wordRangeAt } from "../../src/esword";
+import { docSegments, plainText, renderHtml, titleSkip, wordRangeAt } from "../../src/esword";
 import { api, Article } from "./api";
 import { useBookmarks } from "./bookmarks";
 import { Icon } from "./icons";
@@ -41,11 +41,12 @@ const marksRanges = typeof CSS !== "undefined" && "highlights" in CSS && typeof 
 export const docHtml = (module: string, chapter: string): Promise<string | null> =>
   isDevotional(module) ? api.devotion(module, chapter) : api.article("reference", module, chapter).then((a) => a?.html ?? null);
 
-/** A chapter's paragraphs as they're shown and read: the first left out when it's only the chapter's own
- *  title (esword.tsx isTitlePara), which the page shows above it and Listen announces. */
-export function docParas(html: string, chapter: string): string[] {
+/** A chapter's paragraphs as they're shown and read, each with its number as the desktop numbers it:
+ *  the first left out when it's only the chapter's own title (esword.tsx titleSkip), which the page
+ *  shows above it and Listen announces, its number kept. Listen's ids are these numbers too. */
+export function docParas(html: string, chapter: string): { n: number; html: string }[] {
   const segs = docSegments(html);
-  return segs.length > 1 && isTitlePara(segs[0], chapter) ? segs.slice(1) : segs;
+  return segs.slice(titleSkip(segs, chapter)).map((h, i, all) => ({ n: segs.length - all.length + i + 1, html: h }));
 }
 
 /** A chapter of a book (Josephus, Larkin…) in the reading page, its pictures opening full screen. */
@@ -123,7 +124,7 @@ export function DocView({
   const [behind, setBehind] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
   useEffect(() => {
     const box = body.current;
-    const el = reading ? box?.querySelector(`[data-para="${reading}"] > .dtext`) : null; // not its number
+    const el = reading ? box?.querySelector(`[data-para="${reading}"] > .dtext`) : null;
     const r = el && readingAt !== undefined && readingAt >= 0 ? wordRangeAt(el, readingAt) : null;
     // Where it can, the word itself is coloured (CSS highlights): a copy laid over it is drawn in a font
     // the page works out again, and on Android it came out wider than the word, covering the space after it.
@@ -170,17 +171,16 @@ export function DocView({
   // ref, as Read passes new ones each time.
   const cb = useRef({ onRef, onImage });
   cb.current = { onRef, onImage };
-  const { paras, skipped } = useMemo(() => {
-    if (!a) return { paras: [], skipped: 0 };
+  const paras = useMemo(() => {
+    if (!a) return [];
     const segs = docParas(a.html, chapter);
     const handlers = { onRef: (r: Ref) => cb.current.onRef(r), onImage: (src: string) => cb.current.onImage(src) };
     // Numbered as the desktop numbers them (DocReader), a title paragraph left out still counted, so a
     // paragraph's number is the same on every device.
     // A paragraph that's one <p> is shown inline, so its highlight follows the lines, as on the desktop.
     const inline = (h: string) => /^\s*<p[\s>]/i.test(h) && (h.match(/<p[\s>]/gi)?.length ?? 0) === 1 && !/<(img|table|div|ul|ol)/i.test(h);
-    const skipped = docSegments(a.html).length - segs.length;
-    if (texts) texts.current = (from, to) => segs.slice(from - 1 - skipped, to - skipped).map((h) => plainText(h));
-    return { paras: segs.map((seg) => ({ el: renderHtml(seg, handlers), inl: inline(seg) })), skipped };
+    if (texts) texts.current = (from, to) => segs.filter((s) => s.n >= from && s.n <= to).map((s) => plainText(s.html));
+    return segs.map((s) => ({ n: s.n, el: renderHtml(s.html, handlers), inl: inline(s.html) }));
   }, [a, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -217,15 +217,15 @@ export function DocView({
               {said.text}
             </span>
           )}
-          {paras.map((p, i) => {
-            const n = i + 1 + skipped;
+          {paras.map((p) => {
+            const n = p.n;
             const m = marks?.(n) ?? {};
             return (
               <div
-                key={i}
-                data-para={i + 1}
+                key={n}
+                data-para={n}
                 data-n={n}
-                className={`dpara ${reading === i + 1 ? "speaking" : ""} ${sel && n >= sel.from && n <= sel.to ? "sel" : ""} ${m.hl ? "hl" : ""}`}
+                className={`dpara ${reading === n ? "speaking" : ""} ${sel && n >= sel.from && n <= sel.to ? "sel" : ""} ${m.hl ? "hl" : ""}`}
                 style={m.hl ? ({ "--hl": m.hl } as CSSProperties) : undefined}
                 // A tap on the paragraph (not a link or a picture) chooses it, as a tap on a verse does.
                 onClick={(e) => !(e.target as HTMLElement).closest("a, img, .ref, button") && onPick?.(n)}
@@ -244,7 +244,7 @@ export function DocView({
                   {n}
                 </span>
                 <div className={`dtext ${p.inl ? "inl" : ""}`}>
-                  {reading === i + 1 && behind.map((b, j) => <span key={j} className="saidbg" style={b} aria-hidden="true" />)}
+                  {reading === n && behind.map((b, j) => <span key={j} className="saidbg" style={b} aria-hidden="true" />)}
                   <span className="pen">{p.el}</span>
                 </div>
               </div>
