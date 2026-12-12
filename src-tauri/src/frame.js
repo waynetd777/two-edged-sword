@@ -265,9 +265,16 @@
       // As in the reader: the paragraph is tinted only when words aren't highlighted.
       b.el.classList.toggle("tes-para", !m.word);
       unbox();
-      const r = m.word && m.char >= 0 ? wordRange(b, m.char) : null;
+      const r = m.char >= 0 ? wordRange(b, m.char) : null;
       if (!r) return;
-      boxAround(r);
+      // The word kept in view in a paragraph too long to fit, as the app's readers keep it (dom.ts followWord).
+      // Read from a paragraph tapped on, the page is still until the word goes past the bottom.
+      {
+        const w = r.getBoundingClientRect();
+        if (w.height && (w.top < 0 || w.bottom > (holding ? innerHeight : (innerHeight * 2) / 3)))
+          window.scrollTo({ top: window.scrollY + w.top - innerHeight / 3, behavior: "smooth" });
+      }
+      if (m.word) boxAround(r);
     }
   });
   // Reading from the paragraph holding `t` (a text node or an element), or the first after it.

@@ -4,6 +4,7 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { Ref } from "../../src/bible";
 import { tapWord } from "./WordSheet";
+import { followWord } from "../../src/dom";
 import { docSegments, plainText, renderHtml, titleSkip, wordRangeAt } from "../../src/esword";
 import { api, Article } from "./api";
 import { useBookmarks } from "./bookmarks";
@@ -126,6 +127,8 @@ export function DocView({
     const box = body.current;
     const el = reading ? box?.querySelector(`[data-para="${reading}"] > .dtext`) : null;
     const r = el && readingAt !== undefined && readingAt >= 0 ? wordRangeAt(el, readingAt) : null;
+    // Kept in view, in a paragraph too long to fit (dom.ts followWord, as the desktop's readers do).
+    followWord(r);
     // Where it can, the word itself is coloured (CSS highlights): a copy laid over it is drawn in a font
     // the page works out again, and on Android it came out wider than the word, covering the space after it.
     // Its rounded background is a box drawn behind the paragraph's text, as the desktop draws it (speakbox).

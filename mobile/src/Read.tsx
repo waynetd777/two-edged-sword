@@ -1,6 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
+import { followWord, scrollToThird } from "../../src/dom";
 import { CSSProperties, Fragment, ReactNode, TouchEvent, useEffect, useMemo, useRef, useState } from "react";
 import { book, BookSizes, fmtRef, parseRef, Ref, stepChapter } from "../../src/bible";
 import { alignStrongs, plainText, tokenize, Token } from "../../src/esword";
@@ -721,13 +722,13 @@ export function Read({
     if (!pl.doc) setSel(pl.verse);
     // Compare shows the verse being read; there's no page to scroll.
     if (comparing) return;
-    const el = page.current?.querySelector(pl.doc ? `[data-para="${pl.verse}"]` : `[data-v="${pl.verse}"]`) as HTMLElement | null;
-    const pg = page.current;
-    if (el && pg) {
-      const top = el.getBoundingClientRect().top - pg.getBoundingClientRect().top + pg.scrollTop;
-      pg.scrollTo({ top: Math.max(0, top - pg.clientHeight / 3), behavior: "smooth" });
-    }
+    scrollToThird(page.current?.querySelector(pl.doc ? `[data-para="${pl.verse}"]` : `[data-v="${pl.verse}"]`));
   }, [pl.on, pl.verse, reading, versesOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ...and the word in it, in a verse too long to fit (dom.ts followWord); a book's word, DocView.
+  useEffect(() => {
+    if (!pl.on || pl.paused || pl.doc || comparing || reading !== where) return;
+    followWord(page.current?.querySelector(`[data-v="${pl.verse}"] .said`));
+  }, [pl.at]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Compare's next or previous verse, on into the next or previous chapter. */
   const stepVerse = (d: 1 | -1) => {
     setWord(null);

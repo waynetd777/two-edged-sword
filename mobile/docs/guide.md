@@ -40,7 +40,7 @@ Tap any word in a commentary, a dictionary entry or a book to look it up: the Gr
 
 ## Listen
 
-- Tap the speaker at the top to hear the chapter, or the book you're reading. The word being read is marked, and the page follows along.
+- Tap the speaker at the top to hear the chapter, or the book you're reading. The word being read is marked, and the page follows along, line by line through a long verse or paragraph.
 - It starts at the verse you've chosen, or in a book at the paragraph you've chosen.
 - While it plays: tap the speed (0.75× to 2×), the sleep timer (15, 30 or 60 minutes, or the end of the chapter), or Stop.
 <!-- ios -->
@@ -81,6 +81,7 @@ Open it from **☰ › Word Study**, or **Study this word** on a tapped word. Ty
 - **Verses with entries** have a note mark beside the verse number.
 - **An entry**: a title, its verses and the text. Tap a verse to go there, ✕ to take it off, or type one in **Add a verse**. It saves as you type, once it has a title or some text (with no title, it's called "Untitled"); **Done** closes it.
 - **All entries**: ☰ › Journal, newest first, with a search box. It finds words in the title or text, tags (type `#` and the tag) and verses, as on the computer.
+- **Listen**: open an entry and tap the speaker at the top. It reads the title, then the text, marking each word, and stops at the end. Tap **Edit** or **Done** to stop it.
 - **Formatting**: the text is Markdown, as on the computer: `**bold**`, `*italic*`, `- a list`.
 - **Sync**: entries go to the journal on your computer. One changed in both places is kept twice, the phone's titled "(from iPhone)".
 

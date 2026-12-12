@@ -11,6 +11,7 @@ import { BibleSelect, RefButton, SearchField, Topbar } from "./Shell";
 import { useListenKey, usePlayer, voicesFor } from "./speech";
 import { DictAt, HL_COLOURS, HlColor, hlName, READ_SIZE, useApp, vkey } from "./state";
 import { StudyPane, StudyTab } from "./StudyPane";
+import { followWord } from "./dom";
 import { ApoPill, copyText, Popover, RefPicker, scrollToThird, Seg, SideNav, useBibleBooks, useBibleSizes, useDrag } from "./ui";
 import { FocusHints, useCopySelection } from "./ReaderTools";
 import { PassageToolbar } from "./PassageToolbar";
@@ -348,6 +349,10 @@ export function ReadScreen({ focus, setFocus, openPalette }: { focus: boolean; s
   useEffect(() => {
     if (reading) scrollToThird(scroller.current?.querySelector(`[data-v="${player.state.verse}"]`));
   }, [reading, player.state.verse]);
+  // ...and the word in it, in a verse too long to fit (dom.ts followWord).
+  useEffect(() => {
+    if (reading && !player.state.paused) followWord(scroller.current?.querySelector(`[data-v="${player.state.verse}"] .w.speaking`));
+  }, [reading, player.state.verse, player.state.char]); // eslint-disable-line react-hooks/exhaustive-deps
   // When reading carries on into the next chapter, turn the page, if it was showing the one just finished.
   const lastPlayed = useRef<[number, number] | null>(null);
   useEffect(() => {

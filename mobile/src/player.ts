@@ -30,7 +30,7 @@ export interface PlayerState {
   sleep: Sleep;
   /** Reading a book's chapter (a devotional's day) instead of the Bible; `verse` is then the paragraph.
    *  `web`: an online devotional's page (WebPage.tsx), its paragraphs as the page gave them. */
-  doc?: { module: string; chapter: string; title: string; web?: boolean };
+  doc?: { module: string; chapter: string; title: string; web?: boolean; id?: string };
   error?: string;
 }
 
@@ -189,15 +189,18 @@ async function speakPlan(bible: string, stretches: PlanStretch[], onPart: (part:
 /** A book's chapter, paragraph by paragraph from `from`, announced by its name (a devotional by its title and day). */
 /** An online devotional's page, from the paragraph tapped on (WebPage.tsx), announced by its name: its
  *  paragraphs as the page sent them, numbered from 1 as a book's are, so the page can mark each and its words as they're read. */
-async function speakWeb(d: { module: string; title: string }, paras: string[]) {
+/** The page's paragraphs last read by speakWeb, to start again from where it was at a new speed. */
+let webRead: { d: { module: string; title: string; id?: string }; paras: string[] } | null = null;
+async function speakWeb(d: { module: string; title: string; id?: string }, paras: string[], from = 1) {
   pageAt.clear();
+  webRead = { d, paras };
   const items = paras
     .map((p, i) => {
       const { spoken, at } = speakable(p);
       pageAt.set(i + 1, at);
       return { id: i + 1, text: spoken };
     })
-    .filter((x) => x.text.trim());
+    .filter((x) => x.id >= from && x.text.trim());
   // Nothing to read: on to what follows, if Quiet time is waiting for it.
   if (!items.length) return ended();
   set({
@@ -213,8 +216,8 @@ async function speakWeb(d: { module: string; title: string }, paras: string[]) {
     error: undefined,
   });
   await call("speak", {
-    // Announced by name first, as the desktop does ("Our Daily Bread").
-    items: [{ id: 0, text: d.title }, ...items],
+    // Announced by name first, as the desktop does ("Our Daily Bread"), when read from the top.
+    items: announces(from) ? [{ id: 0, text: d.title }, ...items] : items,
     rate: state.speed,
     title: d.title,
     voice: saved<string | null>("listenVoice", null),
@@ -352,6 +355,14 @@ export const player = {
     then = next ?? null;
     return speakWeb(d, paras);
   },
+  /** A journal entry (JournalEdit.tsx), its title and then each paragraph, as the desktop reads one
+   *  (entries.ts entryParas); it stops at the entry's end, as the desktop does unless told otherwise. */
+  playJournal(e: { id: string; title: string }, paras: string[]) {
+    listen();
+    plan = null;
+    then = null;
+    return speakWeb({ module: "journal", title: e.title, id: e.id }, paras);
+  },
   /** A plan's day, all of it, in `bible`; `onPart` as each part is finished; `next` as playDoc's. */
   playPlan(bible: string, stretches: PlanStretch[], onPart: (part: number) => void, title: string, next?: () => void) {
     listen();
@@ -375,7 +386,9 @@ export const player = {
     set({ speed });
     // A day's reading keeps its pace until it's started again; a chapter or a book changes at once.
     if (state.on && !state.paused && !plan)
-      if (state.doc) speakDoc(state.doc, state.verse);
+      if (state.doc?.web) {
+        if (webRead) speakWeb(webRead.d, webRead.paras, state.verse);
+      } else if (state.doc) speakDoc(state.doc, state.verse);
       else speakFrom(state.bible, state.book, state.chapter, state.verse);
   },
   /** The next sleep timer: off, 15, 30 or 60 minutes, or the end of the chapter. */

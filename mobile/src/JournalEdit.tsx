@@ -10,7 +10,11 @@ import { fmtRef, parseRef, Ref } from "../../src/bible";
 import { mdToHtml } from "../../src/md";
 import { Icon } from "./icons";
 import { Entry, entriesOn, journal, nowLocal, useJournal, useJournalError } from "./journal";
-import { entryMatches, newEntry as blankEntry, toKeep, withLink } from "../../src/entries";
+import { entryMatches, entryParas, entrySpoken, newEntry as blankEntry, toKeep, withLink } from "../../src/entries";
+import { followWord, paintHighlight, scrollToThird, speechBlocks } from "../../src/dom";
+import { wordRangeAt } from "../../src/esword";
+import { MiniPlayer } from "./MiniPlayer";
+import { player, usePlayer } from "./player";
 
 // ---------- which entry is open: one editor for the whole app (App.tsx) ----------
 
@@ -179,6 +183,36 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
   const html = useMemo(() => (editing ? "" : mdToHtml(entry.body)), [editing, entry.body]);
   const journalError = useJournalError();
 
+  // Listen: the entry read aloud, its title and then each paragraph, as the desktop reads it
+  // (entries.ts entryParas); the paragraph tinted, the word marked and both kept in view as in a book.
+  const pl = usePlayer();
+  const listening = pl.on && pl.doc?.module === "journal" && pl.doc.id === entry.id;
+  const prose = useRef<HTMLDivElement>(null);
+  const listen = () => {
+    if (listening) return pl.paused ? player.resume() : player.pause();
+    const paras = entryParas(entry.body);
+    if (paras.length) void player.playJournal({ id: entry.id, title: entrySpoken(entry) }, paras);
+  };
+  // Stopped when the entry is closed or written in: reading belongs to the entry on the screen.
+  const stopHere = () => {
+    const s = player.get();
+    if (s.on && s.doc?.module === "journal" && s.doc.id === entry.id) player.stop();
+  };
+  useEffect(() => stopHere, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const block = listening && prose.current ? speechBlocks(prose.current)[pl.verse - 1] : undefined;
+  useEffect(() => {
+    if (!prose.current) return;
+    for (const b of prose.current.querySelectorAll(".speaking")) if (b !== block) b.classList.remove("speaking");
+    block?.classList.add("speaking");
+    if (block && !pl.paused) scrollToThird(block);
+  }, [block, pl.verse]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const r = block && pl.at >= 0 ? wordRangeAt(block, pl.at) : null;
+    paintHighlight("jsaid", r ? [r] : []);
+    if (r && !pl.paused) followWord(r);
+  }, [block, pl.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => paintHighlight("jsaid", []), []);
+
   return (
     <>
       <div className="scrim" onClick={onClose} />
@@ -187,8 +221,25 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
           <span className="m" style={{ flex: 1 }}>
             {entryDate(entry.created)}
           </span>
+          {!editing && entry.body.trim() && (
+            <button
+              className={`ibtn ${listening && !pl.paused ? "on" : ""}`}
+              style={{ marginRight: 8 }}
+              aria-label={listening ? (pl.paused ? "Play" : "Pause") : "Listen to this entry"}
+              onClick={listen}
+            >
+              <Icon name="speaker" size={22} />
+            </button>
+          )}
           {!editing && (
-            <button className="done" style={{ marginRight: 12 }} onClick={() => setEditing(true)}>
+            <button
+              className="done"
+              style={{ marginRight: 12 }}
+              onClick={() => {
+                stopHere();
+                setEditing(true);
+              }}
+            >
               Edit
             </button>
           )}
@@ -266,6 +317,7 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
             />
           ) : (
             <div
+              ref={prose}
               className="prose jprose"
               // The desktop's own Markdown (md.ts): its highlights, headings, quotes and lists, and verse
               // references as links.
@@ -307,6 +359,12 @@ function JournalEdit({ id, start, onClose, onGo }: { id?: string; start?: Start;
               </button>
             ))}
         </div>
+        {/* Its controls while it's read, as under a book. */}
+        {listening && (
+          <div style={{ flex: "none", paddingBottom: "var(--bottom)" }}>
+            <MiniPlayer />
+          </div>
+        )}
       </section>
     </>
   );

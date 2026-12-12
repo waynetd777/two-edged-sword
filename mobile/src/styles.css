@@ -1564,6 +1564,11 @@ input[type="range"] {
   color: #ffffff;
   border-radius: 3px;
 }
+/* The word being read in a journal entry (JournalEdit.tsx), marked as the Bible's is. */
+::highlight(jsaid) {
+  background-color: var(--fill);
+  color: #ffffff;
+}
 
 /* ---------- bookmarks ---------- */
 .bmk {

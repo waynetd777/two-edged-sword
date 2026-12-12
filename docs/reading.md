@@ -109,7 +109,7 @@ On a map in Bible Maps, click a place's dot or name to list its verses, as in th
 
 <a href="images/index.md#reading"><picture><source media="(prefers-color-scheme: dark)" srcset="images/listen-dark.png"><img alt="Listening to 1 John 1, the word being spoken highlighted" src="images/listen-light.png"></picture></a>
 
-**Listen** (Space or ⌘P) reads the chapter aloud, highlighting each word, and carries on into the next chapter. The verse being read stays a third of the way down the page. The player sets the speed (0.5× to
+**Listen** (Space or ⌘P) reads the chapter aloud, highlighting each word, and carries on into the next chapter. The verse being read stays a third of the way down the page, and in a long verse or paragraph the page moves on as the words go down it. The same goes for books, devotionals and journal entries. The player sets the speed (0.5× to
 2×) and a sleep timer.
 
 | Keys | Does |

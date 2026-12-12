@@ -20,6 +20,7 @@ import { WordLookup } from "./WordLookup";
 import { SearchField, Topbar } from "./Shell";
 import { HlColor, hlName, useApp } from "./state";
 import { AboutTab, DictionaryTab, useRefPreview } from "./StudyPane";
+import { followWord } from "./dom";
 import { ClearButton, copyText, Popover, scrollToThird, SearchList, SideNav, wordAt, wordHover } from "./ui";
 import { dayTitle, today as readingDay } from "./plans";
 import { useAssistant } from "./assistant";
@@ -297,6 +298,12 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
   useEffect(() => {
     if (reading && !ps.paused) scrollToThird(scroller.current?.querySelector(`[data-seg="${ps.verse}"]`));
   }, [reading, ps.verse, ps.paused]);
+  // ...and the word in it, in a paragraph too long to fit (dom.ts followWord), marked or not.
+  useEffect(() => {
+    if (!reading || ps.paused || ps.char < 0) return;
+    const seg = scroller.current?.querySelector<HTMLElement>(`[data-seg="${ps.verse}"] .dsegtext`);
+    if (seg) followWord(wordRangeAt(seg, ps.char));
+  }, [reading, ps.verse, ps.char]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setFilter("");

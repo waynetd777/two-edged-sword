@@ -8,6 +8,7 @@ import { bibleSizes } from "./sizes";
 import { Icon } from "./icons";
 import { useApp } from "./state";
 import { wordAtPoint } from "./wordAt";
+export { scrollToThird } from "./dom";
 
 /** Tooltips everywhere in the app, styled like its popovers in place of macOS's plain ones. Any element there with a title (or data-tip, or an icon-only button's aria-label) gets one: the title moves to data-tip
  *  so the native tooltip doesn't show as well. Shown after a short pause, below the element (above
@@ -75,21 +76,6 @@ export function Tooltips() {
       {tip.text}
     </div>
   );
-}
-
-/** Scrolls `el` so it stands a third of the way down the box that scrolls it, where the eye is when
- *  following text being read or sung (centred, the next lines start too far down). */
-export function scrollToThird(el: Element | null | undefined, smooth = true) {
-  if (!el) return;
-  let box = el.parentElement;
-  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-  if (!box) return el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
-  const r = el.getBoundingClientRect(),
-    b = box.getBoundingClientRect();
-  box.scrollTo({
-    top: box.scrollTop + r.top - b.top - b.height / 3 + Math.min(r.height, b.height / 3) / 2,
-    behavior: smooth ? "smooth" : "auto",
-  });
 }
 
 /** The word under a click in rendered text (commentary, a book), for the same look-up popup as a

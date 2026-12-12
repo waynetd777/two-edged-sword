@@ -7,13 +7,13 @@ import { api, JournalEntry } from "./api";
 import { useAskOpener } from "./Ask";
 import { fmtRef, parseRef, Ref } from "./bible";
 import { plainText, wordRangeAt } from "./esword";
-import { escHtml } from "./dom";
+import { escHtml, followWord } from "./dom";
 import { Icon } from "./icons";
 import { HL_PAINT, htmlToMd, mdPlain, mdToHtml } from "./md";
 import { HighlightsButton, HL_DOT, hlLabel } from "./Read";
 import { SearchField, Topbar } from "./Shell";
 import { HlColor, HlTheme, nowLocal, onFlush, themesOf, useApp } from "./state";
-import { entryHay, entryMatches, newEntry, toKeep, withLink } from "./entries";
+import { entryHay, entryMatches, entrySpoken, newEntry, toKeep, withLink } from "./entries";
 import { ClearButton, confirmDelete, scrollToThird } from "./ui";
 import { useAssistant } from "./assistant";
 import { docModule, parseDocLabel } from "./docref";
@@ -259,7 +259,7 @@ export function JournalScreen({
     }
     pendingSave.current?.run();
     const paras = journalParas(cur.body);
-    if (paras.length) player.playDoc("journal", cur.title || "Untitled entry", paras, 0, "reference", { id: cur.id });
+    if (paras.length) player.playDoc("journal", entrySpoken(cur), paras, 0, "reference", { id: cur.id });
   };
   useListenKey(listen);
   // When the reading moves on to another entry (F9, F7), show that one, if the one it left was showing.
@@ -1164,6 +1164,11 @@ function useReadAloud(ed: React.RefObject<HTMLDivElement | null>, entryId: strin
   useEffect(() => {
     if (reading && !ps.paused && ed.current) scrollToThird(speechBlocks(ed.current)[ps.verse - 1]);
   }, [reading, ps.verse, ps.paused, ed]);
+  // ...and the word in it, in a paragraph too long to fit (dom.ts followWord), marked or not.
+  useEffect(() => {
+    const block = reading && !ps.paused && ps.char >= 0 && ed.current ? speechBlocks(ed.current)[ps.verse - 1] : undefined;
+    if (block) followWord(wordRangeAt(block, ps.char));
+  }, [reading, ps.verse, ps.char]); // eslint-disable-line react-hooks/exhaustive-deps
   // Reading starts: whatever is typed is saved, and the caret leaves the entry.
   useEffect(() => {
     if (reading) {

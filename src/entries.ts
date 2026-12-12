@@ -5,7 +5,8 @@
 // its id and times, a link added, the words a search looks through, and what's saved. Each app keeps
 // the journal where it keeps it. Node-testable (tools/entries_test.ts).
 
-import { mdPlain } from "./md.ts";
+import { speechBlocks } from "./dom.ts";
+import { mdPlain, mdToHtml } from "./md.ts";
 import type { Entry } from "./sync.ts";
 
 /** An id, as every app makes them: the time and five random letters. */
@@ -58,3 +59,14 @@ export function toKeep(e: Entry): Entry | null {
   if (!e.title.trim() && !e.body.trim()) return null;
   return { ...e, title: e.title.trim() || "Untitled" };
 }
+
+/** An entry's paragraphs as Listen reads them, in plain text: its blocks as the page shows them
+ *  (dom.ts speechBlocks), after its title. Desktop (speech.tsx) and phone (player.ts) alike. */
+export function entryParas(body: string): string[] {
+  const d = document.createElement("div");
+  d.innerHTML = mdToHtml(body);
+  return speechBlocks(d).map((b) => b.textContent || "");
+}
+
+/** What an entry is announced as when it's read aloud. */
+export const entrySpoken = (e: { title: string }) => e.title || "Untitled entry";

@@ -12,9 +12,9 @@ import { listen } from "@tauri-apps/api/event";
 import { api, TtsEvent, Verse, Voice } from "./api";
 import { useKeepAwake } from "./awake";
 import { book, stepChapter } from "./bible";
-import { BLOCKS, escHtml } from "./dom";
+import { escHtml, speechBlocks } from "./dom";
+import { entryParas, entrySpoken } from "./entries";
 import { docSegments, plainText, titleSkip } from "./esword";
-import { mdToHtml } from "./md";
 import { bibleSizes } from "./sizes";
 import { useApp } from "./state";
 import { Icon } from "./icons";
@@ -93,19 +93,9 @@ export function useListenKey(start: () => void) {
   }, [starter]);
 }
 
-/**
- * The blocks of a journal entry as it is read aloud, one paragraph (line, list item, heading or
- * quote) each, in order: the editor's own, so the highlight finds the words on the page.
- */
-export function speechBlocks(root: Element): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(BLOCKS)].filter((b) => !b.querySelector(BLOCKS) && (b.textContent || "").trim());
-}
-/** An entry's paragraphs to read (speakFrom reads a book's paragraphs as HTML). */
-export function journalParas(body: string): string[] {
-  const d = document.createElement("div");
-  d.innerHTML = mdToHtml(body);
-  return speechBlocks(d).map((b) => escHtml(b.textContent || ""));
-}
+export { speechBlocks };
+/** An entry's paragraphs to read (entries.ts; speakFrom reads a book's paragraphs as HTML). */
+export const journalParas = (body: string) => entryParas(body).map(escHtml);
 export const usePlayer = () => {
   const c = useContext(Ctx);
   if (!c) throw new Error("no player");
@@ -557,7 +547,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!s.on || opts.current.onEnd) return;
       if (s.doc?.module === "journal") {
         const n = nextEntry(s.doc.id, d);
-        if (n) playDoc("journal", n.entry.title || "Untitled entry", n.paras, 0, "reference", { id: n.entry.id });
+        if (n) playDoc("journal", entrySpoken(n.entry), n.paras, 0, "reference", { id: n.entry.id });
         return;
       }
       if (s.doc) {
