@@ -183,7 +183,7 @@ Under ☰ › Settings:
 - **Theme**: System, Light or Dark.
 - **Reading font** and **Reading text size**.
 - **Words of Jesus in red**.
-- **Copy verses with their numbers**.
+- **Copying verses**: include verse numbers.
 - **Voice** and **Speed** for Listen.
 - **Daily reminder**: a time to be reminded to read.
 - **Sync**: pairing with Two-edged Sword on your computer.

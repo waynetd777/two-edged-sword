@@ -158,7 +158,10 @@ export function Settings({ modules }: { modules: Module[] }) {
           <span className="knob" aria-hidden="true" />
         </label>
         <label className="row switch" style={{ justifyContent: "space-between" }}>
-          <span className="grow">Copy verses with their numbers</span>
+          <span className="grow">
+            Copying verses
+            <span style={{ display: "block", fontSize: 13, color: "var(--muted)" }}>Include verse numbers</span>
+          </span>
           <input type="checkbox" checked={p.copyNumbers} onChange={(e) => setPrefs({ copyNumbers: e.target.checked })} />
           <span className="knob" aria-hidden="true" />
         </label>
