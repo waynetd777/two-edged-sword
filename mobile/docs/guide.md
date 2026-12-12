@@ -39,6 +39,7 @@ Tap any word in a commentary, a dictionary entry or a book to look it up: the Gr
 ## Listen
 
 - Tap the speaker at the top to hear the chapter, or the book you're reading. The word being read is marked, and the page follows along.
+- It starts at the verse you've chosen, or in a book at the paragraph you've chosen.
 - While it plays: tap the speed (0.75× to 2×), the sleep timer (15, 30 or 60 minutes, or the end of the chapter), or Stop.
 <!-- ios -->
 - It carries on with the screen locked, and the lock screen has pause and play.

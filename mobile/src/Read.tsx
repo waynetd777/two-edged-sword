@@ -945,12 +945,18 @@ export function Read({
           <>
             <button
               className={`ibtn speak ${pl.on && pl.doc ? "on" : ""}`}
-              aria-label={pl.on && pl.doc ? "Stop reading aloud" : "Listen to this chapter"}
+              aria-label={pl.on && pl.doc ? "Stop reading aloud" : psel ? `Listen from paragraph ${psel}` : "Listen to this chapter"}
               aria-pressed={!!(pl.on && pl.doc)}
               onClick={() =>
                 pl.on && pl.doc
                   ? player.stop()
-                  : player.playDoc({ module: doc.module, chapter: doc.chapter, title: docMod?.title ?? doc.module })
+                  : // From the paragraph chosen, as the Bible reads from the verse chosen.
+                    player.playDoc(
+                      { module: doc.module, chapter: doc.chapter, title: docMod?.title ?? doc.module },
+                      1,
+                      undefined,
+                      psel ?? undefined,
+                    )
               }
             >
               <Icon name="speaker" size={22} />

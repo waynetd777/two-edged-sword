@@ -9,7 +9,7 @@ import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { fmtRef, stepChapter } from "../../src/bible";
 import { isLatin, scriptOf, speakable, speechText, spokenChapter } from "../../src/spoken";
-import { plainText } from "../../src/esword";
+import { docSegments, plainText } from "../../src/esword";
 import { bookTitles, docHtml, docParas, isDevotional } from "./DocView";
 import { api, save, saved, Verse } from "./api";
 
@@ -221,9 +221,11 @@ async function speakWeb(d: { module: string; title: string }, paras: string[]) {
   }).catch((e) => set({ ...IDLE, speed: state.speed, sleep: state.sleep, error: String(e) }));
 }
 
-async function speakDoc(d: { module: string; chapter: string; title: string }, from: number) {
+async function speakDoc(d: { module: string; chapter: string; title: string }, from: number, shown?: number) {
   const html = await docHtml(d.module, d.chapter).catch(() => null);
   const paras = html ? docParas(html, d.chapter) : [];
+  // From a paragraph as numbered on the page (a title paragraph left out still counts, DocView).
+  if (shown && html) from = Math.max(1, shown - (docSegments(html).length - paras.length));
   pageAt.clear();
   const items = paras
     .map((p, i) => {
@@ -335,11 +337,11 @@ export const player = {
     return speakFrom(bible, book, chapter, verse, verses);
   },
   /** `next`: Quiet time's, for when the day's reading of it ends. */
-  playDoc(d: { module: string; chapter: string; title: string }, from = 1, next?: () => void) {
+  playDoc(d: { module: string; chapter: string; title: string }, from = 1, next?: () => void, shown?: number) {
     listen();
     plan = null;
     then = next ?? null;
-    return speakDoc(d, from);
+    return speakDoc(d, from, shown);
   },
   /** An online devotional's paragraphs (WebPage.tsx); `next` as playDoc's. */
   playWeb(d: { module: string; title: string }, paras: string[], next?: () => void) {
