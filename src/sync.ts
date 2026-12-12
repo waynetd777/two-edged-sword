@@ -413,7 +413,8 @@ export function under(now: Record<string, unknown>, prefix: string): [string, un
 
 // ---------- bookmarks ----------
 
-/** A bookmark as both sides understand it: a verse (or verses) in a Bible, or a paragraph of a book. */
+/** A bookmark as both sides understand it: a verse (or verses) in a Bible, or a paragraph of a book
+ *  (para 0: the whole chapter, which an older version opens at its top). */
 export type Mark =
   | { book: number; chapter: number; verse?: number; to?: number; bible: string; created: string }
   | { module: string; title: string; para: number; kind?: string; created: string };

@@ -23,6 +23,8 @@ const setEditing = (e: Editing) => {
 /** Opens an entry, or a new one (on a verse, when given). */
 export const openEntry = (id: string) => setEditing({ id });
 export const newEntry = (verse?: Ref) => setEditing({ verse: verse ? fmtRef(verse) : undefined });
+/** A new entry on a book's paragraph, by its label ("Book › Chapter ¶3", docref.ts), as the desktop links one. */
+export const newEntryOn = (label: string) => setEditing({ verse: label });
 
 /** "2026-09-23T07:02" → "23 September 2026". */
 export const entryDate = (s: string) => {
@@ -324,10 +326,17 @@ function EntryRow({ e, onOpen }: { e: Entry; onOpen: () => void }) {
 }
 
 /** The verse's entries, in the panel the note button opens, and a new one. */
-export function VerseNotes({ at, onClose }: { at: Ref; onClose: () => void }) {
-  const es = entriesOn(useJournal(), at);
+export function VerseNotes(
+  p: { at: Ref; onClose: () => void } | { entries: Entry[]; name: string; onNew: () => void; onClose: () => void },
+) {
+  const all = useJournal();
+  // A verse's entries, or (a book's paragraph) the entries given, with what makes a new one.
+  const es = "at" in p ? entriesOn(all, p.at) : p.entries;
+  const name = "at" in p ? fmtRef(p.at) : p.name;
+  const onClose = p.onClose;
+  const makeNew = () => ("at" in p ? newEntry(p.at) : p.onNew());
   return (
-    <div className="notestrip" role="group" aria-label={`Journal entries on ${fmtRef(at)}`}>
+    <div className="notestrip" role="group" aria-label={`Journal entries on ${name}`}>
       <div className="list">
         {es.map((e) => (
           <EntryRow
@@ -344,11 +353,11 @@ export function VerseNotes({ at, onClose }: { at: Ref; onClose: () => void }) {
         className="row jnew"
         onClick={() => {
           onClose();
-          newEntry(at);
+          makeNew();
         }}
       >
         <Icon name="plus" size={18} />
-        <span className="grow">New entry on {fmtRef(at)}</span>
+        <span className="grow">New entry on {name}</span>
       </button>
     </div>
   );

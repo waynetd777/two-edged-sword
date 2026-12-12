@@ -21,7 +21,8 @@ import { WordSheet } from "./WordSheet";
 import type { Jump } from "./Search";
 import { Study } from "./Study";
 import { entriesOn, useJournal } from "./journal";
-import { newEntry, VerseNotes } from "./JournalEdit";
+import { newEntry, newEntryOn, VerseNotes } from "./JournalEdit";
+import { docHlKey, docLabel, parseDocLabel } from "../../src/docref";
 
 type Layout = "paragraph" | "verse";
 interface Loc {
@@ -270,6 +271,8 @@ export function Read({
   const pl = usePlayer();
   const bm = useBookmarks();
   const hls = useHighlights();
+  /** A book's paragraph chosen (by its number as shown), as a verse is chosen. */
+  const [psel, setPsel] = useState<number | null>(null);
   /** The highlighter's colours, open above the study bar for the verse it names. */
   const [hlOpen, setHlOpenRaw] = useState(false);
   /** The verse's journal entries, open in the same place. One of the two at a time. */
@@ -285,10 +288,38 @@ export function Read({
   useEffect(() => {
     setHlOpenRaw(false);
     setNotesOpenRaw(false);
-  }, [sel, loc.book, loc.chapter]);
+  }, [sel, loc.book, loc.chapter, psel]);
   const marked = (v: number) => bm.has({ ref: { book: loc.book, chapter: loc.chapter, verse: v }, bible });
-  // The chapter's verses that journal entries are on, for their note marks.
+  // A book's paragraph, chosen as a verse is, for its colour, bookmark and journal entries: kept as the
+  // desktop keeps them (docref.ts), so they sync both ways.
   const jes = useJournal();
+  useEffect(() => setPsel(null), [doc?.module, doc?.chapter]);
+  const bookTitle = docMod?.title ?? doc?.module ?? "";
+  const paraMark = (n: number) => ({ doc: { module: doc!.module, chapter: doc!.chapter, title: bookTitle, para: n } });
+  const docEntries = useMemo(
+    () =>
+      doc
+        ? jes.filter((e) =>
+            e.verses.some((v) => {
+              const l = parseDocLabel(v);
+              return l && l.book === bookTitle && l.chapter === doc.chapter;
+            }),
+          )
+        : [],
+    [jes, doc?.chapter, bookTitle], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const paraEntries = (n: number) =>
+    docEntries.filter((e) =>
+      e.verses.some((v) => {
+        const l = parseDocLabel(v);
+        return !!l && l.book === bookTitle && l.chapter === doc?.chapter && !!l.from && n >= l.from && n <= (l.to ?? l.from);
+      }),
+    );
+  const paraMarks = (n: number) => {
+    const c = hls[docHlKey(doc!.module, doc!.chapter, n)];
+    return { hl: c ? HL_DOT[c] : undefined, bookmarked: bm.has(paraMark(n)), noted: paraEntries(n).length > 0 };
+  };
+  // The chapter's verses that journal entries are on, for their note marks.
   const onChapter = useMemo(() => entriesOn(jes, { book: loc.book, chapter: loc.chapter }), [jes, loc.book, loc.chapter]);
   const noted = (v: number) => onChapter.length > 0 && entriesOn(onChapter, { book: loc.book, chapter: loc.chapter, verse: v }).length > 0;
   // Recent: each chapter read, once.
@@ -534,8 +565,11 @@ export function Read({
   const [dx, setDx] = useState(0);
   const [anim, setAnim] = useState(false);
   /** A book's chapter, as a new step. */
-  const openDoc = (module: string, chapter: string) => {
+  /** A paragraph to bring into view once its chapter is open (a bookmark on it), and choose. */
+  const [goPara, setGoPara] = useState<{ n: number; k: number } | null>(null);
+  const openDoc = (module: string, chapter: string, para?: number) => {
     const d = { module, chapter };
+    setGoPara(para ? { n: para, k: Date.now() } : null);
     history.push({ tab: "read", doc: docKey(d) });
     setGoing(false);
     setWord(null);
@@ -752,11 +786,19 @@ export function Read({
 
   // The highlighter and Compare: beside the study bar, or (iPad, docked) in the study pane's header.
   // The pen with a bar beneath, as Word's: in the verse's colour, or the pen's own when it has none.
-  const hlNow = hls[vkey(loc.book, loc.chapter, sel)];
+  // What the buttons act on: the verse chosen, or (a book open) its paragraph chosen.
+  const onPara = !!doc && psel !== null;
+  const hlKey = onPara ? docHlKey(doc!.module, doc!.chapter, psel!) : vkey(loc.book, loc.chapter, sel);
+  const what = onPara ? `paragraph ${psel}` : fmtRef({ ...loc, verse: sel });
+  const isMarked = onPara ? bm.has(paraMark(psel!)) : marked(sel);
+  const toggleMark = () =>
+    onPara ? bookmarks.toggle(paraMark(psel!)) : bookmarks.toggle({ ref: { book: loc.book, chapter: loc.chapter, verse: sel }, bible });
+  const paraLabel = onPara ? docLabel(bookTitle, doc!.chapter, psel!) : "";
+  const hlNow = hls[hlKey];
   const hlButton = (
     <button
       className={`round listen hlbtn ${hlOpen ? "open" : ""}`}
-      aria-label={`Highlight ${fmtRef({ ...loc, verse: sel })}`}
+      aria-label={`Highlight ${what}`}
       aria-expanded={hlOpen}
       onClick={() => setHlOpen(!hlOpen)}
     >
@@ -768,23 +810,22 @@ export function Read({
   );
   const bmkButton = (
     <button
-      className={`round listen bmkbar ${marked(sel) ? "on" : ""}`}
-      aria-label={marked(sel) ? `Remove the bookmark on ${fmtRef({ ...loc, verse: sel })}` : `Bookmark ${fmtRef({ ...loc, verse: sel })}`}
-      aria-pressed={marked(sel)}
-      onClick={() => bookmarks.toggle({ ref: { book: loc.book, chapter: loc.chapter, verse: sel }, bible })}
+      className={`round listen bmkbar ${isMarked ? "on" : ""}`}
+      aria-label={isMarked ? `Remove the bookmark on ${what}` : `Bookmark ${what}`}
+      aria-pressed={isMarked}
+      onClick={toggleMark}
     >
-      <Icon name="bookmark" size={20} fill={marked(sel) ? "currentColor" : undefined} />
+      <Icon name="bookmark" size={20} fill={isMarked ? "currentColor" : undefined} />
     </button>
   );
-  const hasNotes = noted(sel);
+  const hasNotes = onPara ? paraEntries(psel!).length > 0 : noted(sel);
+  const startNote = () => (onPara ? newEntryOn(paraLabel) : newEntry({ ...loc, verse: sel }));
   const noteButton = (
     <button
       className={`round listen notebtn ${notesOpen ? "open" : ""} ${hasNotes ? "has" : ""}`}
-      aria-label={
-        hasNotes ? `Journal entries on ${fmtRef({ ...loc, verse: sel })}` : `Write in the journal on ${fmtRef({ ...loc, verse: sel })}`
-      }
+      aria-label={hasNotes ? `Journal entries on ${what}` : `Write in the journal on ${what}`}
       aria-expanded={hasNotes ? notesOpen : undefined}
-      onClick={() => (hasNotes ? setNotesOpen(!notesOpen) : newEntry({ ...loc, verse: sel }))}
+      onClick={() => (hasNotes ? setNotesOpen(!notesOpen) : startNote())}
     >
       <Icon name="note" size={22} />
     </button>
@@ -825,9 +866,9 @@ export function Read({
   // The highlighter's colours or the verse's journal entries: above the buttons under the text, or
   // (iPad, docked) under the buttons in the study pane.
   const popup = hlOpen ? (
-    <div className="hlstrip" role="group" aria-label={`Highlight ${fmtRef({ ...loc, verse: sel })}`}>
+    <div className="hlstrip" role="group" aria-label={`Highlight ${what}`}>
       {HL_COLORS.map((c) => {
-        const k = vkey(loc.book, loc.chapter, sel);
+        const k = hlKey;
         const on = hls[k] === c;
         return (
           <button
@@ -843,12 +884,12 @@ export function Read({
           />
         );
       })}
-      {hls[vkey(loc.book, loc.chapter, sel)] && (
+      {hls[hlKey] && (
         <button
           className="hlclear"
           aria-label="Remove the highlight"
           onClick={() => {
-            highlights.set(vkey(loc.book, loc.chapter, sel), null);
+            highlights.set(hlKey, null);
             setHlOpen(false);
           }}
         >
@@ -857,7 +898,11 @@ export function Read({
       )}
     </div>
   ) : notesOpen ? (
-    <VerseNotes at={{ ...loc, verse: sel }} onClose={() => setNotesOpen(false)} />
+    onPara ? (
+      <VerseNotes entries={paraEntries(psel!)} name={`paragraph ${psel}`} onNew={startNote} onClose={() => setNotesOpen(false)} />
+    ) : (
+      <VerseNotes at={{ ...loc, verse: sel }} onClose={() => setNotesOpen(false)} />
+    )
   ) : null;
 
   return (
@@ -981,6 +1026,10 @@ export function Read({
                 onChapter={(c) => openDoc(doc.module, c)}
                 reading={readingDoc}
                 readingAt={readingDoc ? pl.at : undefined}
+                sel={psel}
+                goPara={goPara}
+                onPick={(n) => setPsel(psel === n ? null : n)}
+                marks={paraMarks}
               />
             ) : comparing ? (
               <CompareView
@@ -1168,6 +1217,16 @@ export function Read({
       {!docked && !doc && !pl.on && (
         <div className="studyrow">
           {viewSeg}
+          {hlButton}
+          {bmkButton}
+          {noteButton}
+        </div>
+      )}
+      {/* A book's paragraph chosen: the same buttons, on phones and tablets alike. */}
+      {onPara && popup}
+      {onPara && (
+        <div className="studyrow pararow">
+          <span className="paraname">¶{psel}</span>
           {hlButton}
           {bmkButton}
           {noteButton}

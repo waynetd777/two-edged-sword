@@ -55,7 +55,8 @@ Tap any word in a commentary, a dictionary entry or a book to look it up: the Gr
 ## Bookmarks
 
 - Tap the bookmark under the text to bookmark the verse. Tap it again to remove it.
-- Your bookmarks are under **Bookmarked** in Go to.
+- In a book, choose a paragraph to bookmark it, or tap the bookmark beside the chapter's title for the whole chapter.
+- Your bookmarks are under **Bookmarked** in Go to. A bookmark on a book's paragraph opens the chapter at that paragraph.
 
 ## Search
 
@@ -133,6 +134,7 @@ Our Daily Bread, Heartlight and websites of your own can be a Devotional step. T
 - **To download**: more modules, free. Tap the arrow to download one.
 - **ⓘ**: a module's About, with its cover. Tap the cover to see it full screen.
 - **Read** opens a book or devotional. To go to another chapter, tap the chapter name at the top.
+- A book's paragraphs are numbered as on your computer. Tap a paragraph to choose it: the highlighter, bookmark and note buttons appear under the text for it. Tap it again to let it go.
 
 ## Add your own modules
 

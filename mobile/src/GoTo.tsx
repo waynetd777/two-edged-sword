@@ -27,7 +27,7 @@ export function GoTo({
   startOnBooks?: boolean;
   /** The book open now: its chapters show first, this one marked. */
   openDoc?: { module: string; chapter: string } | null;
-  onDoc: (module: string, chapter: string) => void;
+  onDoc: (module: string, chapter: string, para?: number) => void;
   /** Opens the Library, for more books. */
   onLibrary: () => void;
   at: { book: number; chapter: number };
@@ -45,8 +45,8 @@ export function GoTo({
   useEffect(() => {
     scene.then((sc) => sc.includes("saved") && setSide("saved"));
   }, []);
-  const open = (m: Mark) => (m.doc ? onDoc(m.doc.module, m.doc.chapter) : m.ref && onGo(m.ref));
-  const label = (m: Mark) => (m.doc ? m.doc.chapter : m.ref ? fmtRef(m.ref) : "");
+  const open = (m: Mark) => (m.doc ? onDoc(m.doc.module, m.doc.chapter, m.doc.para) : m.ref && onGo(m.ref));
+  const label = (m: Mark) => (m.doc ? `${m.doc.chapter}${m.doc.para ? ` ¶${m.doc.para}` : ""}` : m.ref ? fmtRef(m.ref) : "");
   const where = (m: Mark) => (m.doc ? m.doc.title : (m.bible ?? "").toUpperCase());
   const [bk, setBk] = useState<Module | null>(() => (openDoc ? (bookModules.find((m) => m.id === openDoc.module) ?? null) : null));
   const [chapterTitles, setChapterTitles] = useState<string[] | null>(null);

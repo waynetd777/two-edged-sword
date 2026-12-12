@@ -1228,6 +1228,43 @@ mark {
   -webkit-user-select: text;
   user-select: text;
 }
+/* Each paragraph numbered in a column of its own, as the desktop shows a book (DocReader). */
+.prose.doc .dpara {
+  display: grid;
+  grid-template-columns: 1.6em 1fr;
+  column-gap: 6px;
+  align-items: start;
+}
+/* As tall as the text's first line, so it sits on that line, and at the top of a picture. */
+.prose.doc .dnum {
+  margin: 0;
+  text-align: right;
+  vertical-align: baseline;
+  line-height: calc(var(--read-size) * 1.6);
+}
+.prose.doc .dtext {
+  min-width: 0;
+}
+/* A paragraph chosen, and a coloured one: its colour drawn with the verses' pen (.pen, below). */
+.prose.doc .dpara {
+  padding: 2px 8px;
+  margin: 0 -8px 4px;
+  border-radius: 6px;
+}
+.prose.doc .dtext.inl > .pen > p {
+  display: inline;
+  margin: 0;
+}
+/* Its buttons under the text: which paragraph, then the highlighter, bookmark and note. */
+.pararow {
+  align-items: center;
+}
+.pararow .paraname {
+  flex: 1;
+  font-weight: 600;
+  color: var(--muted);
+  padding-left: 6px;
+}
 .prose.doc img {
   display: block;
   max-width: 100%;
@@ -1579,6 +1616,22 @@ input[type="range"] {
 .prose.doc {
   position: relative;
 }
+/* ...or, where the web view can, the word itself coloured as .said colours it. */
+::highlight(said) {
+  color: #ffffff;
+}
+/* Behind the text: its own stacking context, so the box is above the paragraph's tint, under its words. */
+.prose.doc .dtext {
+  position: relative;
+  isolation: isolate;
+}
+.saidbg {
+  position: absolute;
+  z-index: -1;
+  background: var(--fill);
+  border-radius: 3px;
+  pointer-events: none;
+}
 .saidbox {
   position: absolute;
   z-index: 1;
@@ -1827,7 +1880,8 @@ input[type="range"] {
   --hl-mix: 22%;
 }
 .v.hl > .vt,
-.pv.hl {
+.pv.hl,
+.dpara.hl > .dtext > .pen {
   --hlx: color-mix(in srgb, var(--hl) calc(var(--hl-mix) * 1.6), transparent);
   --hly: color-mix(in srgb, var(--hl) var(--hl-mix), transparent);
   background: linear-gradient(
@@ -2027,7 +2081,8 @@ input.field {
   --red-on-hl: #ffb0a9;
 }
 .v.hl .red,
-.pv.hl .red {
+.pv.hl .red,
+.dpara.hl .red {
   color: var(--red-on-hl);
 }
 

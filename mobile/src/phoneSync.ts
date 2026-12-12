@@ -138,7 +138,7 @@ function docAtNow(): Record<string, string> {
 
 const toSync = (m: Mark): SyncMark =>
   m.doc
-    ? { module: m.doc.module, title: m.doc.chapter, para: m.doc.para ?? 1, ...(m.doc.kind ? { kind: m.doc.kind } : {}), created: m.at }
+    ? { module: m.doc.module, title: m.doc.chapter, para: m.doc.para ?? 0, ...(m.doc.kind ? { kind: m.doc.kind } : {}), created: m.at }
     : {
         book: m.ref!.book,
         chapter: m.ref!.chapter,
@@ -158,7 +158,7 @@ const fromSync = (m: SyncMark): Mark =>
           module: m.module,
           chapter: m.title,
           title: bookTitle(m.module),
-          ...(m.para !== 1 ? { para: m.para } : {}),
+          ...(m.para > 0 ? { para: m.para } : {}),
           ...(m.kind ? { kind: m.kind } : {}),
         },
         at: m.created,

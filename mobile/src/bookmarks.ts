@@ -27,7 +27,7 @@ const changed = () => {
 
 const same = (a: Mark, b: Mark) =>
   a.doc || b.doc
-    ? a.doc?.module === b.doc?.module && a.doc?.chapter === b.doc?.chapter
+    ? a.doc?.module === b.doc?.module && a.doc?.chapter === b.doc?.chapter && a.doc?.para === b.doc?.para
     : a.ref?.book === b.ref?.book && a.ref?.chapter === b.ref?.chapter && a.ref?.verse === b.ref?.verse;
 /** The same chapter: what Recent keeps one of. */
 const sameChapter = (a: Mark, b: Mark) =>

@@ -222,6 +222,22 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
     });
   };
   const selMarked = !!sel && marked(sel.from - 1);
+  // The whole chapter bookmarked, as the phone does it: a bookmark on paragraph 0 (sync.ts markKey).
+  const chapterMarked = marked(-1);
+  const chapterMark = (
+    <button
+      type="button"
+      className={`ibtn ${chapterMarked ? "on" : ""}`}
+      title={chapterMarked ? `Remove the bookmark on this ${unit}` : `Bookmark this ${unit}`}
+      aria-pressed={chapterMarked}
+      onClick={() => app.toggleDocBookmark({ module: doc.module, title: doc.title, kind, para: 0 })}
+    >
+      <Icon
+        name="bookmark"
+        style={{ fill: chapterMarked ? "var(--accent)" : "none", color: chapterMarked ? "var(--accent)" : undefined }}
+      />
+    </button>
+  );
   const toolbar = sel && (
     <div
       className="vtool fold-doc"
@@ -633,9 +649,12 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
                     {mod?.title}
                     {titles.length ? ` · ${i + 1} of ${titles.length}` : ""}
                   </div>
-                  <h1 data-quiet-anchor style={{ margin: 0, font: "400 40px/1.1 var(--display)", letterSpacing: "0.02em" }}>
-                    {doc.title}
-                  </h1>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <h1 data-quiet-anchor style={{ margin: 0, font: "400 40px/1.1 var(--display)", letterSpacing: "0.02em" }}>
+                      {doc.title}
+                    </h1>
+                    {chapterMark}
+                  </div>
                 </div>
               ) : (
                 <div style={{ padding: "18px 0 14px" }}>
@@ -643,9 +662,12 @@ export function DocReader({ focus, setFocus, openPalette }: { focus: boolean; se
                     {mod?.title}
                     {titles.length ? ` · ${i + 1} of ${titles.length}` : ""}
                   </div>
-                  <h1 data-quiet-anchor style={{ margin: "6px 0 0", font: "500 30px/1.15 var(--display)" }}>
-                    {doc.title}
-                  </h1>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+                    <h1 data-quiet-anchor style={{ margin: 0, font: "500 30px/1.15 var(--display)" }}>
+                      {doc.title}
+                    </h1>
+                    {chapterMark}
+                  </div>
                 </div>
               )}
               {art ? (

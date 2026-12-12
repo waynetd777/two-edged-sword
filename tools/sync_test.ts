@@ -182,3 +182,9 @@ test("a day's worship songs sync one item per Worship step, checked by kind", ()
   assert.ok(!validValue("ws|p1|cv", { day: "2026-01-02", songs: [], closing: { b: 50, c: 4, label: "Philippians 4" } }));
   assert.ok(!validValue("ws|p1|st1", { day: "2026-01-02", songs: [{ name: "A song" }] }));
 });
+
+test("a book's whole chapter is bookmarked as paragraph 0", () => {
+  const m = { module: "larkin", title: "1. The Prophetic Word", para: 0, created: "2026-12-12T00:00:00.000Z" };
+  assert.ok(validValue("bm|d|larkin|1. The Prophetic Word|0", m));
+  assert.ok(!validValue("bm|d|larkin|1. The Prophetic Word|1", m));
+});

@@ -91,7 +91,7 @@ The **Books** menu, beside the Bible picker, opens a reference book or devotiona
 down the side; a devotional opens on today's reading. The app comes with a shelf of books (the
 [Library guide](library.md#built-in-modules) lists them). Click a Bible reference in a book to open it.
 
-Paragraphs work like verses: click one to highlight it, bookmark it, add a note, listen from there, ask about it or copy it.
+Paragraphs work like verses: click one to highlight it, bookmark it, add a note, listen from there, ask about it or copy it. To bookmark the whole chapter, click the bookmark beside its title.
 The study pane has your notes on the chapter, the dictionaries and Ask. **ⓘ** shows what the book is: its cover,
 edition, source and terms. Click the cover to see it full screen.
 

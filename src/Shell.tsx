@@ -130,7 +130,8 @@ export function Sidebar() {
               >
                 <Icon name="bookmark" style={{ color: "var(--accent)", flexShrink: 0 }} />
                 <span className="t">{b.doc.title}</span>
-                <span className="r">¶{b.doc.para}</span>
+                {/* A whole chapter is paragraph 0. */}
+                {b.doc.para > 0 && <span className="r">¶{b.doc.para}</span>}
                 {remove("Remove bookmark", () => app.removeBookmark(b.id))}
               </button>
             ) : (

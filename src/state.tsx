@@ -224,7 +224,7 @@ export interface Bookmark {
   created: string;
   doc?: DocSpot;
 }
-/** A paragraph in a book: its chapter, and the paragraph's number there (from 1). */
+/** A paragraph in a book: its chapter, and the paragraph's number there (from 1; 0 is the whole chapter). */
 interface DocSpot {
   module: string;
   title: string;
