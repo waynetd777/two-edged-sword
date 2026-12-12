@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { scene } from "./api";
 import { WHAT_SYNCS } from "../../src/syncStatus";
-import { discover, pair, PAIR_AGAIN, syncLine, syncNow, unpair, useSync } from "./phoneSync";
+import { discover, pair, PAIR_AGAIN, syncLine, unpair, useSync, useSyncTap } from "./phoneSync";
 import { deviceName } from "./platform";
 
 type Found = Awaited<ReturnType<typeof discover>>[number];
@@ -21,6 +21,7 @@ export function SyncSettings() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [addr, setAddr] = useState("");
+  const tap = useSyncTap();
   /** An address typed in (as the computer's pairing code shows it), for when it isn't found. */
   const byAddress = () => {
     const [host, port] = addr.trim().split(":");
@@ -77,7 +78,7 @@ export function SyncSettings() {
           Syncing with <b>{s.paired.name}</b>
         </p>
         <p className="m" style={{ margin: "0 0 10px", overflowWrap: "anywhere" }}>
-          {s.busy ? "Syncing…" : s.needsPairing ? (s.error ?? PAIR_AGAIN) : syncLine(s)}
+          {tap.going ? "Syncing…" : s.needsPairing ? (s.error ?? PAIR_AGAIN) : syncLine(s)}
         </p>
         <div style={{ display: "flex", gap: 8 }}>
           {s.needsPairing ? (
@@ -91,8 +92,8 @@ export function SyncSettings() {
               Pair again
             </button>
           ) : (
-            <button className="secondary" disabled={s.busy} onClick={() => syncNow()}>
-              Sync now
+            <button className="secondary" disabled={tap.going} onClick={tap.sync}>
+              {tap.label}
             </button>
           )}
           <button className="secondary" onClick={unpair}>

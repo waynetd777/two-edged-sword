@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import { Icon as DeskIcon, Wordmark } from "../../src/icons";
 import { PHONE_SCREENS } from "../../src/screens";
 import type { Tab } from "./history";
-import { phoneProblem, syncLine, syncNow, useSync, useSyncLevel } from "./phoneSync";
+import { phoneProblem, syncLine, useSync, useSyncLevel, useSyncTap } from "./phoneSync";
 
 const SCREENS: { id: Tab; label: string; icon: string }[] = PHONE_SCREENS;
 
@@ -54,6 +54,7 @@ export function MenuButton() {
 export function MenuDrawer({ tab, onPick }: { tab: Tab; onPick: (t: Tab) => void }) {
   const shown = useOpen();
   const sync = useSync();
+  const tap = useSyncTap();
   const level = useSyncLevel();
   if (!shown) return null;
   const pick = (t: Tab) => {
@@ -90,7 +91,7 @@ export function MenuDrawer({ tab, onPick }: { tab: Tab; onPick: (t: Tab) => void
               <span className={`dot sync-${level}`} aria-hidden="true" />
               <span className="what">
                 <span className="t">
-                  {sync.busy ? "Syncing…" : level === "ok" ? `Synced with ${sync.paired.name}` : "Sync isn't right"}
+                  {tap.going ? "Syncing…" : level === "ok" ? `Synced with ${sync.paired.name}` : "Sync isn't right"}
                 </span>
                 <span className="s">{level === "ok" ? syncLine(sync) : phoneProblem(sync)}</span>
               </span>
@@ -99,8 +100,8 @@ export function MenuDrawer({ tab, onPick }: { tab: Tab; onPick: (t: Tab) => void
                   Pair again
                 </button>
               ) : (
-                <button className="secondary" disabled={sync.busy} onClick={() => syncNow().catch(() => {})}>
-                  Sync now
+                <button className="secondary" disabled={tap.going} onClick={tap.sync}>
+                  {tap.label}
                 </button>
               )}
             </>

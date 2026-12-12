@@ -110,6 +110,24 @@ const set = (s: Partial<SyncState>) => {
   state = { ...state, ...s };
   watchers.forEach((w) => w());
 };
+/** A Sync now button that shows its tap: a sync over Wi-Fi is too quick to see otherwise, so it says
+ *  Syncing… for a moment at least, then how it went. `sync` starts one; `label` is the button's wording. */
+export function useSyncTap() {
+  const [tap, setTap] = useState<"" | "going" | "done" | "failed">("");
+  const s = useSync();
+  const going = tap === "going" || s.busy;
+  const sync = async () => {
+    if (tap === "going") return;
+    setTap("going");
+    const shown = new Promise((r) => window.setTimeout(r, 700));
+    await syncNow().catch(() => {});
+    await shown;
+    setTap(state.error ? "failed" : "done");
+    window.setTimeout(() => setTap(""), 2500);
+  };
+  const label = going ? "Syncing…" : tap === "done" ? "Synced ✓" : tap === "failed" ? "Couldn't sync" : "Sync now";
+  return { sync, going, label };
+}
 export function useSync() {
   return useSyncExternalStore(
     (f) => {

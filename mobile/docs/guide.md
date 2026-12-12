@@ -275,7 +275,7 @@ Bookmarks, highlights, the journal, the prayer list, reading plans and their ste
 1. On the computer, open Settings › Phones and tablets and click **Show a pairing code**.
 2. Here, go to ☰ › Settings › Sync, tap **Pair with your computer**, and enter the code.
 
-After that it syncs by itself whenever the app is open and on the same Wi-Fi as the computer, with Two-edged Sword running there. **Sync now** syncs straight away. Your other phones and tablets catch up through the computer.
+After that it syncs by itself whenever the app is open and on the same Wi-Fi as the computer, with Two-edged Sword running there. **Sync now** syncs straight away. The button says **Syncing…**, then **Synced ✓**, or **Couldn't sync** with the reason beside it. Your other phones and tablets catch up through the computer.
 
 - The code works for 2 minutes, while Settings is open on the computer. Entered wrongly five times, it stops working: show a new one.
 - Sync is encrypted: nothing sent over the Wi-Fi can be read by anyone else on it.
