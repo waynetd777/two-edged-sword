@@ -4,6 +4,9 @@ The app is built with Tauri 2: a React and TypeScript frontend, built by Vite, a
 The Rust side reads the modules (e-Sword X's SQLite formats, read-only), keeps the search index,
 writes the journal, reads aloud and runs the AI tools for Ask. The frontend draws every screen.
 
+[SPEC.md](SPEC.md) numbers every thing the app promises, with the code that does it and how it
+is checked: read it before changing a feature, and keep it true when you do.
+
 **Contents:** [Commands](#commands) · [Security checks](#security-checks) · [Where things live](#where-things-live) · [Signing and Full Disk Access](#signing-and-full-disk-access) · [Open at Login](#open-at-login) · [Help](#help) · [Writing the docs](#writing-the-docs) · [Screenshots](#screenshots) · [The product page](#the-product-page) · [Differences from the KJV](#differences-from-the-kjv) · [Building modules](#building-modules) · [Writing modules](#writing-modules) · [Reference book format](#reference-book-format) · [The code](#the-code) · [The phone app](#the-phone-app) · [Licensed Bibles](#licensed-bibles)
 
 ## Commands
@@ -81,9 +84,38 @@ writes the journal, reads aloud and runs the AI tools for Ask. The frontend draw
     an effect must never return a call's result. Its `execCommand` styles the whole of any
     element it covers, so `styles.css` matches the highlighter's paint on any element, not only
     on spans.
-- `cargo test --lib` in `src-tauri` runs the Rust tests on Windows, except the spelling ones.
-  `.github/workflows/windows-tests.yml` runs them, and the TypeScript check, on every push to
-  `main` that changes the code.
+- The app also builds on Linux, likewise without screenshot mode:
+  - **Build**: needs Rust, Node, Python and the WebKitGTK stack — on Ubuntu or Debian,
+    `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+    libxdo-dev libasound2-dev`. `npx tauri build` makes the packages under
+    `src-tauri/target/release/bundle/` (`deb`, `rpm`, `appimage`), with the built-in modules
+    inside; `tauri.linux.conf.json` holds Linux' build settings.
+  - **Settings and folders**: data goes in `~/.local/share/Two-edged Sword` (`store::data_dir`),
+    and the journal in `~/Documents/Two-edged Sword` — or the home folder where there is no
+    Documents, which XDG only suggests.
+  - **macOS-only code**: `other.rs` stands in for the AppKit modules, as on Windows, and
+    `login_linux.rs`, `media_linux.rs` and `spell_linux.rs` for the three that answer
+    differently there. Any new AppKit call or macOS-only Tauri API needs the same `cfg`.
+  - **Title bar**: the window keeps the desktop's own, so `src/WindowControls.tsx` draws nothing
+    there, as on macOS (`isLinux` in `src/keys.ts`).
+  - **Reading aloud**: WebKitGTK has no `speechSynthesis`, so there are no system voices: the
+    natural offline voices (`neural.rs`) are the way to hear Scripture, and the no-voices dialog
+    offers nothing else.
+  - **Spelling**: Linux has no spell checker an app may ask, so the journal underlines nothing;
+    grammar is Harper's, as everywhere (`spell_linux.rs`).
+  - **Open at Login**: an XDG autostart entry (`login_linux.rs`), started with `--login` as on
+    Windows. An app run from inside an AppImage offers nothing, as its path changes every launch.
+  - **Keeping the display awake**: `systemd-inhibit` while reading aloud (`inhibit` in
+    `lib.rs`); where there is no systemd the display sleeps as it likes.
+  - **The tray**: the desktop's notification area (appindicator). A desktop that draws none —
+    GNOME without an extension — leaves the window's close button hiding it, with nothing in the
+    bar to bring it back; the desktop's own task list is the way in.
+  - **Songs**: files in the Music folder (`music_files.rs`), as on Windows.
+  - **Printing to PDF**: WebKitGTK gives the app no way to print the page to a file; the export
+    says so rather than failing quietly.
+- `cargo test --lib` in `src-tauri` runs the Rust tests on Windows and Linux, except the spelling
+  ones that ask an OS checker. `.github/workflows/windows-tests.yml` runs them, and the
+  TypeScript check, on every push to `main` that changes the code.
 - On macOS 27, release builds link with Rust's lld against the macOS 26 SDK (when it's installed),
   because macOS 27's linker sometimes breaks proc-macro builds ("can't find crate"). The comment in
   the Makefile explains.
@@ -433,7 +465,8 @@ the app run side by side (4 by default). It needs Pillow.
 
 The journal's PDF is the main window's page printed to a file with no print panel: WebKit's
 `NSPrintOperation` on a Mac, WebView2's `PrintToPdf` on Windows (`pdf.rs`). It prints with no
-margins; the page lays out each sheet itself.
+margins; the page lays out each sheet itself. WebKitGTK offers neither, so on Linux the export
+says it isn't available.
 
 - **Pages are made in the app.** WebKit's print cuts every page-height, through lines and pictures,
   and ignores `break-inside` and `break-after: avoid`. CSS columns don't help: they lay out

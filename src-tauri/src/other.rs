@@ -1,8 +1,10 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-//! Off macOS (Windows): the AppKit modules' places that have no Windows version, each with what
-//! lib.rs and the page call, doing nothing or saying there's nothing, so the rest of the app runs.
+//! Off macOS (Windows, Linux): the AppKit modules' places that have no version of their own,
+//! each with what lib.rs and the page calls, doing nothing or saying there's nothing, so the rest
+//! of the app runs. Where Linux answers differently — login items, media, spelling — a
+//! `*_linux.rs` module takes that one over.
 
 /// Reading aloud (tts.rs): no voices, so the page reads nothing.
 pub mod tts {

@@ -318,4 +318,41 @@ mod tests {
         assert_eq!(fts_query(&t, "born again", Mode::Phrase, true), "\"born again\" *");
         assert_eq!(fts_query(&t, "", Mode::All, true), "\"born\" * AND \"again\" *");
     }
+
+    /// Indexing and answering over the invented fixture library, which every machine has.
+    #[test]
+    fn the_fixture_indexes_and_answers() {
+        use crate::library::fixture;
+        let lib = Arc::new(fixture::library());
+        let dir = std::env::temp_dir().join(format!("tes-index-fix-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let idx = Index::new(dir.join("search-index.sqlite"));
+        idx.update(lib.clone()).unwrap();
+        assert!(idx.is_ready(Kind::Dictionary, "topics"), "the dictionary should be indexed");
+        assert!(idx.is_ready(Kind::Commentary, "notes"));
+        assert!(!idx.is_ready(Kind::Bible, "maker"), "Bibles aren't indexed");
+        // "spoken" is in the Light topic, the dictionary's first row.
+        let got = idx.candidates(Kind::Dictionary, "topics", &fts_query(&["spoken".to_string()], "", Mode::All, false)).unwrap();
+        assert_eq!(got, vec![1]);
+        // And an indexed search through run() finds it too.
+        let q = crate::search::Query {
+            text: "spoken".into(),
+            mode: Mode::All,
+            whole_words: false,
+            bible: "maker".into(),
+            book_from: 1,
+            book_to: 66,
+            strongs_bible: None,
+        };
+        let r = crate::search::run(&lib, Some(&idx), &q).unwrap();
+        assert!(
+            r.dictionaries.iter().any(|d| d.module == "topics" && d.hits.contains(&"Light".to_string())),
+            "{} dictionaries answered",
+            r.dictionaries.len()
+        );
+        // Nothing changed: a second update keeps the index ready.
+        idx.update(lib).unwrap();
+        assert!(idx.is_ready(Kind::Dictionary, "topics"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

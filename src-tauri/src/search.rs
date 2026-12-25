@@ -628,3 +628,74 @@ mod tests {
         assert!(matches("born", &terms, "born spirit", Mode::All, true).is_none());
     }
 }
+
+/// These run against the invented fixture library (`library::fixture`), which every machine has.
+#[cfg(test)]
+mod fixture_tests {
+    use super::*;
+    use crate::library::fixture;
+
+    fn query(text: &str, mode: Mode, whole: bool) -> Query {
+        Query { text: text.into(), mode, whole_words: whole, bible: "maker".into(), book_from: 1, book_to: 66, strongs_bible: None }
+    }
+
+    fn verses(r: &Results) -> Vec<(i64, i64, i64)> {
+        r.bible.hits.iter().map(|m| (m.book, m.chapter, m.verse)).collect()
+    }
+
+    #[test]
+    fn a_phrase_finds_two_verses() {
+        let lib = fixture::library();
+        let r = run(&lib, None, &query("light was", Mode::Phrase, false)).unwrap();
+        assert_eq!(verses(&r), vec![(1, 1, 2), (1, 1, 3)]);
+        assert_eq!(r.bible.count, 2);
+    }
+
+    #[test]
+    fn words_whole_and_part() {
+        let lib = fixture::library();
+        let r = run(&lib, None, &query("hevel", Mode::All, true)).unwrap();
+        assert_eq!(verses(&r), vec![(1, 1, 4), (1, 2, 2)], "whole word, either capitalisation");
+        // A word beginning finds what it begins: "keep" for Keeper and keepings.
+        let r = run(&lib, None, &query("keep", Mode::All, false)).unwrap();
+        assert!(verses(&r).contains(&(1, 2, 1)), "keepings: {:?}", verses(&r));
+        // …and nothing, when whole words are asked for.
+        let r = run(&lib, None, &query("keep", Mode::All, true)).unwrap();
+        assert!(verses(&r).is_empty(), "{:?}", verses(&r));
+    }
+
+    #[test]
+    fn a_strongs_number_searches_the_numbered_bible() {
+        let lib = fixture::library();
+        let mut q = query("H216", Mode::All, false);
+        q.strongs_bible = Some("number".into());
+        let r = run(&lib, None, &q).unwrap();
+        assert!(r.strongs);
+        assert_eq!(r.bible.count, 3, "two plain <num> and one escaped");
+        assert_eq!(r.bible.module, "number");
+        // A Bible without numbers answers nothing.
+        let r = run(&lib, None, &query("H216", Mode::All, false)).unwrap();
+        assert!(r.strongs && r.bible.count == 0);
+    }
+
+    #[test]
+    fn the_whole_library_answers() {
+        let lib = fixture::library();
+        // Dictionaries match on the definition, not the topic's name.
+        let r = run(&lib, None, &query("spoken", Mode::All, false)).unwrap();
+        let dicts = r.dictionaries.iter().map(|d| (&d.module, &d.hits)).collect::<Vec<_>>();
+        assert!(r.dictionaries.iter().any(|d| d.module == "topics" && d.hits.contains(&"Light".to_string())), "{dicts:?}");
+        // "gate" is in the almanac's chapter and in one devotional day.
+        let r = run(&lib, None, &query("gate", Mode::All, false)).unwrap();
+        assert!(
+            r.books.iter().any(|b| b.module == "almanac"),
+            "the almanac's chapter: {:?}",
+            r.books.iter().map(|b| &b.module).collect::<Vec<_>>()
+        );
+        assert!(
+            r.devotionals.iter().any(|d| d.module == "hours" && d.count == 1),
+            "the morning gate: {:?}",
+            r.devotionals.iter().map(|d| (&d.module, d.count)).collect::<Vec<_>>()
+        );
+    }
+}

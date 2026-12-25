@@ -431,3 +431,26 @@ async fn tell(app: &AppHandle, title: &str, text: &str) {
     let dialog = app.dialog().message(text).title(title).kind(MessageDialogKind::Info);
     let _ = tauri::async_runtime::spawn_blocking(move || dialog.blocking_show()).await;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remembers_what_it_was_told() {
+        // An empty updates.json reads as "never checked, skipped nothing"; a broken one loads as
+        // the same, since `load` falls back to the default.
+        let s: Saved = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.checked, 0);
+        assert_eq!(s.skipped, None);
+        // A skipped version survives the round trip.
+        let s = Saved { checked: 7, skipped: Some("1.4.0".into()) };
+        let s: Saved = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!((s.checked, s.skipped.as_deref()), (7, Some("1.4.0")));
+        // The window answers in lowercase; anything else isn't an answer.
+        assert!(matches!(serde_json::from_str::<Answer>("\"install\"").unwrap(), Answer::Install));
+        assert!(matches!(serde_json::from_str::<Answer>("\"later\"").unwrap(), Answer::Later));
+        assert!(matches!(serde_json::from_str::<Answer>("\"skip\"").unwrap(), Answer::Skip));
+        assert!(serde_json::from_str::<Answer>("\"Install\"").is_err());
+    }
+}

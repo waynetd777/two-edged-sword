@@ -4,6 +4,10 @@
 /** The app's shortcuts are ⌘ on macOS and Ctrl on Windows. */
 export const isMac = navigator.userAgent.includes("Mac");
 
+/** Linux (WebKitGTK): Ctrl as on Windows, but the window keeps its own buttons and the web view
+ *  has no speechSynthesis. */
+export const isLinux = navigator.userAgent.includes("Linux");
+
 /** Whether the shortcut key (⌘ or Ctrl) is held. */
 export const cmdKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (isMac ? e.metaKey : e.ctrlKey);
 
@@ -32,7 +36,7 @@ function isolate(s: string): string {
   return s.replace(/[⌃⌥⇧⌘]+(?:-[A-Za-z]+|[^\s)·⌃⌥⇧⌘-])?|(?:Ctrl|Alt|Shift)(?:\+[^\s)·+]+)+/g, (m) => `\u2066${m}\u2069`);
 }
 
-/** What the app's words call the computer and its parts, on macOS and on Windows. */
-export const OS = isMac ? "macOS" : "Windows";
+/** What the app's words call the computer and its parts, on each system. */
+export const OS = isMac ? "macOS" : isLinux ? "Linux" : "Windows";
 export const MACHINE = isMac ? "Mac" : "PC";
-export const FILES_APP = isMac ? "Finder" : "File Explorer";
+export const FILES_APP = isMac ? "Finder" : isLinux ? "Files" : "File Explorer";

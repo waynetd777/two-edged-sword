@@ -1,6 +1,6 @@
 # Features
 
-A Bible study app for macOS and Windows, for reading Bibles, commentaries, dictionaries and books beside your own notes. It comes with a library of them, so it works with nothing else installed: the [Library guide](library.md#built-in-modules) lists them. It also reads modules in e-Sword X's formats: ones you add yourself, and on a Mac e-Sword X's library if you have it. It never changes them: your journal, highlights and plans are kept separately.
+A Bible study app for macOS, Windows and Linux, for reading Bibles, commentaries, dictionaries and books beside your own notes. It comes with a library of them, so it works with nothing else installed: the [Library guide](library.md#built-in-modules) lists them. It also reads modules in e-Sword X's formats: ones you add yourself, and on a Mac e-Sword X's library if you have it. It never changes them: your journal, highlights and plans are kept separately.
 
 <!-- github -->
 **Contents:** [First run](#first-run) · [Updates](#updates) · [On Windows](#on-windows) · [Getting around](#getting-around) · [Languages](#languages) · [Help check a translation](#help-check-a-translation) · [Settings](#settings) · [Sync with your phone](#sync-with-your-phone) · [Licence and credits](#licence-and-credits)

@@ -1,6 +1,6 @@
 # Two-edged Sword
 
-A Bible study app for macOS, Windows, iPhone, iPad and Android, for reading Bibles, commentaries, dictionaries and books
+A Bible study app for macOS, Windows, Linux, iPhone, iPad and Android, for reading Bibles, commentaries, dictionaries and books
 beside your own notes. It comes with a library of Bibles, commentaries, dictionaries and books, so it works with nothing else installed
 ([what's included](#whats-included)), and also reads modules in e-Sword X's formats: your own, and on a Mac
 e-Sword X's library if you have it. It never changes them: your journal, highlights and plans are kept separately.
@@ -116,8 +116,8 @@ Listening downloads each; the computer's own voices need no download.
 Every file is pinned by SHA-256 and checked before it is used; [Development › Natural offline
 voices](docs/development.md#natural-offline-voices) lists each source, revision and licence. Each
 pack installs once into the app's `neural` folder — `%APPDATA%\com.wayned.two-edged-sword\neural`
-on Windows, `~/Library/Application Support/com.wayned.two-edged-sword/neural` on a Mac — and works
-offline afterwards. `tools/get-models.py` fetches them from the command line instead, reading the same
+on Windows, `~/Library/Application Support/com.wayned.two-edged-sword/neural` on a Mac,
+`~/.local/share/com.wayned.two-edged-sword/neural` on Linux — and works offline afterwards. `tools/get-models.py` fetches them from the command line instead, reading the same
 pinned list the app uses and resuming an interrupted download where it stopped:
 
 ```

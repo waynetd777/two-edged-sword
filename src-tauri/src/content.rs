@@ -754,3 +754,70 @@ mod library_tests {
         }
     }
 }
+
+/// These run against the invented fixture library (`library::fixture`), which every machine has.
+#[cfg(test)]
+mod fixture_tests {
+    use super::*;
+    use crate::library::fixture;
+
+    #[test]
+    fn chapters_and_sizes() {
+        let lib = fixture::library();
+        let ch = chapter(&lib, "maker", 1, 1).unwrap();
+        assert_eq!(ch.len(), 4);
+        assert_eq!(ch[1].v, 2);
+        assert!(ch[1].text.contains("light was spoken"), "{}", ch[1].text);
+        assert!(chapter(&lib, "maker", 1, 3).unwrap().is_empty(), "there is no chapter 3");
+        let sizes = chapter_sizes(&lib, "maker").unwrap();
+        assert!(sizes.contains(&(1, 1, 4)) && sizes.contains(&(1, 2, 2)), "{sizes:?}");
+    }
+
+    #[test]
+    fn commentary_verse_chapter_and_book() {
+        let lib = fixture::library();
+        let c = commentary(&lib, "notes", 1, 1, 1).unwrap();
+        assert!(c.verse.iter().any(|e| e.html.contains("Two notes")), "{:?}", c.verse.len());
+        assert!(c.chapter.is_none(), "ch 1 has no chapter note of its own");
+        assert!(c.book.as_deref().is_some_and(|t| t.contains("book note")), "the book note rides with every verse");
+        let c = commentary(&lib, "notes", 1, 2, 1).unwrap();
+        assert!(c.chapter.as_deref().is_some_and(|t| t.contains("second hour")), "{:?}", c.chapter);
+        assert!(c.book.as_deref().is_some_and(|t| t.contains("garden and its Keeper")), "{:?}", c.book);
+        let cov = coverage(&lib, 1, 1, 1);
+        let n = cov.iter().find(|c| c.id == "notes").expect("notes covers 1:1");
+        assert_eq!(n.range, Some((1, 1, 1, 2)));
+        assert!(n.title == "Notes on the Garden", "{}", n.title);
+        assert!(coverage(&lib, 1, 2, 1).iter().any(|c| c.id == "notes"), "the book note covers every verse");
+    }
+
+    #[test]
+    fn lexicon_article_and_dictionary_topics() {
+        let lib = fixture::library();
+        let a = article(&lib, Kind::Lexicon, "strong", "H216").unwrap().unwrap();
+        assert!(a.html.contains("shining"), "{}", a.html);
+        assert!(article(&lib, Kind::Lexicon, "strong", "H999").unwrap().is_none(), "no such topic");
+        let hits = find_topics(&lib, "light", 20);
+        assert!(hits.iter().any(|t| t.topic == "Light" && t.module == "topics"), "{:?}", hits.iter().map(|t| &t.topic).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn strongs_markup_plain_and_escaped() {
+        let lib = fixture::library();
+        // Two plain <num> in chapter 1 and one escaped &lt;num&gt; in chapter 2.
+        let total: i64 = strongs_by_book(&lib, "number", "H216").unwrap().into_iter().map(|(_, n)| n).sum();
+        assert_eq!(total, 3);
+        let verses = strongs_verses(&lib, "number", "H216", None, 10).unwrap();
+        assert_eq!(verses.len(), 3);
+        let where_ = verses.iter().map(|v| (v.chapter, v.verse)).collect::<Vec<_>>();
+        assert!(where_.contains(&(2, 2)), "the escaped one: {where_:?}");
+        assert!(strongs_by_book(&lib, "maker", "H216").unwrap().is_empty(), "the plain Bible has no numbers");
+    }
+
+    #[test]
+    fn devotional_days() {
+        let lib = fixture::library();
+        assert_eq!(devotion_titles(&lib, "hours").unwrap(), vec!["January 1", "January 2"]);
+        assert!(devotion(&lib, "hours", "January 1").unwrap().unwrap().contains("morning gate"));
+        assert!(devotion(&lib, "hours", "February 30").unwrap().is_none());
+    }
+}

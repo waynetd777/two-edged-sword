@@ -6,7 +6,7 @@
 // as wide as those and as tall as the top bar above its divider, over every screen and dialog.
 // Close goes through the window's close request, the same path as the native X, so lib.rs hides
 // the window to the notification area as before. Nothing renders on macOS, which keeps its
-// traffic lights.
+// traffic lights, or on Linux, where the desktop draws the window's own title bar.
 //
 // Windows 11 offers its snap layouts over the maximise button only to a window that answers the
 // system's hit-test there, which the page can't: src-tauri/src/snap_win.rs puts a window of its own
@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
 import { t } from "./i18n";
-import { isMac } from "./keys";
+import { isLinux, isMac } from "./keys";
 
 const Glyph = ({ d }: { d: string }) => (
   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" shapeRendering="crispEdges">
@@ -30,7 +30,7 @@ export function WindowControls() {
   const [hover, setHover] = useState(false);
   const max = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (isMac) return;
+    if (isMac || isLinux) return;
     const w = getCurrentWindow();
     // The snap-layout window goes over the button, in the window's physical pixels.
     const place = () => {
@@ -57,7 +57,7 @@ export function WindowControls() {
       void api.windowMaxButton(null).catch(() => {});
     };
   }, []);
-  if (isMac) return null;
+  if (isMac || isLinux) return null;
   const w = () => getCurrentWindow();
   return (
     <div className="winctl" role="group" aria-label={t("Window")}>

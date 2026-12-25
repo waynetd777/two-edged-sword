@@ -1,16 +1,15 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-// Windows has the app without the AppKit parts, which other.rs stands in for.
+// Off macOS the AppKit parts are stood in for: Windows by other.rs, Linux by other.rs and the
+// *_linux.rs modules.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports, unused_variables))]
-#[cfg(not(any(target_os = "macos", windows, test)))]
-compile_error!("Two-edged Sword runs on macOS and Windows.");
 
 mod assistant;
 mod blue;
 mod books;
 mod content;
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 mod grammar;
 mod help;
 mod i18n;
@@ -23,6 +22,9 @@ mod login_item;
 #[cfg(windows)]
 #[path = "login_win.rs"]
 mod login_item;
+#[cfg(target_os = "linux")]
+#[path = "login_linux.rs"]
+mod login_item;
 #[cfg(target_os = "macos")]
 mod login_launch;
 #[cfg(target_os = "macos")]
@@ -30,8 +32,12 @@ mod media;
 #[cfg(windows)]
 #[path = "media_win.rs"]
 mod media;
+#[cfg(target_os = "linux")]
+#[path = "media_linux.rs"]
+mod media;
 mod music;
-#[cfg(windows)]
+// The Music folder's files, played by the page: there's no Music app to drive on either.
+#[cfg(any(windows, target_os = "linux"))]
 mod music_files;
 mod neural;
 mod pdf;
@@ -50,6 +56,9 @@ mod snap_win;
 mod spell;
 #[cfg(windows)]
 #[path = "spell_win.rs"]
+mod spell;
+#[cfg(target_os = "linux")]
+#[path = "spell_linux.rs"]
 mod spell;
 mod store;
 mod study;
@@ -342,7 +351,19 @@ fn app_version(app: AppHandle) -> (String, String) {
 /// The journal's folder unless Settings names another.
 #[tauri::command]
 fn journal_default_dir() -> String {
-    store::home().join("Documents/Two-edged Sword").to_string_lossy().to_string()
+    // Linux only promises a home folder; XDG suggests Documents but nobody must provide it.
+    #[cfg(target_os = "linux")]
+    let docs = {
+        let d = store::home().join("Documents");
+        if d.is_dir() {
+            d
+        } else {
+            store::home()
+        }
+    };
+    #[cfg(not(target_os = "linux"))]
+    let docs = store::home().join("Documents");
+    docs.join("Two-edged Sword").to_string_lossy().to_string()
 }
 
 /// A folder the user chose: an absolute path with no `..` in it, and not in the app's own data
@@ -387,18 +408,18 @@ fn journal_save(dir: String, entry: journal::Entry) -> Result<(), String> {
     journal::save(&chosen_dir(&dir)?, &entry)
 }
 
-// Songs on Windows (music_files.rs): the Music folder's files, played by the page.
-#[cfg(windows)]
+// Songs on Windows and Linux (music_files.rs): the Music folder's files, played by the page.
+#[cfg(any(windows, target_os = "linux"))]
 #[tauri::command(async)]
 fn music_files() -> Result<Vec<music_files::FileTrack>, String> {
     music_files::tracks()
 }
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[tauri::command(async)]
 fn music_file(path: String) -> Result<tauri::ipc::Response, String> {
     music_files::bytes(&path).map(tauri::ipc::Response::new)
 }
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[tauri::command(async)]
 fn music_file_extra(path: String) -> Result<music_files::Extra, String> {
     music_files::extra(&path)
@@ -412,7 +433,7 @@ fn window_max_button(window: tauri::WebviewWindow, rect: Option<(i32, i32, i32, 
     snap_win::set_max_button(&window, rect);
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[tauri::command(async)]
 fn music_file_artwork(path: String) -> Result<tauri::ipc::Response, String> {
     music_files::artwork(&path).map(tauri::ipc::Response::new)
@@ -455,11 +476,39 @@ fn keep_awake(on: bool) -> Result<(), String> {
         unsafe { SetThreadExecutionState(state) };
         Ok(())
     }
-    #[cfg(not(windows))]
-    caffeinate(on)
+    #[cfg(target_os = "macos")]
+    return caffeinate(on);
+    #[cfg(target_os = "linux")]
+    return inhibit(on);
 }
 
-#[cfg(not(windows))]
+/// While reading aloud on Linux, `systemd-inhibit` holds the screen from blanking until it dies
+/// (the job caffeinate does on macOS). Where there is no systemd, nothing is held and Ok: the
+/// display sleeps as it likes, which is what a computer without a power manager does anyway.
+#[cfg(target_os = "linux")]
+fn inhibit(on: bool) -> Result<(), String> {
+    use std::sync::Mutex;
+    static CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
+    let mut c = CHILD.lock().unwrap_or_else(|e| e.into_inner());
+    if on {
+        if let Some(ch) = c.as_mut() {
+            if ch.try_wait().ok().flatten().is_none() {
+                return Ok(());
+            }
+        }
+        // The inhibitor ends with its program, and the program ends with the app if it dies.
+        *c = std::process::Command::new("systemd-inhibit")
+            .args(["--what=idle", "--mode=block", "--who", "Two-edged Sword", "sleep", "infinity"])
+            .spawn()
+            .ok();
+    } else if let Some(mut ch) = c.take() {
+        let _ = ch.kill();
+        let _ = ch.wait();
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
 fn caffeinate(on: bool) -> Result<(), String> {
     use std::sync::Mutex;
     static CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
@@ -1050,13 +1099,13 @@ pub fn run() {
             spell_ignore,
             keep_awake,
             music_tracks,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             music_files,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             music_file,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             music_file_extra,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             music_file_artwork,
             #[cfg(windows)]
             window_max_button,
