@@ -23,7 +23,10 @@ print, the notes and quotations under each statement, is indented. His Bible ref
 contents, the indexes and the transcribers' notes are left out.
 
 The file is taken as it was when this was written, checked against its sha256: Gutenberg's files have no
-versions, so a changed one stops the build until it's looked at. Downloads are cached in
+versions, so a changed one stops the build until it's looked at. (Re-pinned 2026-12-28 after Gutenberg
+re-generated every -images.html with Ebookmaker 0.14.6: the books' text was checked word by word against
+the Wayback Machine's copies of the previous files — only their boilerplate changed, "ebook"→"eBook", a
+™, an added "Other information" line, and the Foundation's new address.) Downloads are cached in
 ~/Library/Caches/Two-edged Sword/gutenberg. Writes to the app's modules folder, or to `into`.
 """
 
@@ -42,7 +45,7 @@ CACHE = CACHES / "gutenberg"
 BOOKS = {
     "foxe": dict(
         url="https://www.gutenberg.org/cache/epub/22400/pg22400-images.html",
-        sha256="2d6d9403042e3c9db9a9fc89d505e0e551190c1e8f2b376a8fadbf98b74ff5a4",
+        sha256="90ad091b07c3022a3796cc26c1eb95e82b7cb35daf25321af5cea763fba1538b",
         cover=dict(
             title=[("FOX’S", 60), ("BOOK OF", 60), ("MARTYRS", 78)],
             author=[("JOHN FOXE", 36), ("EDITED BY", 20), ("WILLIAM BYRON FORBUSH", 26)],
@@ -59,15 +62,15 @@ BOOKS = {
         parts=[  # the three volumes: (url, sha256)
             (
                 "https://www.gutenberg.org/cache/epub/44035/pg44035-images.html",
-                "23342053eed80c91f35582f1576c0496af1792a7cc9ef7ced514005b007e465c",
+                "b9ba0b51035fbc044b30a4d8e086feeb992b85ade13ea3b823ba56dc9ae84b28",
             ),
             (
                 "https://www.gutenberg.org/cache/epub/44555/pg44555-images.html",
-                "248f5027938c64e1c6a5a73abd187a0a824b2ebb2928231741a3fa83cdd33011",
+                "427d0f932c1a99e11cae7b665f2bf28fce9e3890ff92d440f66b0c7f88500590",
             ),
             (
                 "https://www.gutenberg.org/cache/epub/45283/pg45283-images.html",
-                "4a512d54af499e298164758f38aee976901bbe97844453ccb024fa30e56d419e",
+                "56e4c2752d2294633c2fbc5e464e9167af0e960f0bb175b7919cc397ac0f4bbc",
             ),
         ],
         chapters="strong",

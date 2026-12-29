@@ -15,7 +15,7 @@ import { bidiIsolate, LANGS, Lang, pn, t, tIn, unchecked } from "./i18n";
 import { READ_FONTS, READ_SIZE, ReadFont, useApp } from "./state";
 import { confirmDelete, Popover, SearchList, Seg, Switch } from "./ui";
 import { WEBSITE } from "./website";
-import { isMac, MACHINE, OS, shortcut } from "./keys";
+import { isLinux, isMac, MACHINE, OS, shortcut } from "./keys";
 import { deviceLevel, deviceLine } from "./syncStatus";
 import { READ_SAMPLE } from "./reading";
 import { takeOpenAtPhones, useSyncDevices } from "./syncDevices";
@@ -280,7 +280,9 @@ export function SettingsScreen() {
               hint={
                 isMac
                   ? t("More voices: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices.")
-                  : t("More voices: Windows Settings › Time & language › Speech › Add voices.")
+                  : isLinux
+                    ? undefined // its web view has no voices: the natural ones below are the only ones
+                    : t("More voices: Windows Settings › Time & language › Speech › Add voices.")
               }
             >
               <div style={{ width: 320 }}>

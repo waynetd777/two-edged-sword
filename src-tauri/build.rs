@@ -7,6 +7,12 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-lib=framework=ServiceManagement");
     }
+    // Linux: sherpa-onnx's static C++ archives need the C++ runtime, which its crate only asks
+    // for when it links shared. As a raw linker argument it lands after the archives that need
+    // it; as a link-lib directive it would come before them, and --as-needed would drop it.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        println!("cargo:rustc-link-arg=-lstdc++");
+    }
     // Windows (MSVC): the app's manifest (version 6 of the common controls, which the dialogs need) is
     // linked into everything this package builds, not only the app as tauri-build does it. Without
     // it the tests' program can't start (STATUS_ENTRYPOINT_NOT_FOUND). It is tauri-build's own

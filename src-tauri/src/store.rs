@@ -19,6 +19,12 @@ pub fn data_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("APPDATA").filter(|_| !cfg!(test)) {
         return PathBuf::from(d).join("Two-edged Sword");
     }
+    // ~/.local/share (or $XDG_DATA_HOME) on Linux.
+    #[cfg(target_os = "linux")]
+    if !cfg!(test) {
+        let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".local/share"));
+        return base.join("Two-edged Sword");
+    }
     home().join("Library/Application Support/Two-edged Sword")
 }
 
@@ -27,10 +33,15 @@ pub fn bundled(name: &str) -> PathBuf {
     if cfg!(debug_assertions) {
         return std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
     }
-    // On Windows the resources sit beside the .exe.
+    // On Windows the resources sit beside the .exe; on Linux beside it in an AppImage, and in
+    // /usr/lib/<product name> from a deb or rpm (the binary itself is in /usr/bin).
     let res = |e: &std::path::Path| {
         if cfg!(windows) {
             e.parent().map(|d| d.to_path_buf())
+        } else if cfg!(target_os = "linux") {
+            let dir = e.parent()?.to_path_buf();
+            let lib = dir.parent()?.join("lib").join("Two-edged Sword");
+            Some(if lib.join(name).is_dir() { lib } else { dir })
         } else {
             Some(e.parent()?.parent()?.join("Resources"))
         }

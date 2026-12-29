@@ -286,12 +286,20 @@ def targum_bible(tocmap, file, title, abbrev, parts, lang, blurb, *, wanted=None
         for t, _ in parts:
             for vt, lic, where in docs[t]["versions"]:
                 # A version named as its book ("Onkelos Genesis") is one per book: they're listed together.
-                key = (f"The text from {where}" if vt == t else vt, lic)
-                used.setdefault(key, []).append(
+                if vt == t:
+                    name = f"The text from {html.escape(where)}"
+                elif lic == "CC-BY-SA":  # share-alike: credit where it comes from, with a link, as it asks
+                    name = (
+                        f'{html.escape(vt)} from <a href="https://{html.escape(where, quote=True)}">'
+                        f"{html.escape(where.split('/')[0])}</a>"
+                    )
+                else:
+                    name = html.escape(vt)
+                used.setdefault((name, lic), []).append(
                     re.sub(r"^(Onkelos|Targum Jonathan on|Aramaic Targum to|Targum of) ", "", t)
                 )
         src = "".join(
-            f"<li>{html.escape(vt)} ({html.escape(LICENCE_NAMES[lic])}): {html.escape(', '.join(ts))}</li>"
+            f"<li>{vt} ({html.escape(LICENCE_NAMES[lic])}): {html.escape(', '.join(ts))}</li>"
             for (vt, lic), ts in used.items()
         )
         info = (
@@ -331,7 +339,12 @@ def open_text(tocmap, title, lang, wanted):
             continue
         vt = meta[0]["versionTitle"]  # as Sefaria spells it (a trailing space and all), which names its file
         path = "/".join(tocmap[title] + [title, lang, vt + ".json"])
-        doc = json.loads(get(EXPORT + urllib.parse.quote(path), path))
+        try:
+            doc = json.loads(get(EXPORT + urllib.parse.quote(path), path))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                continue  # listed by the API but its export file is gone: a version not there is skipped
+            raise
         for lic in (meta[0].get("license"), doc.get("license")):
             if (lic or "").strip() not in LICENCE_NAMES:
                 sys.exit(
@@ -352,7 +365,7 @@ def open_text(tocmap, title, lang, wanted):
                 (
                     want,
                     meta[0]["license"].strip(),
-                    re.sub(r"^https?://|/$", "", meta[0].get("versionSource") or "sefaria.org"),
+                    re.sub(r"^(https?://|https//)+|/$", "", meta[0].get("versionSource") or "sefaria.org"),
                 )
             )
     if not used:
@@ -379,19 +392,24 @@ def targums(tocmap):
     )
 
 
-# The versions the app's own Targums are built from (all public domain or CC0, as Sefaria's API gives
-# them). Onkelos is the public-domain "Onkelos <book>" (toratemetfreeware.com: the usual printed text,
-# vocalised as the Sifsei Chachomim's is), not the CC BY-SA Yemenite Taj text (another vocalisation, and
-# a few words differ) or the Sifsei Chachomim Chumash itself (CC BY-NC).
+# The versions the app's own Targums are built from, as Sefaria's API gives them. Onkelos was the
+# public-domain "Onkelos <book>" (toratemetfreeware.com: the usual printed text, vocalised as the Sifsei
+# Chachomim's is); Sefaria removed that version in 2026 and re-licensed its Torat Emet text CC BY-NC, so
+# the CC BY-SA Yemenite Taj text (Hebrew Wikisource's; another vocalisation, and a few words differ)
+# stands in — the module's Torah is shared under CC BY-SA 4.0. The Sifsei Chachomim Chumash itself
+# (CC BY-NC) is never used.
 ETHERIDGE_PJ = "The Targum of Jonathan ben Uzziel, trans. J. W. Etheridge, London, 1862"
+YEMENITE_TAJ = "Targum Onkelos, vocalized according to the Yemenite Taj"
 TORAH_PJ = [f"Targum Jonathan on {b}" for b in BOOKS[:5]]
 
 
 def open_versions(name, title):
     if name == "pseudojonathan_english":
         return [ETHERIDGE_PJ, "Sefaria Community Translation"]
-    if title.startswith("Onkelos ") or title in TORAH_PJ:
-        return [title]  # the public-domain Aramaic is named as its text is
+    if title.startswith("Onkelos "):
+        return [title, YEMENITE_TAJ]  # the public-domain text if Sefaria carries it again, else the Taj
+    if title in TORAH_PJ:
+        return [title]  # Pseudo-Jonathan's public-domain Aramaic is named as its text is
     if title.startswith("Targum of "):
         return ["Wikisource Aramaic Targum to Chronicles"]
     return ["Mikraot Gedolot"]  # Jonathan on the Prophets, the Writings' Targums

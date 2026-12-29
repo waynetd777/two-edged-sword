@@ -749,9 +749,13 @@ OSIS_BOOK = {b[1]: i + 1 for i, b in enumerate(BOOKS)}
 
 
 def crosswire(name):
-    """A CrossWire module's zip, and its versification (from tools/crosswire, which reads SWORD's canon tables)."""
+    """A CrossWire module's zip, and its versification (from tools/crosswire, which reads SWORD's canon tables).
+    A module in cw.ARCHIVED comes from the older CrossWire copy pinned there, as its live zip changed format."""
     import crosswire.build as cw
 
+    if name in cw.ARCHIVED:
+        url, sha = cw.ARCHIVED[name]
+        return zipfile.ZipFile(io.BytesIO(cw.get(url, f"{name}-{sha[:8]}.zip", sha))), cw.canon
     return zipfile.ZipFile(io.BytesIO(fetch(CROSSWIRE.format(name)))), cw.canon
 
 

@@ -158,6 +158,18 @@ pub fn computer_name() -> String {
             return s;
         }
     }
+    // Linux: the hostname the machine answers to, when it has one worth showing.
+    #[cfg(target_os = "linux")]
+    {
+        let mut buf = [0u8; 256];
+        if unsafe { libc::gethostname(buf.as_mut_ptr().cast(), buf.len()) } == 0 {
+            let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+            let h = String::from_utf8_lossy(&buf[..end]).into_owned();
+            if !h.is_empty() && h != "localhost" {
+                return h;
+            }
+        }
+    }
     std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "Two-edged Sword".into())
 }
 

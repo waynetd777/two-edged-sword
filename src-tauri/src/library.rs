@@ -176,7 +176,8 @@ pub fn local(file: &str) -> Option<Library> {
 /// The folders to read, in order: the app's own modules before e-Sword's copies of them.
 pub fn dirs(esword: bool) -> Vec<(Source, PathBuf)> {
     let mut d = vec![(Source::App, app_dir()), (Source::Bundled, bundled_dir())];
-    if esword {
+    // e-Sword X is a Mac app: there's no folder of its own to read elsewhere.
+    if esword && !cfg!(target_os = "linux") {
         d.push((Source::Esword, esword_dir()));
     }
     d
@@ -682,9 +683,174 @@ fn is_rtl_text(html: &str) -> bool {
     rtl > ltr
 }
 
+/// A small invented module library for tests that need to read modules but can't rely on the
+/// user's library being there: two Bibles (one with Strong's numbers), a commentary, a dictionary,
+/// a lexicon, a devotional and a reference book. All the content is made up for the tests (the
+/// privacy rule in PRODUCT.md). It is built once per test process in a temporary folder; nothing
+/// here reads or touches the user's folders, so these tests run on any machine, CI included.
+#[cfg(test)]
+pub mod fixture {
+    use super::*;
+    use rusqlite::params;
+    use std::sync::OnceLock;
+
+    /// The invented book both Bibles carry: book 1, chapters 1-2, plain text.
+    pub const PLAIN: [(i64, i64, i64, &str); 6] = [
+        (1, 1, 1, "In the first hour the Keeper of the garden opened the gate of the morning."),
+        (1, 1, 2, "And the gate was empty, and light was spoken over the garden."),
+        (1, 1, 3, "And the light was good; and the Keeper divided the light from the shadow."),
+        (1, 1, 4, "The Keeper called the gate Hevel, and the wall about it Sea."),
+        (1, 2, 1, "These are the keepings of the garden and the gate, in the hour that they were made."),
+        (1, 2, 2, "For hevel is a breath of morning, says the Keeper, and all the garden is a breath."),
+    ];
+
+    /// The same book with Strong's numbers on "light" (plain `<num>`, as English Strong's Bibles
+    /// write it) and on "hevel" (HTML-escaped, as the Greek and Hebrew Strong's Bibles do).
+    pub const NUMS: [(i64, i64, i64, &str); 6] = [
+        (1, 1, 1, "In the first hour the Keeper of the garden opened the gate of the morning."),
+        (1, 1, 2, "And the gate was empty, and <num>H216</num>light was spoken over the garden."),
+        (1, 1, 3, "And the <num>H216</num>light was good; and the Keeper divided the light from the shadow."),
+        (1, 1, 4, "The Keeper called the gate Hevel, and the wall about it Sea."),
+        (1, 2, 1, "These are the keepings of the garden and the gate, in the hour that they were made."),
+        (1, 2, 2, "For &lt;num&gt;H216&lt;/num&gt;hevel is a breath of morning, says the Keeper, and all the garden is a breath."),
+    ];
+
+    /// The fixture folder, built once per test process.
+    pub fn dir() -> &'static Path {
+        static FIXTURE: OnceLock<PathBuf> = OnceLock::new();
+        FIXTURE.get_or_init(|| {
+            let d = std::env::temp_dir().join(format!("tes-fixture-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            bible(&d.join("maker.bbli"), "Maker's Garden", "maker", false);
+            bible(&d.join("number.bbli"), "Garden With Numbers", "number", true);
+            commentary(&d.join("notes.cmti"));
+            dictionary(&d.join("topics.dcti"));
+            lexicon(&d.join("strong.lexi"));
+            devotional(&d.join("hours.devi"));
+            reference(&d.join("almanac.refi"));
+            d
+        })
+    }
+
+    /// A library read from the fixture folder.
+    pub fn library() -> Library {
+        Library::scan(vec![(Source::App, dir().to_path_buf())])
+    }
+
+    fn bible(path: &Path, title: &str, abbrev: &str, strongs: bool) {
+        let c = Connection::open(path).unwrap();
+        c.execute_batch(
+            "CREATE TABLE Details (Title TEXT, Abbreviation TEXT, Information TEXT, Version INT, OldTestament BOOL, NewTestament BOOL, Apocrypha BOOL, Strongs BOOL, RightToLeft BOOL);
+             CREATE TABLE Bible (Book INT, Chapter INT, Verse INT, Scripture TEXT);",
+        )
+        .unwrap();
+        c.execute("INSERT INTO Details VALUES (?1,?2,?3,1,1,0,0,?4,0)", params![title, abbrev, "A made-up Bible for tests.", strongs])
+            .unwrap();
+        for (b, ch, v, t) in if strongs { NUMS } else { PLAIN } {
+            c.execute("INSERT INTO Bible VALUES (?1,?2,?3,?4)", params![b, ch, v, t]).unwrap();
+        }
+    }
+
+    fn commentary(path: &Path) {
+        let c = Connection::open(path).unwrap();
+        c.execute_batch(
+            "CREATE TABLE Details (Title TEXT, Abbreviation TEXT, Information TEXT, Version INT);
+             CREATE TABLE BookCommentary (Book INT, Comments TEXT);
+             CREATE TABLE ChapterCommentary (Book INT, Chapter INT, Comments TEXT);
+             CREATE TABLE VerseCommentary (Book INT, ChapterBegin INT, VerseBegin INT, ChapterEnd INT, VerseEnd INT, Comments TEXT);",
+        )
+        .unwrap();
+        c.execute("INSERT INTO Details VALUES ('Notes on the Garden','notes','A made-up commentary for tests.',1)", []).unwrap();
+        c.execute("INSERT INTO BookCommentary VALUES (1,'A book note: the garden and its Keeper.')", []).unwrap();
+        c.execute("INSERT INTO ChapterCommentary VALUES (1,2,'A chapter note for the second hour of the garden.')", []).unwrap();
+        c.execute(
+            "INSERT INTO VerseCommentary VALUES (1,1,1,1,2,'Two notes on the opening of the gate and the light spoken over it.')",
+            [],
+        )
+        .unwrap();
+    }
+
+    fn dictionary(path: &Path) {
+        let c = Connection::open(path).unwrap();
+        c.execute_batch(
+            "CREATE TABLE Details (Title TEXT, Abbreviation TEXT, Information TEXT, Version INT);
+             CREATE TABLE Dictionary (Topic TEXT, Definition TEXT);",
+        )
+        .unwrap();
+        c.execute("INSERT INTO Details VALUES ('Topics for Tests','topics','A made-up dictionary for tests.',1)", []).unwrap();
+        for (topic, def) in [
+            ("Light", "The first thing spoken in the garden; a made-up entry."),
+            ("Gate", "The opening the Keeper made in the wall; a made-up entry."),
+        ] {
+            c.execute("INSERT INTO Dictionary VALUES (?1,?2)", params![topic, def]).unwrap();
+        }
+    }
+
+    fn lexicon(path: &Path) {
+        let c = Connection::open(path).unwrap();
+        c.execute_batch(
+            "CREATE TABLE Details (Title TEXT, Abbreviation TEXT, Information TEXT, Version INT);
+             CREATE TABLE Lexicon (Topic TEXT, Definition TEXT);",
+        )
+        .unwrap();
+        c.execute("INSERT INTO Details VALUES ('A Garden Lexicon','strong','A made-up lexicon for tests.',1)", []).unwrap();
+        for (topic, def) in [("H216", "light, shining; a made-up lexicon entry."), ("H300", "to divide, part; a made-up lexicon entry.")] {
+            c.execute("INSERT INTO Lexicon VALUES (?1,?2)", params![topic, def]).unwrap();
+        }
+    }
+
+    fn devotional(path: &Path) {
+        let c = Connection::open(path).unwrap();
+        c.execute_batch(
+            "CREATE TABLE Details (Title TEXT, Abbreviation TEXT, Information TEXT, Version INT);
+             CREATE TABLE Devotional (Month INT, Day INT, Devotion TEXT);",
+        )
+        .unwrap();
+        c.execute("INSERT INTO Details VALUES ('Hours of the Garden','hours','A made-up devotional for tests.',1)", []).unwrap();
+        for (month, day, text) in
+            [(1, 1, "The morning gate: a made-up devotion."), (1, 2, "The breath of morning: another made-up devotion.")]
+        {
+            c.execute("INSERT INTO Devotional VALUES (?1,?2,?3)", params![month, day, text]).unwrap();
+        }
+    }
+
+    fn reference(path: &Path) {
+        let c = Connection::open(path).unwrap();
+        c.execute_batch(
+            "CREATE TABLE Details (Title TEXT, Abbreviation TEXT, Information TEXT, Version INT, Graphics BOOL);
+             CREATE TABLE Reference (Chapter TEXT, Content TEXT);",
+        )
+        .unwrap();
+        c.execute("INSERT INTO Details VALUES ('A Garden Almanac','almanac','A made-up reference book for tests.',1,0)", []).unwrap();
+        c.execute(
+            "INSERT INTO Reference VALUES ('The garden','Hevel the gate, and the wall about it; Sea the gathering of the waters.')",
+            [],
+        )
+        .unwrap();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fixture_reads_as_a_library() {
+        let lib = fixture::library();
+        assert_eq!(lib.modules.len(), 7, "ids: {:?}", lib.modules.iter().map(|m| &m.id).collect::<Vec<_>>());
+        assert!(!lib.module(Kind::Bible, "maker").unwrap().strongs);
+        assert!(lib.module(Kind::Bible, "number").unwrap().strongs, "the <num> markup should read as Strong's");
+        for (kind, id) in [
+            (Kind::Commentary, "notes"),
+            (Kind::Dictionary, "topics"),
+            (Kind::Lexicon, "strong"),
+            (Kind::Devotional, "hours"),
+            (Kind::Reference, "almanac"),
+        ] {
+            assert!(lib.module(kind, id).is_ok(), "{} {} should read", kind.name(), id);
+        }
+    }
 
     #[test]
     fn escapes_uri_characters() {

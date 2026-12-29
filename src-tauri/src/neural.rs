@@ -14,7 +14,10 @@
 //! Kokoro's other seven languages and Greek — is phonemized here with piper-phonemize (GPL too,
 //! which suits us) and handed over as phoneme codepoints.
 
+// Both run through ONNX Runtime, which has no builds for Intel Macs (Cargo.toml).
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 use crate::blue;
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 use crate::pocket;
 use serde::Serialize;
 use std::collections::HashSet;
@@ -362,8 +365,10 @@ static PAUSED: AtomicBool = AtomicBool::new(false);
 static TTS: Mutex<Option<(PathBuf, sherpa_onnx::OfflineTts, HashSet<String>)>> = Mutex::new(None);
 /// The BlueTTS engine in memory, with the folder it was loaded from; its own cache because its own
 /// graphs (blue.rs), not sherpa's.
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 static BLUE: Mutex<Option<(PathBuf, blue::Blue)>> = Mutex::new(None);
 /// The Pocket TTS engine in memory, with the folder it was loaded from; its own cache again.
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 static POCKET: Mutex<Option<(PathBuf, pocket::Pocket)>> = Mutex::new(None);
 /// The models whose download is running. A second click is ignored: two downloads of one model
 /// would overwrite each other's file and alternate their progress, as if two downloads raced.
@@ -377,8 +382,17 @@ fn model_dir(app: &AppHandle, id: &str) -> PathBuf {
     app.path().app_data_dir().unwrap_or_default().join("neural").join(id)
 }
 
+/// The models the app offers. ONNX Runtime stopped shipping builds for Intel Macs, so the two
+/// that run through it (blue.rs, pocket.rs) are not offered there; Kokoro runs through
+/// sherpa-onnx, which still ships for that target. MODELS keeps all three, so the pin test below
+/// checks every file on every platform.
+fn models() -> impl Iterator<Item = &'static Model> {
+    let ort = cfg!(not(all(target_os = "macos", target_arch = "x86_64")));
+    MODELS.iter().filter(move |m| ort || !(m.blue || m.pocket))
+}
+
 fn find(id: &str) -> Option<&'static Model> {
-    MODELS.iter().find(|m| m.id == id)
+    models().find(|m| m.id == id)
 }
 
 /// The model and speaker behind a "neural:<model>:<sid>" voice id.
@@ -633,6 +647,7 @@ fn load(cache: &mut Option<(PathBuf, sherpa_onnx::OfflineTts, HashSet<String>)>,
 }
 
 /// Load the BlueTTS bundle into the cache unless it is already there. True when it is ready to speak.
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 fn load_blue(cache: &mut Option<(PathBuf, blue::Blue)>, app: &AppHandle, model: &'static Model) -> bool {
     let dir = model_dir(app, model.id);
     if !dir.join(model.model_file).is_file() {
@@ -651,6 +666,7 @@ fn load_blue(cache: &mut Option<(PathBuf, blue::Blue)>, app: &AppHandle, model: 
 }
 
 /// Load the Pocket bundle into the cache unless it is already there. True when ready to speak.
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
 fn load_pocket(cache: &mut Option<(PathBuf, pocket::Pocket)>, app: &AppHandle, model: &'static Model) -> bool {
     let dir = model_dir(app, model.id);
     if !dir.join(model.model_file).is_file() {
@@ -690,39 +706,50 @@ fn synth(app: &AppHandle, model: &'static Model, text: &str, sid: i32, rate: f64
 
 /// `synth` before `louder`.
 fn synth_raw(app: &AppHandle, model: &'static Model, text: &str, sid: i32, rate: f64) -> Option<(Vec<f32>, u32)> {
+    #[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
     if model.pocket {
-        let mut cache = POCKET.lock().unwrap_or_else(|e| e.into_inner());
-        if !load_pocket(&mut cache, app, model) {
-            return None;
-        }
-        let p = &mut cache.as_mut().expect("just loaded").1;
-        let voice = model.voices.get(sid as usize)?.0;
-        // Pocket has no speed input; it reads at its own natural pace.
-        Some((trim(p.speak(voice, text, pocket::TEMP)?, pocket::SAMPLE_RATE), pocket::SAMPLE_RATE))
+        return synth_pocket(app, model, text, sid);
     } else if model.blue {
-        let mut cache = BLUE.lock().unwrap_or_else(|e| e.into_inner());
-        if !load_blue(&mut cache, app, model) {
-            return None;
-        }
-        let b = &mut cache.as_mut().expect("just loaded").1;
-        let voice = model.voices.get(sid as usize)?.0;
-        let samples = b.speak(voice, text, rate as f32)?;
-        let sr = b.sample_rate();
-        Some((trim(samples, sr), sr))
-    } else {
-        let mut cache = TTS.lock().unwrap_or_else(|e| e.into_inner());
-        if !load(&mut cache, app, model) {
-            return None;
-        }
-        let (_, tts, lex) = cache.as_ref().expect("just loaded");
-        generate(tts, model, lex, text, sid, rate)
+        return synth_blue(app, model, text, sid, rate);
     }
+    let mut cache = TTS.lock().unwrap_or_else(|e| e.into_inner());
+    if !load(&mut cache, app, model) {
+        return None;
+    }
+    let (_, tts, lex) = cache.as_ref().expect("just loaded");
+    generate(tts, model, lex, text, sid, rate)
+}
+
+/// Pocket Greek: its own tokenizer and graphs (pocket.rs).
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
+fn synth_pocket(app: &AppHandle, model: &'static Model, text: &str, sid: i32) -> Option<(Vec<f32>, u32)> {
+    let mut cache = POCKET.lock().unwrap_or_else(|e| e.into_inner());
+    if !load_pocket(&mut cache, app, model) {
+        return None;
+    }
+    let p = &mut cache.as_mut().expect("just loaded").1;
+    let voice = model.voices.get(sid as usize)?.0;
+    // Pocket has no speed input; it reads at its own natural pace.
+    Some((trim(p.speak(voice, text, pocket::TEMP)?, pocket::SAMPLE_RATE), pocket::SAMPLE_RATE))
+}
+
+/// BlueTTS Hebrew: its own G2P and graphs (blue.rs).
+#[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
+fn synth_blue(app: &AppHandle, model: &'static Model, text: &str, sid: i32, rate: f64) -> Option<(Vec<f32>, u32)> {
+    let mut cache = BLUE.lock().unwrap_or_else(|e| e.into_inner());
+    if !load_blue(&mut cache, app, model) {
+        return None;
+    }
+    let b = &mut cache.as_mut().expect("just loaded").1;
+    let voice = model.voices.get(sid as usize)?.0;
+    let samples = b.speak(voice, text, rate as f32)?;
+    let sr = b.sample_rate();
+    Some((trim(samples, sr), sr))
 }
 
 #[tauri::command]
 pub fn neural_models(app: AppHandle) -> Vec<ModelInfo> {
-    MODELS
-        .iter()
+    models()
         .map(|m| ModelInfo {
             id: m.id,
             name: m.name,
@@ -755,8 +782,7 @@ fn shown_name(raw: &str) -> String {
 
 #[tauri::command]
 pub fn neural_voices(app: AppHandle) -> Vec<NeuralVoice> {
-    MODELS
-        .iter()
+    models()
         .filter(|m| model_dir(&app, m.id).join(m.model_file).is_file())
         .flat_map(|m| {
             m.voices.iter().enumerate().map(move |(sid, (name, lang))| NeuralVoice {
@@ -1002,8 +1028,11 @@ pub fn neural_remove(app: AppHandle, id: String) {
     }
     cancel_all();
     *TTS.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    *BLUE.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    *POCKET.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    #[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
+    {
+        *BLUE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *POCKET.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
 }
 
 /// Where a verse not yet made is cut, so its first words can play while the rest is made: after a
@@ -1314,13 +1343,15 @@ pub fn neural_speak(app: AppHandle, id: u64, text: String, voice: String, rate: 
 pub fn neural_warm(app: AppHandle, voice: String) {
     let Some((model, _)) = parse_voice(&voice) else { return };
     tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
         if model.pocket {
             load_pocket(&mut lock(&POCKET), &app, model);
+            return;
         } else if model.blue {
             load_blue(&mut lock(&BLUE), &app, model);
-        } else {
-            load(&mut lock(&TTS), &app, model);
+            return;
         }
+        load(&mut lock(&TTS), &app, model);
     });
 }
 
@@ -1429,7 +1460,9 @@ mod tests {
         assert!((out[1] - 0.28).abs() < 1e-6);
         assert!(out.iter().all(|x| x.abs() < 1.0));
         assert!(out[3] > 0.7 && out[3] < out[4].abs());
-        assert_eq!(louder(find("hebrew").unwrap(), vec![0.5])[0], 0.5);
+        // MODELS, not models(): the gain table is checked on every platform, including Intel
+        // Macs, where the ort models are compiled out of what the app offers.
+        assert_eq!(louder(MODELS.iter().find(|m| m.id == "hebrew").unwrap(), vec![0.5])[0], 0.5);
     }
 
     #[test]

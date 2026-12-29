@@ -154,11 +154,16 @@ MODULES = {
 
 # Modules taken from an earlier version of CrossWire's, as the Wayback Machine kept it, pinned by sha256: CrossWire's
 # MKJV 2.0 (2026) is mkjv.org's Illustrated Modern King James Version, another work, though its conf still calls it
-# Green's; 1.4 (2009) is Green's text.
+# Green's; 1.4 (2009) is Green's text. CrossWire re-encoded Wesley (Nov 2026) from ThML zCom to OSIS zCom4, which
+# tools/core's write_wesley (a ThML reader) can't parse; the 2010 snapshot is the ThML zCom it was built from.
 ARCHIVED = {
     "MKJV": (
         "https://web.archive.org/web/20160425044622id_/http://www.crosswire.org/ftpmirror/pub/sword/packages/rawzip/MKJV.zip",
         "47a5c8b0aec093bca9ef2d9411610635ae5cf16ccbfc98762ee0f61cc4150499",
+    ),
+    "Wesley": (
+        "https://web.archive.org/web/20101027193726id_/http://crosswire.org/ftpmirror/pub/sword/packages/rawzip/Wesley.zip",
+        "1d65fca4dab1d9ab27b2dad3f70496618ddd664ad17943056d603c6d7bcd9060",
     ),
 }
 

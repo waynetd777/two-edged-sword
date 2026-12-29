@@ -4,7 +4,8 @@
 """Checks the in-app help (src/Help.tsx), which shows the user guides in docs/.
 
 Every link in a guide must point at a guide the help shows, and at a heading in it; each screen's
-place in src/guides.ts must be a heading too; and src/guides.ts must list every guide but development.md.
+place in src/guides.ts must be a heading too; and src/guides.ts must list every guide but
+development.md and SPEC.md, which the help doesn't show.
 
 The translations in docs/<lang>/ must have the English guide's headings in the same order (each
 takes the English heading's anchor), the same links and the same <!-- mac/windows/github --> parts.
@@ -168,7 +169,7 @@ def main() -> int:
         return 0
     errors: list[str] = []
     warnings: list[str] = []
-    guides = {p.stem for p in DOCS.glob("*.md")} - {"development"}
+    guides = {p.stem for p in DOCS.glob("*.md")} - {"development", "SPEC"}
     if set(pages) != guides:
         errors.append(f"src/guides.ts PAGES {sorted(pages)} isn't the guides in docs/ {sorted(guides)}")
     anchors = {

@@ -11,7 +11,8 @@ latin.bbli (the modern critical Stuttgart/Weber text) the Clementine has the Com
 Vulgate's spelling of the Sixto-Clementine edition (cælum, ejus, Jesus).
 
 Source: the Clementine Vulgate Project's source files (one .lat file per book, "chapter:verse
-text" per line, codepage 1252), https://bitbucket.org/clementinetextproject/text, entered
+text" per line, codepage 1252), from bitbucket.org/clementinetextproject/text (since deleted;
+SOURCE is a pinned re-host of that repository at the same commit), entered
 2002–2005 by the project (vulsearch.sourceforge.net) from a later printing of the Clementine and
 checked against older ones. The text is public domain. Its markup — \\ paragraphs, [ ] and /
 for poetry, <Name> for speakers and headings — becomes plain verse text here; the Psalms' titles
@@ -40,7 +41,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from modules import CACHES, LIBRARY, chapter_lengths, fetch, module  # noqa: E402
 
 CACHE = CACHES / "vulgate"
-SOURCE = "https://bitbucket.org/clementinetextproject/text/get/edc85da058be630183d26e4deb6714ade80e600c.zip"
+# Bitbucket deleted clementinetextproject/text (its archive endpoints answer 410), so the repository at
+# the commit this was built from, edc85da058be, is re-hosted here from Software Heritage's copy of it,
+# the 74 files verified against its listing.
+SOURCE = "https://github.com/waynetd777/two-edged-sword/releases/download/build-sources-1/clementine-text.zip"
+SOURCE_SHA256 = "5c21232d88d4eece9402a966221c9f14d036997267ff51241ede1cb816aaff76"
 
 # The project's file names, in e-Sword's book order: 1–66, then the deuterocanon as latin.bbli numbers it.
 BOOKS = [
@@ -182,14 +187,14 @@ PSALM_RULES = [
 ]
 
 
-def get(url, name):
-    return fetch(url, CACHE / name).read_bytes()
+def get(url, name, sha256=None):
+    return fetch(url, CACHE / name, sha256=sha256).read_bytes()
 
 
 def source():
     """{file name: [(chapter, verse, raw text)]} from the project's archive."""
     books = {}
-    with zipfile.ZipFile(io.BytesIO(get(SOURCE, "clementine-text.zip"))) as z:
+    with zipfile.ZipFile(io.BytesIO(get(SOURCE, "clementine-text.zip", SOURCE_SHA256))) as z:
         for n in z.namelist():
             if n.endswith(".lat"):
                 rows = []
@@ -327,7 +332,7 @@ def main(into=None):
         "standard text until 1979. Unlike the modern critical Vulgate it has the Comma Johanneum (1 John 5:7), Acts 8:37 and the "
         "Clementine's spelling; the Psalms are the Gallican Psalter. With the deuterocanonical books (Tobit, Judith, Wisdom, Sirach, "
         "Baruch, 1–2 Maccabees) and the additions to Esther (10:4–16:24) and Daniel (3:24–90, 13–14).</p>"
-        "<p>Text of the Clementine Vulgate Project (vulsearch.sourceforge.net; bitbucket.org/clementinetextproject/text), "
+        "<p>Text of the Clementine Vulgate Project (vulsearch.sourceforge.net), "
         "entered 2002–2005 from a later printing of the Clementine and checked against older ones. Verses are numbered as in the "
         "KJV: the Psalms by the Hebrew numbering, their titles part of verse 1. Built by Two-edged Sword's tools/vulgate.</p>"
         "<p>Public domain.</p>"

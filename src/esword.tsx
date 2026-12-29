@@ -865,6 +865,18 @@ export function tokenize(html: string): Token[] {
 }
 
 /**
+ * A verse as it is read aloud: its words as the reader shows them (tokenize), so a word-by-word
+ * Bible is read in its own language without the English and grammar beneath each word, and the
+ * character positions match the tokens' for the highlight. Another edition's reading (⟨ ⟩) is
+ * blanked out, the same length.
+ */
+export function speechText(html: string): string {
+  return tokenize(html)
+    .map((t) => (t.variant ? " ".repeat(t.text.length) : t.text))
+    .join("");
+}
+
+/**
  * Strong's numbers for a verse in a Bible that has none, borrowed from its Strong's edition
  * (KJV from KJV+): the words line up one for one when the text is the same.
  */

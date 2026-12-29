@@ -5,10 +5,9 @@
 // announced, and the map from each spoken character back to the page's. Shared by the desktop's Listen
 // (speech.tsx) and the phone's (mobile/src/player.ts), so a correction reaches both.
 
-import type { Voice } from "./api";
-import { book, psalmLabel, Ref } from "./bible";
-import { tokenize } from "./esword";
-import { findRefs } from "./refs";
+import type { Voice } from "./api.ts";
+import { book, psalmLabel, type Ref } from "./bible.ts";
+import { findRefs } from "./refs.ts";
 
 /** Words the voice gets wrong, spelled as it says them right ("teach", "teaching", "teacher"). */
 export const SAY_AS: [RegExp, string][] = [
@@ -93,18 +92,6 @@ export function scriptOf(text: string): "he" | "el" | null {
   if (he > en && he >= el) return "he";
   if (el > en) return "el";
   return null;
-}
-
-/**
- * A verse as it is read aloud: its words as the reader shows them (tokenize), so a word-by-word
- * Bible is read in its own language without the English and grammar beneath each word, and the
- * character positions match the tokens' for the highlight. Another edition's reading (⟨ ⟩) is
- * blanked out, the same length.
- */
-export function speechText(html: string): string {
-  return tokenize(html)
-    .map((t) => (t.variant ? " ".repeat(t.text.length) : t.text))
-    .join("");
 }
 
 // "read" and "lead", which the voice says "red" and "led" whatever they mean, and "er" between
