@@ -636,7 +636,7 @@ and screen points at a heading that exists.
   `<!-- source: guide.md <hash> -->` (`python3 tools/helpcheck.py source`), naming the English it
   was made from. `make help` fails on headings, links or parts that don't match, and warns on a
   stale source line, a missing guide, or a bolded button whose dictionary word isn't used.
-  Automatic links (below) are English only, and Ask reads the English guides.
+  Automatic links (above) are English only, and Ask reads the English guides.
 
 Ask gets the same guides. `src-tauri/src/help.rs` builds them into the app and, before each
 question, writes them to `help/` in the chat's folder. The assistant searches them there when a
