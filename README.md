@@ -8,7 +8,7 @@ e-Sword X's library if you have it. It never changes them: your journal, highlig
 See it on the [Two-edged Sword website](https://two-edged-sword.davies.co.za/), and learn it step by step with its
 [tutorials](https://two-edged-sword.davies.co.za/tutorials/).
 
-**Contents:** [Download](#download) · [What's included](#whats-included) · [What it does](#what-it-does) · [Quick start](#quick-start) · [Thanks](#thanks) · [Licence](#licence) · [Documentation](#documentation)
+**Contents:** [Download](#download) · [What it does](#what-it-does) · [What's included](#whats-included) · [Free resources for your library](#free-resources-for-your-library) · [Getting resources automatically](#getting-resources-automatically) · [Natural voices](#natural-voices) · [Documentation](#documentation) · [Help translate it](#help-translate-it) · [Build it yourself](#build-it-yourself) · [Thanks](#thanks) · [Licence](#licence)
 
 <a href="docs/images/index.md#the-readme"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/read-dark.png"><img alt="Reading 1 John 1 with the study pane open on the commentaries" src="docs/images/read-light.png"></picture></a>
 
@@ -44,6 +44,55 @@ For iOS or iPadOS 16 or later. Install Apple's free [TestFlight](https://apps.ap
 ### Android
 
 For Android 9 or later. Google Play Protect blocks apps that aren't from the Play Store, so first pause it: in the Play Store, tap your profile picture › the settings cog › **Play Protect** › **Pause**. Then, on your phone or tablet, download [Two-edged-Sword.apk](https://github.com/waynetd777/two-edged-sword/releases/download/android/Two-edged-Sword.apk) and open it. Android asks once to allow installing apps from your browser; allow it, then tap **Install**. Turn Play Protect back on afterwards: it checks the app and leaves it be. For a new version, do the same again: it installs over the old one.
+
+## What it does
+
+- **Read** a chapter beside every commentary on the verse, cross-references, dictionaries and
+  your notes. Click any word for its Greek or Hebrew.
+- **On your phone and tablet, too**: iPhone, iPad and Android, with the same Bibles and books, synced with the computer
+  over your home network. → [Download](#download)
+- **Highlight** in eight colours, each standing for a theme you name.
+- **Books and devotionals** from your library: highlight, bookmark, note, listen to or ask about any paragraph, as you would a verse.
+- **Listen** to anything read aloud, each word highlighted as it's spoken.
+- **Differences from the KJV**: a mark wherever a translation differs in meaning from the KJV, with the reason.
+- **Greek, Hebrew, Latin and Syriac** word by word, each word over its English and Strong's number.
+- **Ask** questions about what you're reading, answered from your own library.
+- **Compare** translations side by side, **Search** the whole library, and **Word Study** a Greek
+  or Hebrew word.
+- **Journal** entries linked to their verses, saved as Markdown files, so a notes app that works with Markdown, such as [Brainstead](https://brainstead.davies.co.za/), can open them too.
+- **Quiet time** plans, with worship songs chosen for the day and a daily reminder. Songs can be chosen for any chapter too.
+- **Fifty-six interface languages**, from English to 简体中文, العربية and עברית (right to left); book names and
+  section headings follow the language you choose, and changing language opens that language's most-used Bible.
+  Most haven't yet been checked by a speaker: if you speak one, [please help](docs/features.md#help-check-a-translation).
+- **Build more modules** from free sources, such as the Targums, the Talmud and Beza's Greek New Testament.
+- **KJV History**: the manuscripts and editions behind the KJV, and which of them you have.
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/reading.md#books-and-devotionals"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/books-dark.png"><img alt="Foxe's Book of Martyrs with a paragraph selected and highlighted" src="docs/images/books-light.png"></picture></a><br><sub><a href="docs/reading.md#books-and-devotionals">Books and devotionals</a></sub></td>
+    <td align="center"><a href="docs/reading.md#listen"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/listen-dark.png"><img alt="Listening to 1 John 1, the word being spoken highlighted" src="docs/images/listen-light.png"></picture></a><br><sub><a href="docs/reading.md#listen">Listen, word by word</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/manuscripts.md#differences-from-the-kjv"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/differences-dark.png"><img alt="Colossians 1:14 in the ASV, marked as not having “through his blood”, with the reason" src="docs/images/differences-light.png"></picture></a><br><sub><a href="docs/manuscripts.md#differences-from-the-kjv">Differences from the KJV</a></sub></td>
+    <td align="center"><a href="docs/manuscripts.md#greek-and-hebrew"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/interlinear-dark.png"><img alt="Luke 17 in the Greek Textus Receptus, word by word, with Scrivener's readings" src="docs/images/interlinear-light.png"></picture></a><br><sub><a href="docs/manuscripts.md#greek-and-hebrew">Greek word by word</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/ask.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/ask-dark.png"><img alt="Ask comparing the commentators on Romans 8:28" src="docs/images/ask-light.png"></picture></a><br><sub><a href="docs/ask.md">Ask compares the commentators</a></sub></td>
+    <td align="center"><a href="docs/study.md#compare"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-dark.png"><img alt="KJV+, ASV and YLT compared, differences highlighted" src="docs/images/compare-light.png"></picture></a><br><sub><a href="docs/study.md#compare">Compare translations</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/study.md#search"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png"><img alt="Searching the KJV for “tithe”, with the verse in context" src="docs/images/search-light.png"></picture></a><br><sub><a href="docs/study.md#search">Search the whole library</a></sub></td>
+    <td align="center"><a href="docs/study.md#word-study"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/word-study-dark.png"><img alt="Word Study for G26, agapē" src="docs/images/word-study-light.png"></picture></a><br><sub><a href="docs/study.md#word-study">Word Study</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/journal.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/journal-dark.png"><img alt="A journal entry with its verse references as links" src="docs/images/journal-light.png"></picture></a><br><sub><a href="docs/journal.md">Journal, linked to verses</a></sub></td>
+    <td align="center"><a href="docs/quiet-time.md#plans"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/quiet-time-dark.png"><img alt="Quiet time with today's readings" src="docs/images/quiet-time-light.png"></picture></a><br><sub><a href="docs/quiet-time.md#plans">Quiet time plans</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/quiet-time.md#worship-music"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/worship-dark.png"><img alt="The Worship part of Quiet time: why each song suits the day's reading" src="docs/images/worship-light.png"></picture></a><br><sub><a href="docs/quiet-time.md#worship-music">Worship songs for the day</a></sub></td>
+    <td align="center"><a href="docs/manuscripts.md#kjv-history"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/kjv-history-dark.png"><img alt="The KJV's family tree, and which sources are in the library" src="docs/images/kjv-history-light.png"></picture></a><br><sub><a href="docs/manuscripts.md#kjv-history">KJV History</a></sub></td>
+  </tr>
+</table>
 
 ## What's included
 
@@ -130,56 +179,30 @@ plays, updates from the app's own [latest release](https://github.com/waynetd777
 and the [assistant](docs/ask.md) works through a Claude Code, Codex, Antigravity or GitHub Copilot
 already on the computer.
 
-## What it does
+## Documentation
 
-- **Read** a chapter beside every commentary on the verse, cross-references, dictionaries and
-  your notes. Click any word for its Greek or Hebrew.
-- **On your phone and tablet, too**: iPhone, iPad and Android, with the same Bibles and books, synced with the computer
-  over your home network. → [Download](#download)
-- **Highlight** in eight colours, each standing for a theme you name.
-- **Books and devotionals** from your library: highlight, bookmark, note, listen to or ask about any paragraph, as you would a verse.
-- **Listen** to anything read aloud, each word highlighted as it's spoken.
-- **Differences from the KJV**: a mark wherever a translation differs in meaning from the KJV, with the reason.
-- **Greek, Hebrew, Latin and Syriac** word by word, each word over its English and Strong's number.
-- **Ask** questions about what you're reading, answered from your own library.
-- **Compare** translations side by side, **Search** the whole library, and **Word Study** a Greek
-  or Hebrew word.
-- **Journal** entries linked to their verses, saved as Markdown files, so a notes app that works with Markdown, such as [Brainstead](https://brainstead.davies.co.za/), can open them too.
-- **Quiet time** plans, with worship songs chosen for the day and a daily reminder. Songs can be chosen for any chapter too.
-- **Fifty-six interface languages**, from English to 简体中文, العربية and עברית (right to left); book names and
-  section headings follow the language you choose, and changing language opens that language's most-used Bible.
-  Most haven't yet been checked by a speaker: if you speak one, [please help](docs/features.md#help-check-a-translation).
-- **Build more modules** from free sources, such as the Targums, the Talmud and Beza's Greek New Testament.
-- **KJV History**: the manuscripts and editions behind the KJV, and which of them you have.
+The same guides are in the app, under Help (⌘?).
 
-<table>
-  <tr>
-    <td align="center"><a href="docs/reading.md#books-and-devotionals"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/books-dark.png"><img alt="Foxe's Book of Martyrs with a paragraph selected and highlighted" src="docs/images/books-light.png"></picture></a><br><sub><a href="docs/reading.md#books-and-devotionals">Books and devotionals</a></sub></td>
-    <td align="center"><a href="docs/reading.md#listen"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/listen-dark.png"><img alt="Listening to 1 John 1, the word being spoken highlighted" src="docs/images/listen-light.png"></picture></a><br><sub><a href="docs/reading.md#listen">Listen, word by word</a></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="docs/manuscripts.md#differences-from-the-kjv"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/differences-dark.png"><img alt="Colossians 1:14 in the ASV, marked as not having “through his blood”, with the reason" src="docs/images/differences-light.png"></picture></a><br><sub><a href="docs/manuscripts.md#differences-from-the-kjv">Differences from the KJV</a></sub></td>
-    <td align="center"><a href="docs/manuscripts.md#greek-and-hebrew"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/interlinear-dark.png"><img alt="Luke 17 in the Greek Textus Receptus, word by word, with Scrivener's readings" src="docs/images/interlinear-light.png"></picture></a><br><sub><a href="docs/manuscripts.md#greek-and-hebrew">Greek word by word</a></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="docs/ask.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/ask-dark.png"><img alt="Ask comparing the commentators on Romans 8:28" src="docs/images/ask-light.png"></picture></a><br><sub><a href="docs/ask.md">Ask compares the commentators</a></sub></td>
-    <td align="center"><a href="docs/study.md#compare"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-dark.png"><img alt="KJV+, ASV and YLT compared, differences highlighted" src="docs/images/compare-light.png"></picture></a><br><sub><a href="docs/study.md#compare">Compare translations</a></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="docs/study.md#search"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.png"><img alt="Searching the KJV for “tithe”, with the verse in context" src="docs/images/search-light.png"></picture></a><br><sub><a href="docs/study.md#search">Search the whole library</a></sub></td>
-    <td align="center"><a href="docs/study.md#word-study"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/word-study-dark.png"><img alt="Word Study for G26, agapē" src="docs/images/word-study-light.png"></picture></a><br><sub><a href="docs/study.md#word-study">Word Study</a></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="docs/journal.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/journal-dark.png"><img alt="A journal entry with its verse references as links" src="docs/images/journal-light.png"></picture></a><br><sub><a href="docs/journal.md">Journal, linked to verses</a></sub></td>
-    <td align="center"><a href="docs/quiet-time.md#plans"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/quiet-time-dark.png"><img alt="Quiet time with today's readings" src="docs/images/quiet-time-light.png"></picture></a><br><sub><a href="docs/quiet-time.md#plans">Quiet time plans</a></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="docs/quiet-time.md#worship-music"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/worship-dark.png"><img alt="The Worship part of Quiet time: why each song suits the day's reading" src="docs/images/worship-light.png"></picture></a><br><sub><a href="docs/quiet-time.md#worship-music">Worship songs for the day</a></sub></td>
-    <td align="center"><a href="docs/manuscripts.md#kjv-history"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/kjv-history-dark.png"><img alt="The KJV's family tree, and which sources are in the library" src="docs/images/kjv-history-light.png"></picture></a><br><sub><a href="docs/manuscripts.md#kjv-history">KJV History</a></sub></td>
-  </tr>
-</table>
+- [Getting started](docs/getting-started.md): step-by-step walk-throughs of everything the app does
+- [Tutorials](https://two-edged-sword.davies.co.za/tutorials/), on the website: five, each following one real task, from
+  reading John's Gospel to leading a study on Romans 8
+- [Features](docs/features.md): getting around and Settings, then [Reading](docs/reading.md),
+  [Study](docs/study.md), [Translations and manuscripts](docs/manuscripts.md),
+  [Journal](docs/journal.md) and [Quiet time](docs/quiet-time.md)
+- [Ask](docs/ask.md): the AI assistant and what it sends
+- [Library](docs/library.md): your modules, adding and building more, and free ones worth having
+- [Development](docs/development.md): building, signing, where data lives, and the code
 
-## Quick start
+## Help translate it
+
+The app speaks 55 languages besides English, but most of the translations haven't yet been read through by someone who
+speaks the language. If you speak one, please help: the [translation page](https://translate.two-edged-sword.workers.dev) shows the
+app in English and in your language side by side, and you check or change the words in your web browser. There's nothing
+to install, and you don't need to know GitHub.
+
+Your work is credited to you by name in the release notes when Two-edged Sword is released with your changes.
+
+## Build it yourself
 
 Needs macOS 13 or later, the Xcode Command Line Tools, Rust and Node. The built-in modules
 are downloaded and built on the first `make dev` or `make app` (`make core`). Ask also needs Claude Code, Codex, Antigravity or GitHub Copilot.
@@ -199,15 +222,6 @@ If you have e-Sword X and no signing certificate, macOS asks again for access to
 ([Signing and Full Disk Access](docs/development.md#signing-and-full-disk-access)).
 
 Licensed Bibles are read where e-Sword keeps them and never copied into this repo.
-
-## Help translate it
-
-The app speaks 55 languages besides English, but most of the translations haven't yet been read through by someone who
-speaks the language. If you speak one, please help: the [translation page](https://translate.two-edged-sword.workers.dev) shows the
-app in English and in your language side by side, and you check or change the words in your web browser. There's nothing
-to install, and you don't need to know GitHub.
-
-Your work is credited to you by name in the release notes when Two-edged Sword is released with your changes.
 
 ## Thanks
 
@@ -233,17 +247,3 @@ whose word-by-word tagging comes from a model trained on the PROIEL treebank, is
 dictionary, are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). If you sell the app or a
 build of it, leave those three out (`tools/core/build.py` builds them as `clementine+`, `targum_aramaic+` and
 `pseudojonathan_aramaic+`).
-
-## Documentation
-
-The same guides are in the app, under Help (⌘?).
-
-- [Getting started](docs/getting-started.md): step-by-step walk-throughs of everything the app does
-- [Tutorials](https://two-edged-sword.davies.co.za/tutorials/), on the website: five, each following one real task, from
-  reading John's Gospel to leading a study on Romans 8
-- [Features](docs/features.md): getting around and Settings, then [Reading](docs/reading.md),
-  [Study](docs/study.md), [Translations and manuscripts](docs/manuscripts.md),
-  [Journal](docs/journal.md) and [Quiet time](docs/quiet-time.md)
-- [Ask](docs/ask.md): the AI assistant and what it sends
-- [Library](docs/library.md): your modules, adding and building more, and free ones worth having
-- [Development](docs/development.md): building, signing, where data lives, and the code
