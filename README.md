@@ -146,7 +146,7 @@ already on the computer.
   or Hebrew word.
 - **Journal** entries linked to their verses, saved as Markdown files, so a notes app that works with Markdown, such as [Brainstead](https://brainstead.davies.co.za/), can open them too.
 - **Quiet time** plans, with worship songs chosen for the day and a daily reminder. Songs can be chosen for any chapter too.
-- **Fifty-six interface languages**, from English to 简体中文, العربية and עברית (right to left); book names and
+- **Fifty-seven interface languages**, from English to 简体中文, العربية, فارسی and עברית (right to left); book names and
   section headings follow the language you choose, and changing language opens that language's most-used Bible.
   Most haven't yet been checked by a speaker: if you speak one, [please help](docs/features.md#help-check-a-translation).
 - **Build more modules** from free sources, such as the Targums, the Talmud and Beza's Greek New Testament.

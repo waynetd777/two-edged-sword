@@ -26,6 +26,7 @@ CODES = {
     "el",
     "es",
     "et",
+    "fa",
     "fr",
     "gu",
     "he",

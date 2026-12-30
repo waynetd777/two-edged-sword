@@ -663,6 +663,18 @@ const DICT: &[(&str, &str, &str)] = &[
     ("syc", "You'll be reminded at {at} if today's reading isn't done.", "ܬܗܘܐ ܕܟܘܪܬܟ ܒ{at} ܐܢ ܩܪܝܢܐ ܕܝܘܡܢܐ ܠܐ ܐܫܠܡ."),
     ("syc", "Time for your Quiet Time.", "ܡܛܐ ܥܕܢܐ ܕܙܒܢܐ ܕܫܠܝܐ ܕܝܠܟ."),
     ("syc", "Today: {today}", "ܝܘܡܢܐ: {today}"),
+    // fa
+    ("fa", "Updates for this system aren't published yet.", "به‌روزرسانی‌های این سیستم هنوز منتشر نشده‌اند."),
+    ("fa", "Couldn't check for updates", "امکان بررسی به‌روزرسانی‌ها وجود نداشت"),
+    ("fa", "A new version of {name} is available", "نسخه جدیدی از {name} در دسترس است"),
+    ("fa", "The update will wait", "به‌روزرسانی به تعویق می‌افتد"),
+    ("fa", "{why} {app} will offer it again later.", "{why} {app} بعداً دوباره آن را ارائه خواهد داد."),
+    ("fa", "The update didn't install", "به‌روزرسانی نصب نشد"),
+    ("fa", "The computer couldn't start listening for the phone on this network.", "رایانه نتوانست در این شبکه به شنود تلفن همراه بپردازد."),
+    ("fa", "Quiet Time", "وقت خلوت"),
+    ("fa", "You'll be reminded at {at} if today's reading isn't done.", "اگر مطالعه امروز انجام نشده باشد، در {at} به شما یادآوری خواهد شد."),
+    ("fa", "Time for your Quiet Time.", "زمان خلوت شما فرا رسیده است."),
+    ("fa", "Today: {today}", "امروز: {today}"),
 ];
 
 pub fn set_lang(lang: &str) {

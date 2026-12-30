@@ -19,7 +19,7 @@ const waiting = new Set(readFileSync("tools/i18n-untranslated.txt", "utf8").spli
 test("every language loads under node and carries English's keys", () => {
   assert.ok(Object.keys(en).length > 1000, "the English dictionary looks truncated");
   const locs = Object.keys(DICTS);
-  assert.equal(locs.length, 55, "expected 55 interface languages besides English");
+  assert.equal(locs.length, 56, "expected 56 interface languages besides English");
   for (const loc of locs) {
     const missing = Object.keys(en).filter((k) => !(k in DICTS[loc]!) && !waiting.has(k));
     assert.deepEqual(missing, [], `${loc} is missing ${missing.length} key(s): ${missing.slice(0, 3).join(", ")}`);

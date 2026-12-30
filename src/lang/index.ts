@@ -21,6 +21,7 @@ import de from "./de.ts";
 import el from "./el.ts";
 import es from "./es.ts";
 import et from "./et.ts";
+import fa from "./fa.ts";
 import fr from "./fr.ts";
 import gu from "./gu.ts";
 import he from "./he.ts";
@@ -78,6 +79,7 @@ export const DICTS: Partial<Record<Lang, Dict>> = {
   el: el,
   es: es,
   et: et,
+  fa: fa,
   fr: fr,
   gu: gu,
   he: he,

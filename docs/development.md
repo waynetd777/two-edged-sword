@@ -262,7 +262,7 @@ The interface language is a setting (Settings › Appearance › Language, `sett
 - Call `t()`/`pn()` while rendering, never at module top level: a module constant built with
   `t()` freezes English. Module-level tables of strings (the `NAV` array, the tray's status
   lines) are functions called at render time instead.
-- Arabic and Hebrew set `dir="rtl"` on the page. Stylesheets use logical properties
+- Arabic, Hebrew, Persian and Syriac set `dir="rtl"` on the page. Stylesheets use logical properties
   (`margin-inline-start`, `inset-inline-end`, `text-align: start`); `tools/i18ncheck.py` fails
   new physical `left`/`right` declarations. Keep `dir="ltr"` islands where content is
   inherently left-to-right (the verse toolbar, shortcut chips, Bible references).
@@ -364,6 +364,64 @@ A wrong word for prayer, worship or Scripture matters more than any other mistra
 **Judging a proposed correction**
 
 You don't need to speak the language. `python3 tools/faithwords.py show <lang>` prints each word with its sources. Ask for the proposal's sources, and take it if they are better by the rules above: a native speaker's word counts, but one with a published source counts more. A word marked `low` needs the least to change it. Record the new sources with the change.
+
+### The Table of Nations
+
+Genesis 10 — the Table of Nations — names seventy peoples (seventy-two in the Greek and Samaritan
+texts), the ancient shorthand for the whole human world, each becoming its own tongue. The writers
+who grew up on it — Josephus, Hippolytus, Jerome — matched the names to the peoples and languages
+of their day. The app's language list follows that Table wherever it names a language still
+spoken, and serves many languages the Table never reached.
+
+- **Shem**: Eber → Hebrew (`he`); Aram, Arphaxad and Asshur → Syriac (`syc`); Sheba, Dedan and
+  Joktan's sons → Arabic (`ar`); Elam → Persian (`fa`), as Josephus calls the Elamites Persians.
+- **Ham**: Mizraim → Egyptian, whose last stage Coptic survives only in liturgy; Cush → the
+  Ethiopian church (Ge'ez, and Amharic `am` today); Canaan → Canaanite, whose closest living
+  relative is Hebrew.
+- **Japheth**: Javan and his sons → Greek (`el`), and Kittim → Rome in the later reading, so
+  Latin (`la`); Togarmah → Armenian (`hy`); Gomer and Ashkenaz → the European traditions (French
+  and German); Magog and Meshech → the Scythian and Sarmatian traditions, read later as the
+  Slavic peoples; Tiras → Thracian, whose closest living relative is Albanian (`sq`).
+
+Still missing, in rough order of how well the traditions fit: Kurdish (Madai's closest living
+relative), Tamazight (Put), Ossetian (the last living Scythian language), Georgian (Tubal, by the
+Caucasus reading), Yiddish (Ashkenaz in its medieval sense), Mehri and Soqotri (the living
+descendants of Sheba's tongue) and Coptic (Mizraim's last stage).
+
+**Most of the Table's own languages are dead.** Its lines reach the present through replacements
+and siblings, never daughters:
+
+| Dead tongue | Table names | What stands in its place |
+|---|---|---|
+| Akkadian (Babylonian, Assyrian) | Nimrod, Babel, Nineveh, Asshur | replaced by Aramaic; its readers read in Syriac now |
+| Sumerian | Shinar | an isolate; no descendant |
+| Elamite | Elam | an isolate; the Persians came after it, not from it — Josephus names the people, not the grammar |
+| Canaanite, Phoenician, Punic | Canaan, Sidon; the Philistines from Caphtor | Hebrew is a sibling, not a daughter |
+| Hittite | Heth | the Anatolian branch died entire |
+| Lydian | Lud | likewise |
+| Phrygian | Meshech | held out into the Byzantine age, then nothing |
+| Sabaean and Old South Arabian | Sheba, Joktan's sons | Mehri and Soqotri are cousins, not daughters |
+| Median | Madai | Kurdish is the closest living relative |
+| Egyptian | Mizraim, Pathrusim, Naphtuhim | asleep rather than dead: Coptic, its last stage, still prays in Egypt's churches |
+
+Two sleeps rather than dies — Coptic above, and Ge'ez, Cush's church language, whose living
+daughter is Amharic. And Scythian (Magog) is not wholly dead either: Ossetian still lives in the
+Caucasus, third on the missing list.
+
+**Why it matters: the fullness of nations.** The Table's refrain — *after his tongue, after their
+families, in their countries* (Genesis 10:5, 20, 31) — makes a language the mark of a people, and Babel
+makes the dividing of the tongues God's own doing (Genesis 11:1–9). Scripture never undoes it. At
+Pentecost every tongue hears the works of God as itself (Acts 2:5–11 — Parthians, Medes and
+Elamites: the Table's own children, one line just added, one still missing). The gospel runs
+toward the "fulness of the Gentiles" (Romans 11:12, 25); ten men of every language take hold of
+the promise (Zechariah 8:23); the goal is not one language again but "a great multitude, which no
+man could number, of all nations, and kindreds, and people, and tongues" (Revelation 7:9, with
+its fourfold echo of Genesis 10 at 5:9) — every tongue confessing (Philippians 2:11), every
+tongue purified (Zephaniah 3:9). So the language list is not a count to finish: no tongue is too
+small for the throne, and the app assumes a reader in each of them.
+
+`tools/get-resources.py` already knows the Persian, Kurdish and Pashto module codes, so a missing
+language above needs interface work only, not library work.
 
 ## Natural offline voices
 

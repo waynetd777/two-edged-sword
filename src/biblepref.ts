@@ -47,6 +47,7 @@ const LANG_OF: Record<Lang, string> = {
   hy: "Armenian",
   he: "Hebrew & Aramaic",
   ar: "Arabic",
+  fa: "Persian",
   syc: "Syriac",
   hi: "Hindi",
   bn: "Bengali",

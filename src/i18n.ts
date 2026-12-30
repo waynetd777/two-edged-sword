@@ -46,6 +46,7 @@ export type Lang =
   | "hy"
   | "he"
   | "ar"
+  | "fa"
   | "syc"
   | "hi"
   | "bn"
@@ -67,11 +68,8 @@ export type Lang =
   | "ko";
 
 /** The Language dropdown's options. Labels are endonyms — never translated, so a lost user
- *  always finds their own language whatever the interface is showing.
- *  ht, km, my, syc, chr, or, pa, hy and kn deliberately have no dictionary: the first five are
- *  low-resource enough that a machine translation of context-free UI fragments would be worse
- *  than English, and the last four were dropped as not worth finishing. All nine fall back to
- *  English (missing dicts fall back by design); their Bibles and books are unaffected. */
+ *  always finds their own language whatever the interface is showing. Every language listed
+ *  has a dictionary in src/lang/; one without a dictionary would fall back to English. */
 const ALL_LANGS: { id: Lang; label: string }[] = [
   { id: "en", label: "English" },
   { id: "af", label: "Afrikaans" },
@@ -110,6 +108,7 @@ const ALL_LANGS: { id: Lang; label: string }[] = [
   { id: "hy", label: "Հայերեն" },
   { id: "he", label: "עברית" },
   { id: "ar", label: "العربية" },
+  { id: "fa", label: "فارسی" },
   { id: "syc", label: "ܣܘܪܝܝܐ" },
   { id: "hi", label: "हिन्दी" },
   { id: "bn", label: "বাংলা" },
@@ -157,7 +156,7 @@ let current: Lang = "en";
 const listeners = new Set<() => void>();
 const pluralRules = new Map<Lang, Intl.PluralRules>();
 
-export const isRtl = (l: Lang) => l === "ar" || l === "he" || l === "syc";
+export const isRtl = (l: Lang) => l === "ar" || l === "he" || l === "fa" || l === "syc";
 export const getLang = () => current;
 
 /** The active language as a BCP 47 tag, for Intl and toLocale*: the ids above are valid tags. */

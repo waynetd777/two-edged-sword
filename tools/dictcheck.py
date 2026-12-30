@@ -186,8 +186,8 @@ def render(locale: str, values: dict) -> str:
         f"// {locale} interface strings, keyed by the English source text (src/lang/en/). Keep",
         "// {placeholders} and {n}; leave proper nouns (Two-edged Sword, KJV, Strong's), module names",
         "// and shortcuts untranslated. Rules: docs/development.md › Translations.",
-        'import en from "./en";',
-        'import type { Entry } from "../i18n";',
+        'import en from "./en.ts";',
+        'import type { Entry } from "../i18n.ts";',
         "",
         f"const {name}: Record<keyof typeof en, Entry> = {{",
     ]
@@ -239,10 +239,10 @@ def cmd_wire() -> int:
         "// when one misses a key or invents one; tools/dictcheck.py also checks the {placeholders}.",
         "// Languages not listed here show English. Regenerate with `python3 tools/dictcheck.py wire`.",
         "",
-        'import type { Dict, Lang } from "../i18n";',
+        'import type { Dict, Lang } from "../i18n.ts";',
         "",
     ]
-    lines += [f'import {var_name(loc)} from "./{loc}";' for loc in ready]
+    lines += [f'import {var_name(loc)} from "./{loc}.ts";' for loc in ready]
     entries = ", ".join(f'"{loc}": {var_name(loc)}' for loc in ready)
     lines += ["", f"export const DICTS: Partial<Record<Lang, Dict>> = {{ {entries} }};", ""]
     (LANG_DIR / "index.ts").write_text("\n".join(lines), encoding="utf-8")
