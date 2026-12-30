@@ -39,9 +39,10 @@ export function mdHtml(md: string, inline: (text: string, heading: boolean) => s
     } else if (/^### /.test(l)) {
       out.push(`<h4>${inline(l.slice(4), true)}</h4>`);
       i++;
-    } else if (l.startsWith("|")) {
+    } else if (/^\s*\|/.test(l)) {
+      // It may be set in, under a list item.
       const rows: string[] = [];
-      while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]);
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++].trim());
       const body = rows.slice(1).filter((r) => !/^\|[\s|:-]+\|?$/.test(r));
       out.push(
         `<table><thead><tr>${cells(rows[0])
@@ -56,7 +57,7 @@ export function mdHtml(md: string, inline: (text: string, heading: boolean) => s
           .join("")}</tbody></table>`,
       );
     } else if (isList(l)) {
-      const ordered = /^\s*\d+\./.test(l);
+      const ordered = /^\s*(\d+)\./.exec(l);
       const items: string[] = [];
       while (i < lines.length && lines[i].trim() && (isList(lines[i]) || /^\s+\S/.test(lines[i]))) {
         if (isList(lines[i])) items.push(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""));
@@ -64,14 +65,16 @@ export function mdHtml(md: string, inline: (text: string, heading: boolean) => s
         i++;
       }
       const tag = ordered ? "ol" : "ul";
-      out.push(`<${tag}>${items.map((x) => `<li>${inline(x, false)}</li>`).join("")}</${tag}>`);
+      // A list that goes on after a table keeps its numbers.
+      const start = ordered && ordered[1] !== "1" ? ` start="${ordered[1]}"` : "";
+      out.push(`<${tag}${start}>${items.map((x) => `<li>${inline(x, false)}</li>`).join("")}</${tag}>`);
     } else if (l.startsWith(">")) {
       const q: string[] = [];
       while (i < lines.length && lines[i].startsWith(">")) q.push(lines[i++].replace(/^>\s?/, ""));
       out.push(`<blockquote>${inline(q.join(" "), false)}</blockquote>`);
     } else {
       const p: string[] = [];
-      while (i < lines.length && lines[i].trim() && !/^(### |\||>)/.test(lines[i]) && !isList(lines[i])) p.push(lines[i++].trim());
+      while (i < lines.length && lines[i].trim() && !/^(### |\s*\||>)/.test(lines[i]) && !isList(lines[i])) p.push(lines[i++].trim());
       // Raw HTML left in a guide (a stray tag) shows as text rather than being run.
       out.push(`<p>${inline(p.join(" "), false)}</p>`);
     }
