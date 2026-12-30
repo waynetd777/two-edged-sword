@@ -43,3 +43,6 @@ mobile/src-tauri/target
 mobile/src-tauri/gen/schemas
 mobile/src-tauri/gen/apple/assets
 mobile/target
+
+# Wrangler (Cloudflare), for the translation page
+.wrangler/

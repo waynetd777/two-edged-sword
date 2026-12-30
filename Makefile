@@ -13,7 +13,7 @@ export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 # The notarytool keychain profile make dmg notarises with (tools/dmg/notarise.py), also from signing.local.
 export NOTARY_PROFILE
 
-.PHONY: check lint fmt test app install-app dmg release dev icons screenshots tutorials sign-check help core visions site og translate
+.PHONY: check lint fmt test app install-app dmg release dev icons screenshots tutorials sign-check help core visions site og translate translate-build translate-deploy
 
 ## cargo test + TypeScript type-check.
 check:
@@ -153,6 +153,14 @@ visions:
 ## The translation page (translate/) at http://localhost:1434: the app in English beside the app in another language.
 translate:
 	npx vite --config translate/vite.config.ts --open
+
+## The translation page as Cloudflare serves it, in translate/dist.
+translate-build:
+	npx vite build --config translate/vite.config.ts
+
+## Put the translation page online (translate/wrangler.jsonc). Needs `npx wrangler login` once.
+translate-deploy: translate-build
+	npx wrangler deploy --config translate/wrangler.jsonc
 
 ## Check the help: every link in the user guides, and each screen's section, points at a section that exists.
 help:

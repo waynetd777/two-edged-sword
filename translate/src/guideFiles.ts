@@ -6,10 +6,13 @@
 import type { Lang } from "../../src/i18n";
 import { type GuideId, guidePath, mismatch, names, type Piece, pieces } from "./guide";
 
-const FILES = import.meta.glob<string>(["../../docs/*.md", "../../docs/*/*.md", "../../mobile/docs/**/guide.md", "!../../docs/images/**"], {
-  query: "?raw",
-  import: "default",
-});
+const FILES = import.meta.glob<string>(
+  ["../../docs/*.md", "../../docs/*/*.md", "../../mobile/docs/**/guide.md", "!../../docs/images/**", "!../../docs/development.md"],
+  {
+    query: "?raw",
+    import: "default",
+  },
+);
 
 export interface Guide {
   id: GuideId;

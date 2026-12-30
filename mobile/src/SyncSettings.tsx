@@ -48,7 +48,7 @@ export function SyncSettings() {
         setStep("pick");
       }
       if (sc.includes("synccode")) {
-        setChosen({ name: "Wayne's MacBook Pro", host: "192.168.1.157", port: 47615 });
+        setChosen({ name: "MacBook Pro", host: "192.168.1.20", port: 47615 });
         setCode("123456");
         setStep("code");
       }
