@@ -41,7 +41,7 @@ const LIST: [string[], string][] = [
   [[KEY.help], "This list, when you’re not typing"],
 ];
 
-export function KeyList({ onClose }: { onClose: () => void }) {
+export function KeyList({ onClose, howTo }: { onClose: () => void; howTo: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => box.current!.showModal(), []);
   return (
@@ -66,7 +66,17 @@ export function KeyList({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </dl>
-        <button onClick={() => box.current!.close()}>Close</button>
+        <div className="acts">
+          <button onClick={() => box.current!.close()}>Close</button>
+          <button
+            onClick={() => {
+              box.current!.close();
+              howTo();
+            }}
+          >
+            How to translate
+          </button>
+        </div>
       </div>
     </dialog>
   );

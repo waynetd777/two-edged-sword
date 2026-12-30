@@ -27,6 +27,7 @@ import { GROUPS, SCREENS } from "./screens";
 import { SendWork } from "./SendWork";
 import { keepTheme, showTheme, theme as firstTheme } from "./theme";
 import { Tooltips } from "./Tooltips";
+import { Welcome, welcomeWanted } from "./Welcome";
 import "./editor.css";
 
 const url = new URLSearchParams(location.search);
@@ -226,6 +227,7 @@ function Editor() {
   const [finished, setFinished] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(welcomeWanted);
   const [signingIn, setSigningIn] = useState(false);
   /** Asks for the cursor in the translation, or on the chosen string in the list. */
   const [cursor, setCursor] = useState<{ in: "box" | "list" | "find" } | null>(null);
@@ -462,7 +464,9 @@ function Editor() {
     setNote(
       pages.some((x) => known.current.get(x.id)?.some((y) => left(d, y)))
         ? "Every screen is done, but for what you skipped."
-        : `Every screen is done. ${mobile ? "All strings has the few that none of them shows." : "All strings has those that none of them shows, such as errors."}`,
+        : mobile
+          ? "Every screen is done. All strings has the few that none of them shows."
+          : "Every screen is done. All strings has those that none of them shows, such as errors, and Mobile, at the top, has the phone app’s.",
     );
   };
   /** Chooses a string from the list, opening the guide it's in when that's another. */
@@ -592,7 +596,7 @@ function Editor() {
 
   const onKey = (e: KeyboardEvent) => {
     // Enter and Esc choose the characters of Chinese, Japanese and Korean before they do anything here.
-    if (e.defaultPrevented || keysOpen || sendOpen || e.isComposing || e.keyCode === 229) return;
+    if (e.defaultPrevented || keysOpen || sendOpen || welcomeOpen || e.isComposing || e.keyCode === 229) return;
     const on = e.target instanceof Element ? e.target : null;
     const box = on?.closest(".edit") && on.matches("textarea, input") ? (on as HTMLTextAreaElement | HTMLInputElement) : null;
     const finding = on === find.current;
@@ -1001,7 +1005,8 @@ function Editor() {
           onClose={() => setSendOpen(false)}
         />
       )}
-      {keysOpen && <KeyList onClose={() => setKeysOpen(false)} />}
+      {keysOpen && <KeyList onClose={() => setKeysOpen(false)} howTo={() => setWelcomeOpen(true)} />}
+      {welcomeOpen && <Welcome onClose={() => setWelcomeOpen(false)} />}
     </div>
   );
 }
