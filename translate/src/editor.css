@@ -48,10 +48,6 @@ header {
   align-items: center;
   gap: 8px 16px;
 }
-header select {
-  width: 215px;
-  text-overflow: ellipsis;
-}
 h1 {
   font-size: 15px;
 }
@@ -72,7 +68,6 @@ progress {
   accent-color: var(--accent);
 }
 button,
-select,
 input,
 textarea {
   font: inherit;
@@ -86,6 +81,7 @@ button {
   cursor: pointer;
 }
 button:disabled {
+  pointer-events: none;
   opacity: 0.5;
   cursor: default;
 }
@@ -282,4 +278,132 @@ textarea {
   display: grid;
   place-items: center;
   padding: 6px 8px;
+}
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.picked {
+  width: 210px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px 10px;
+  text-align: start;
+}
+.picked:hover,
+.picked[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.picked .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chevron {
+  color: var(--dim);
+  transition: transform 0.15s;
+}
+[aria-expanded="true"] > .chevron {
+  transform: rotate(180deg);
+}
+.behind {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+.menu {
+  position: absolute;
+  z-index: 11;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 14px 40px light-dark(rgb(60 50 30 / 0.35), rgb(0 0 0 / 0.55));
+  overflow: hidden;
+}
+.menu input {
+  margin: 8px;
+}
+.options {
+  max-height: min(420px, 60vh);
+  overflow: auto;
+  padding: 0 6px 6px;
+  scroll-padding: 30px 6px;
+}
+.group {
+  padding: 9px 8px 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.option.at {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.option[aria-selected="true"] .name {
+  font-weight: 600;
+}
+.tick {
+  color: var(--accent);
+}
+.also {
+  margin-inline-start: auto;
+  color: var(--dim);
+}
+.none {
+  padding: 8px;
+  color: var(--dim);
+}
+.tip {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  max-width: 340px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  color: var(--fg);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 6px 18px light-dark(rgb(60 50 30 / 0.28), rgb(0 0 0 / 0.5));
+  animation: tip 0.12s ease-out;
+}
+@keyframes tip {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip,
+  .chevron {
+    animation: none;
+    transition: none;
+  }
 }

@@ -21,13 +21,17 @@ import { type Draft, loadDraft, saveDraft, type Status, status } from "./drafts"
 import type { FromFrame, Side, ToFrame } from "./messages";
 import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
 import { type Guide, loadGuide } from "./guideFiles";
+import { type Option, Picker } from "./Picker";
 import { GROUPS, SCREENS } from "./screens";
 import { keepTheme, showTheme, theme as firstTheme } from "./theme";
+import { Tooltips } from "./Tooltips";
 import "./editor.css";
 
 const url = new URLSearchParams(location.search);
 const TARGETS = LANGS.filter((l) => l.id !== "en" && DICTS[l.id]);
-const inEnglish = new Intl.DisplayNames(["en"], { type: "language" });
+const NAMES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+/** A language's name in English; not every browser knows Classical Syriac's. */
+const inEnglish = (l: Lang): string => NAMES.of(l) ?? (l === "syc" ? "Syriac" : LANGS.find((x) => x.id === l)!.label);
 // The phone app's own strings aren't in the desktop app, so nobody could see them here.
 const PHONE = { ...phoneApp, ...phoneQuiet, ...phoneRead, ...phoneStudy };
 const KEYS = Object.keys(en).filter((k) => !(k in PHONE));
@@ -49,6 +53,13 @@ const PAGES: { id: string; name: string; width?: number }[] = [
   ...SCREENS,
   ...GUIDES.map((g) => ({ id: `guide:${g}`, name: HELP[g], width: 820 })),
 ];
+const LANGUAGES: Option[] = TARGETS.map((l) => ({ id: l.id, name: inEnglish(l.id), also: l.label })).sort((a, b) =>
+  a.name.localeCompare(b.name, "en"),
+);
+const PLACES: Option[] = [
+  ...GROUPS.flatMap((g) => g.screens.map((x) => ({ id: x.id, name: x.name, group: g.name }))),
+  ...GUIDES.map((g) => ({ id: `guide:${g}`, name: HELP[g], group: "Help guides" })),
+];
 const SYSTEM: Record<string, string> = { mac: "a Mac", windows: "Windows", ios: "an iPhone or iPad", android: "Android" };
 /** The app's window, before it's scaled to fit. */
 const WIDTH = 1100;
@@ -66,6 +77,9 @@ const plain = (s: string) =>
     .replace(/<!-- .*? -->/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\*\*|`/g, "");
+
+const short = (s: string) => (s.length > 220 ? `${s.slice(0, 220).trimEnd()}…` : s);
+const MAC = /Mac/.test(navigator.userAgent);
 
 const text = (e: Entry | undefined) => (typeof e === "string" ? e : (e?.other ?? ""));
 
@@ -98,11 +112,21 @@ function Frame({
   const scale = size.w / width;
   return (
     <section className="pane">
-      <h2>{side === "en" ? "English" : inEnglish.of(lang)}</h2>
+      <h2>
+        <span
+          data-tip={
+            side === "en"
+              ? "The original. Clicking here chooses the same words on the other side"
+              : "Your translation. Changes show here as you type"
+          }
+        >
+          {side === "en" ? "English" : inEnglish(lang)}
+        </span>
+      </h2>
       <div className="screen" ref={box}>
         <iframe
           ref={frame}
-          title={`The ${screen.startsWith("guide:") ? "help" : "app"} in ${side === "en" ? "English" : inEnglish.of(lang)}`}
+          aria-label={`The ${screen.startsWith("guide:") ? "help" : "app"} in ${side === "en" ? "English" : inEnglish(lang)}`}
           src={`${screen.startsWith("guide:") ? "guide" : "app"}.html?lang=${lang}&screen=${screen}${screen.startsWith("tray") ? "&view=tray" : ""}`}
           onLoad={onLoad}
           style={{ width, height: size.h / scale, transform: `scale(${scale})` }}
@@ -170,6 +194,7 @@ function Editor() {
   const toFrame = useRef<HTMLIFrameElement>(null);
   const [theme, setTheme] = useState(firstTheme);
   const other = theme === "dark" ? "light" : "dark";
+  const started = Object.keys(draft.edits).length > 0 || Object.keys(draft.ok).length > 0;
   const inHelp = screen.startsWith("guide:");
   /** The language's help guides, once loaded. */
   const [guides, setGuides] = useState<{ lang: Lang; all: Guide[] } | null>(null);
@@ -399,65 +424,60 @@ function Editor() {
     >
       <header>
         <h1>Translate Two-edged Sword</h1>
-        <label>
-          Language{" "}
-          <select
-            value={lang}
-            onChange={(e) => {
-              const l = e.target.value as Lang;
-              setLangId(l);
-              setDraft(loadDraft(l));
-              setSeen([]);
-            }}
-          >
-            {TARGETS.map((l) => (
-              <option key={l.id} value={l.id}>
-                {inEnglish.of(l.id)} · {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Screen{" "}
-          <select value={screen} onChange={(e) => show(e.target.value)}>
-            {GROUPS.map((g) => (
-              <optgroup key={g.name} label={g.name}>
-                {g.screens.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-            <optgroup label="Help guides">
-              {GUIDES.map((g) => (
-                <option key={g} value={`guide:${g}`}>
-                  {HELP[g]}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
+        <Picker
+          label="Language"
+          tip="The language you’re translating into"
+          find="Find a language"
+          options={LANGUAGES}
+          value={lang}
+          onChange={(id) => {
+            const l = id as Lang;
+            setLangId(l);
+            setDraft(loadDraft(l));
+            setSeen([]);
+          }}
+        />
+        <Picker
+          label="Screen"
+          tip="The part of the app, or the help guide, to translate"
+          find="Find a screen or guide"
+          options={PLACES}
+          value={screen}
+          onChange={show}
+        />
         <div className="seg" role="group" aria-label="What a click does" hidden={inHelp}>
-          <button aria-pressed={pick} onClick={() => setPick(true)}>
+          <button aria-pressed={pick} data-tip="A click on any words chooses them to translate" onClick={() => setPick(true)}>
             Choose text
           </button>
-          <button aria-pressed={!pick} onClick={() => setPick(false)}>
+          <button
+            aria-pressed={!pick}
+            data-tip="Clicks work the app, on both sides, to reach other parts of it"
+            onClick={() => setPick(false)}
+          >
             Use the app
           </button>
         </div>
         <span className="grow" />
-        <span className="progress">
+        <span
+          className="progress"
+          data-tip={`What you’ve checked or changed, of ${inHelp ? "all the help guides" : "every string in the app"}`}
+        >
           <progress max={keys.length} value={done} aria-label={inHelp ? "Help done" : "Strings done"} /> {done.toLocaleString("en")} of{" "}
           {keys.length.toLocaleString("en")} {inHelp ? "in the help done" : "done"}
         </span>
-        <button onClick={download} disabled={!Object.keys(draft.edits).length && !Object.keys(draft.ok).length}>
-          Download my work
-        </button>
+        <span
+          data-tip={
+            started ? "A file of your work in this language, to send in" : "Nothing to download yet: check or change a translation first"
+          }
+        >
+          <button onClick={download} disabled={!started}>
+            Download my work
+          </button>
+        </span>
         <button
           className="icon"
           aria-label={`Change to ${other}`}
-          title={`Change to ${other}, here and in the app`}
+          data-tip={`Change to ${other}, here and in the app`}
           onClick={() => {
             keepTheme(other);
             setTheme(other);
@@ -497,14 +517,18 @@ function Editor() {
         <nav aria-label="Strings">
           <h2>
             <span className="seg" role="group" aria-label="Which strings are listed">
-              <button aria-pressed={!all} onClick={() => setAll(false)}>
+              <button aria-pressed={!all} data-tip={`Only what’s in this ${inHelp ? "guide" : "screen"}`} onClick={() => setAll(false)}>
                 {inHelp ? "This guide" : "This screen"}
               </button>
-              <button aria-pressed={all} onClick={() => setAll(true)}>
+              <button
+                aria-pressed={all}
+                data-tip={inHelp ? "Every piece of every guide" : "Every string, with those no screen shows, such as errors"}
+                onClick={() => setAll(true)}
+              >
                 {inHelp ? "All the help" : "All strings"}
               </button>
             </span>
-            <span>{listed.length ? `${doneHere} of ${listed.length}` : ""}</span>
+            <span data-tip="Checked or changed, of those listed">{listed.length ? `${doneHere} of ${listed.length}` : ""}</span>
           </h2>
           {all && (
             <input
@@ -520,12 +544,13 @@ function Editor() {
               <li key={k}>
                 <button
                   aria-current={k === key}
+                  data-tip={`${short(plain(text(from[k])))}\n${STATUS[status(k, draft, dict, from)]}`}
                   onClick={() => {
                     setHere([]);
                     go(k);
                   }}
                 >
-                  <i className={status(k, draft, dict, from)} title={STATUS[status(k, draft, dict, from)]} />
+                  <i className={status(k, draft, dict, from)} />
                   {plain(text(from[k]))}
                 </button>
               </li>
@@ -545,7 +570,7 @@ function Editor() {
               {here.length > 1 && (
                 <div className="here">
                   {here.map((k) => (
-                    <button key={k} aria-pressed={k === key} onClick={() => choose(k, false)}>
+                    <button key={k} aria-pressed={k === key} data-tip={short(plain(text(from[k])))} onClick={() => choose(k, false)}>
                       {plain(text(from[k]))}
                     </button>
                   ))}
@@ -554,7 +579,15 @@ function Editor() {
               <p className="source">
                 {text(from[key])
                   .split(/(\{\w+\})/)
-                  .map((s, i) => (i % 2 ? <code key={i}>{s}</code> : s))}
+                  .map((s, i) =>
+                    i % 2 ? (
+                      <code key={i} data-tip="The app puts a name or number here. Keep it just as it is, wherever it goes in your sentence">
+                        {s}
+                      </code>
+                    ) : (
+                      s
+                    ),
+                  )}
               </p>
               <Fields
                 lang={lang}
@@ -568,12 +601,30 @@ function Editor() {
                 </p>
               ))}
               <div className="acts">
-                <button className="primary" onClick={right} disabled={!!wrong.length} title="⌘↩ or Ctrl+Enter">
-                  Looks right
+                <span
+                  data-tip={
+                    wrong.length
+                      ? "Fix what’s noted above first"
+                      : `Marks it as checked and goes to the next (${MAC ? "⌘↩" : "Ctrl+Enter"})`
+                  }
+                >
+                  <button className="primary" onClick={right} disabled={!!wrong.length}>
+                    Looks right
+                  </button>
+                </span>
+                <button data-tip="Leaves it unchecked and goes to the next" onClick={() => next()}>
+                  Skip
                 </button>
-                <button onClick={() => next()}>Skip</button>
-                {note && <button onClick={() => show(after.id)}>{inHelp ? "Next guide" : "Next screen"}</button>}
-                {draft.edits[key] !== undefined && <button onClick={() => undo(key)}>Undo my change</button>}
+                {note && (
+                  <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
+                    {inHelp ? "Next guide" : "Next screen"}
+                  </button>
+                )}
+                {draft.edits[key] !== undefined && (
+                  <button data-tip="Puts back the app’s own translation" onClick={() => undo(key)}>
+                    Undo my change
+                  </button>
+                )}
                 <span className="hint">
                   {note ||
                     STATUS[status(key, draft, dict, from)] +
@@ -585,14 +636,22 @@ function Editor() {
           )}
           {key === null && (
             <div className="acts">
-              <button className="primary" onClick={() => next()} disabled={!listed.length}>
+              <button
+                className="primary"
+                data-tip="Goes through them one by one, in order"
+                onClick={() => next()}
+                disabled={!listed.length}
+              >
                 Start with the first unchecked
               </button>
-              <button onClick={() => show(after.id)}>{inHelp ? "Next guide" : "Next screen"}</button>
+              <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
+                {inHelp ? "Next guide" : "Next screen"}
+              </button>
             </div>
           )}
         </div>
       </footer>
+      <Tooltips />
     </div>
   );
 }
