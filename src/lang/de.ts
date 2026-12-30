@@ -1238,7 +1238,7 @@ const de: Record<keyof typeof en, Entry> = {
   "Words for “{q}”": "Wörter für „{q}“",
   "Words of Jesus in red": "Jesusworte in Rot",
   "Words the voices say wrong, written the way they say them right — one “word = how to say it” per line.":
-    "Verba quae voces male pronuntiant, eo modo scripta quo recte dicuntur — unum “verbum = quomodo dicatur” per lineam.",
+    "Wörter, die die Stimmen falsch aussprechen, so geschrieben, dass sie richtig klingen – pro Zeile ein „Wort = Aussprache“.",
   "Words, a phrase, or a Strong's number like G509": "Wörter, ein Ausdruck oder eine Strong's Nummer wie G509",
   Work: "Arbeit",
   Worship: "Anbetung",
