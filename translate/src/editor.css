@@ -56,6 +56,15 @@ header {
   align-items: center;
   gap: 8px 12px;
 }
+/* Kept to the right on a line of its own too, as what opens under its buttons opens to the left. */
+header .end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 12px;
+  margin-inline-start: auto;
+}
 h1 {
   font-size: 15px;
 }
@@ -63,9 +72,6 @@ h2 {
   font-size: 12px;
   font-weight: 600;
   color: var(--dim);
-}
-.grow {
-  flex: 1;
 }
 .progress,
 .hint {

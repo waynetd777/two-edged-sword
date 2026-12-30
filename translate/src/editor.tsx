@@ -738,89 +738,90 @@ function Editor() {
             Use the app
           </button>
         </div>
-        <span className="grow" />
-        <span
-          className="progress"
-          data-tip={`What you’ve checked or changed, of ${inHelp ? "all the help guides" : mobile ? "the strings only the phone app has. The rest are counted with the desktop app" : "every string in the desktop app"}`}
-        >
-          <progress max={keys.length} value={done} aria-label={inHelp ? "Help done" : "Strings done"} /> {done.toLocaleString("en")} of{" "}
-          {keys.length.toLocaleString("en")} {inHelp ? "in the help done" : "done"}
-        </span>
-        {ways.send ? (
+        <div className="end">
           <span
-            data-tip={
-              started
-                ? "Sends your translations in this language, to go in the app"
-                : "Nothing to send yet: check or change a translation first"
-            }
+            className="progress"
+            data-tip={`What you’ve checked or changed, of ${inHelp ? "all the help guides" : mobile ? "the strings only the phone app has. The rest are counted with the desktop app" : "every string in the desktop app"}`}
           >
-            <button onClick={() => !mistaken() && setSendOpen(true)} disabled={!started}>
-              Send my work
-            </button>
+            <progress max={keys.length} value={done} aria-label={inHelp ? "Help done" : "Strings done"} /> {done.toLocaleString("en")} of{" "}
+            {keys.length.toLocaleString("en")} {inHelp ? "in the help done" : "done"}
           </span>
-        ) : (
-          <span
-            data-tip={started ? "A file of your work in this language" : "Nothing to download yet: check or change a translation first"}
+          {ways.send ? (
+            <span
+              data-tip={
+                started
+                  ? "Sends your translations in this language, to go in the app"
+                  : "Nothing to send yet: check or change a translation first"
+              }
+            >
+              <button onClick={() => !mistaken() && setSendOpen(true)} disabled={!started}>
+                Send my work
+              </button>
+            </span>
+          ) : (
+            <span
+              data-tip={started ? "A file of your work in this language" : "Nothing to download yet: check or change a translation first"}
+            >
+              <button onClick={download} disabled={!started}>
+                Download
+              </button>
+            </span>
+          )}
+          <AccountMenu
+            account={account}
+            saving={saving}
+            ways={ways}
+            back={`/?lang=${lang}&screen=${screen}`}
+            signOut={signOut}
+            deleteAccount={deleteAccount}
+            signingIn={signingIn}
+            setSigningIn={setSigningIn}
+          />
+          <button className="icon" aria-label="Keys" data-tip={`What the keys do (${KEY.help})`} onClick={() => setKeysOpen(true)}>
+            <svg
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="2" y="5" width="20" height="14" rx="2.5" />
+              <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8" />
+            </svg>
+          </button>
+          <button
+            className="icon"
+            aria-label={`Change to ${other}`}
+            data-tip={`Change to ${other}, here and in the app`}
+            onClick={() => {
+              keepTheme(other);
+              setTheme(other);
+            }}
           >
-            <button onClick={download} disabled={!started}>
-              Download
-            </button>
-          </span>
-        )}
-        <AccountMenu
-          account={account}
-          saving={saving}
-          ways={ways}
-          back={`/?lang=${lang}&screen=${screen}`}
-          signOut={signOut}
-          deleteAccount={deleteAccount}
-          signingIn={signingIn}
-          setSigningIn={setSigningIn}
-        />
-        <button className="icon" aria-label="Keys" data-tip={`What the keys do (${KEY.help})`} onClick={() => setKeysOpen(true)}>
-          <svg
-            viewBox="0 0 24 24"
-            width="17"
-            height="17"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="2" y="5" width="20" height="14" rx="2.5" />
-            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8" />
-          </svg>
-        </button>
-        <button
-          className="icon"
-          aria-label={`Change to ${other}`}
-          data-tip={`Change to ${other}, here and in the app`}
-          onClick={() => {
-            keepTheme(other);
-            setTheme(other);
-          }}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="17"
-            height="17"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {other === "light" ? (
-              <>
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-              </>
-            ) : (
-              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-            )}
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {other === "light" ? (
+                <>
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </>
+              ) : (
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+              )}
+            </svg>
+          </button>
+        </div>
       </header>
       {signInFailed && account.state === "out" && <p className="warn">Signing in with GitHub didn’t work. Try again.</p>}
       {!kept && <p className="warn">This browser isn’t keeping your work. Download it before you close the page.</p>}
