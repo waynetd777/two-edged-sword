@@ -1,9 +1,21 @@
-// The translation page on Cloudflare: only files for now, no code of its own. `make translate-deploy` puts it online.
+// The translation page on Cloudflare: its files, and a small server (worker/) for signing in and saved work.
+// `make translate-deploy` puts it online; `make translate-server` runs it here.
 {
   "name": "translate",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./dist" },
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*", "/auth/*"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "translate",
+      "database_id": "3de3bc0d-6272-41fe-b7a9-b520126bc2e1",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // Neither is secret. The client secret is: `npx wrangler secret put GITHUB_CLIENT_SECRET --config translate/wrangler.jsonc`.
+  "vars": { "GITHUB_CLIENT_ID": "Iv23liQUeN2HY6mBysaR" },
 }

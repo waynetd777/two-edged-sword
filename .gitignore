@@ -46,3 +46,4 @@ mobile/target
 
 # Wrangler (Cloudflare), for the translation page
 .wrangler/
+.dev.vars*

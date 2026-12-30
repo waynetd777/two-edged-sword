@@ -13,7 +13,7 @@ export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 # The notarytool keychain profile make dmg notarises with (tools/dmg/notarise.py), also from signing.local.
 export NOTARY_PROFILE
 
-.PHONY: check lint fmt test app install-app dmg release dev icons screenshots tutorials sign-check help core visions site og translate translate-build translate-deploy
+.PHONY: check lint fmt test app install-app dmg release dev icons screenshots tutorials sign-check help core visions site og translate translate-build translate-server translate-deploy
 
 ## cargo test + TypeScript type-check.
 check:
@@ -34,6 +34,7 @@ check:
 	node --experimental-strip-types tools/searching_test.ts
 	npx tsc --noEmit -p translate/tsconfig.json
 	node --experimental-strip-types tools/translate_test.ts
+	node --experimental-strip-types tools/translate_worker_test.ts
 	python3 tools/dictcheck.py validate
 	python3 tools/faithwords.py check
 
@@ -158,8 +159,15 @@ translate:
 translate-build:
 	npx vite build --config translate/vite.config.ts
 
+## The translation page with its server and a database of its own, at http://localhost:8787. Signing in needs a
+## GitHub client secret in translate/.dev.vars, which stays out of the repo: GITHUB_CLIENT_SECRET=...
+translate-server: translate-build
+	npx wrangler d1 migrations apply translate --local --config translate/wrangler.jsonc
+	npx wrangler dev --config translate/wrangler.jsonc --port 8787
+
 ## Put the translation page online (translate/wrangler.jsonc). Needs `npx wrangler login` once.
 translate-deploy: translate-build
+	npx wrangler d1 migrations apply translate --remote --config translate/wrangler.jsonc
 	npx wrangler deploy --config translate/wrangler.jsonc
 
 ## Check the help: every link in the user guides, and each screen's section, points at a section that exists.

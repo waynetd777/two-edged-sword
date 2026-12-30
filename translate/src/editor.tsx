@@ -13,7 +13,9 @@ import { type Dict, type Entry, isRtl, type Lang, LANGS, type PluralForms } from
 import { DICTS } from "../../src/lang/index.ts";
 import en from "../../src/lang/en.ts";
 import { examples, faithProblems, type FaithWord, faithWords, type Form, formsOf, problems } from "./check";
-import { type Draft, loadDraft, saveDraft, type Status, status } from "./drafts";
+import { useAccount } from "./account";
+import { AccountMenu } from "./AccountMenu";
+import { changedKeys, type Draft, loadDraft, saveDraft, type Status, status } from "./drafts";
 import type { FromFrame, Side, ToFrame } from "./messages";
 import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
 import { type Guide, loadGuide } from "./guideFiles";
@@ -27,6 +29,12 @@ import { Tooltips } from "./Tooltips";
 import "./editor.css";
 
 const url = new URLSearchParams(location.search);
+/** Back from GitHub without having signed in. Said once, not each time the page is opened again. */
+const signInFailed = url.get("signin") === "failed";
+if (signInFailed) {
+  url.delete("signin");
+  history.replaceState(null, "", `?${url}`);
+}
 const TARGETS = LANGS.filter((l) => l.id !== "en" && DICTS[l.id]);
 const NAMES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
 /** A language's name in English; not every browser knows Classical Syriac's. */
@@ -338,9 +346,16 @@ function Editor() {
     if (key) both({ type: "select", key, scroll: true });
   }, [seen, key, both]);
 
+  const { account, saving, changed, signOut, deleteAccount } = useAccount(lang, (l, d) => {
+    if (l !== lang) return;
+    for (const k of changedKeys(draft, d)) send("to", { type: "entry", key: k, entry: d.edits[k] ?? dict[k] ?? from[k] });
+    setDraft(d);
+  });
+  const signIn = () => location.assign(`/auth/github?back=${encodeURIComponent(`/?lang=${lang}&screen=${screen}`)}`);
   const keep = (d: Draft) => {
     setDraft(d);
     setKept(saveDraft(lang, d));
+    changed();
   };
   const value = key === null ? "" : (draft.edits[key] ?? dict[key] ?? from[key] ?? "");
   const wrong = useMemo(() => (key === null ? [] : faults(key, value)), [key, value, faults]);
@@ -626,15 +641,12 @@ function Editor() {
           <progress max={keys.length} value={done} aria-label={inHelp ? "Help done" : "Strings done"} /> {done.toLocaleString("en")} of{" "}
           {keys.length.toLocaleString("en")} {inHelp ? "in the help done" : "done"}
         </span>
-        <span
-          data-tip={
-            started ? "A file of your work in this language, to send in" : "Nothing to download yet: check or change a translation first"
-          }
-        >
+        <span data-tip={started ? "A file of your work in this language" : "Nothing to download yet: check or change a translation first"}>
           <button onClick={download} disabled={!started}>
-            Download my work
+            Download
           </button>
         </span>
+        <AccountMenu account={account} saving={saving} signIn={signIn} signOut={signOut} deleteAccount={deleteAccount} />
         <button className="icon" aria-label="Keys" data-tip={`What the keys do (${KEY.help})`} onClick={() => setKeysOpen(true)}>
           <svg
             viewBox="0 0 24 24"
@@ -680,6 +692,7 @@ function Editor() {
           </svg>
         </button>
       </header>
+      {signInFailed && account.state === "out" && <p className="warn">Signing in with GitHub didn’t work. Try again.</p>}
       {!kept && <p className="warn">This browser isn’t keeping your work. Download it before you close the page.</p>}
 
       {guideMissing && <p className="warn">This guide isn’t translated yet, so both sides are in English and it can’t be changed here.</p>}

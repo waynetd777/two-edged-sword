@@ -517,3 +517,36 @@ kbd {
   border-bottom-width: 2px;
   border-radius: 5px;
 }
+.account {
+  position: relative;
+}
+.account .icon {
+  position: relative;
+}
+/* Whether the work is online. */
+.account .icon i {
+  position: absolute;
+  inset: auto 3px 3px auto;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--field);
+  border-radius: 50%;
+  background: var(--done);
+}
+.account .saving i {
+  background: var(--dim);
+}
+.account .waiting i {
+  background: var(--todo);
+}
+.account .menu {
+  gap: 10px;
+  padding: 14px;
+  overflow: visible;
+  outline: none;
+}
+.danger {
+  color: #fff;
+  background: #b3372b;
+  border-color: #b3372b;
+}
