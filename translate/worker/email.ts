@@ -46,7 +46,7 @@ export function linkPage(token: string, them: { email: string; name: string | nu
 <p><a href="/">Ask for a new one</a></p>`;
   return new Response(
     `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Translate Two-edged Sword</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/icon.png"><title>Sign in · Translate Two-edged Sword</title>
 <style>
 :root { color-scheme: light dark; --bg: #ddd8cd; --card: #f6f2e9; --fg: #26221a; --dim: #6a6353; --line: #bdb5a3; --field: #fff; --accent: #7a5a12; --on: #fff; }
 @media (prefers-color-scheme: dark) { :root { --bg: #2b384c; --card: #364559; --fg: #eef2f7; --dim: #b4c0d0; --line: #55677f; --field: #202b3b; --accent: #e0b252; --on: #221a06; } }
@@ -67,7 +67,7 @@ button { margin-top: 8px; padding: 8px 18px; font: inherit; color: var(--on); ba
         "x-content-type-options": "nosniff",
         "x-robots-tag": "noindex",
         "content-security-policy":
-          "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       },
     },
   );
