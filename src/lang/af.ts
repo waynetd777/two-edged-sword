@@ -915,7 +915,7 @@ const af: Record<keyof typeof en, Entry> = {
   "Saved as Markdown": "As Markdown gestoor",
   "Saved as PDF": "As PDF gestoor",
   "Saved to {file} · {time}": "In {file} gestoor · {time}",
-  Screens: "Skermen",
+  Screens: "Skerms",
   "Scroll to zoom · drag to pan · double-click to fit · Esc to close":
     "Rol om te zoem · sleep om te skuif · dubbelklik om te pas · Esc om te sluit",
   Search: "Soek",
