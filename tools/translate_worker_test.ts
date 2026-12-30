@@ -13,6 +13,7 @@ import { changedKeys, merge, rowOf } from "../translate/src/drafts.ts";
 import { names, pieces } from "../translate/src/guide.ts";
 import { entries, rewritten } from "../translate/worker/changes.ts";
 import { type Env, handle } from "../translate/worker/index.ts";
+import { LANGUAGES } from "../translate/worker/languages.ts";
 
 const db = new DatabaseSync(":memory:");
 db.exec("PRAGMA foreign_keys = ON");
@@ -198,6 +199,24 @@ assert.equal((await post("__Host-session=made-up", "af", {})).status, 401);
 for (const bad of [{ a: { edit: 1 } }, { a: "b" }, { a: { ok: ["x"] } }, null]) assert.equal((await post(anna, "af", bad)).status, 400);
 assert.equal((await post(anna, "af", { a: { edit: "x".repeat(30_000) } })).status, 413);
 assert.equal((await post(anna, "../af", {})).status, 404);
+// Only the app's own languages, and only so much in all.
+for (const lang of ["en", "xx", "aaa", "af-ZZ", "AF"]) assert.equal((await post(anna, lang, { Read: { ok: "x" } })).status, 404, lang);
+assert.deepEqual(
+  [...LANGUAGES].sort(),
+  readdirSync(new URL("../src/lang/", import.meta.url))
+    .filter((f) => f.endsWith(".ts") && !/^(en|index)\.ts$/.test(f))
+    .map((f) => f.slice(0, -3))
+    .sort(),
+  "translate/worker/languages.ts isn't src/lang/'s languages",
+);
+{
+  const me = (db.prepare("SELECT id FROM users").get() as { id: number }).id;
+  db.prepare("INSERT INTO drafts (user, lang, key, value, changed) VALUES (?, 'de', 'big', ?, 0)").run(me, "x".repeat(30_000_000));
+  assert.equal((await post(anna, "fr", { Read: { ok: "Lire" } })).status, 413);
+  assert.equal((await post(anna, "de", { big: null })).status, 200);
+  assert.equal((await post(anna, "fr", { Read: { ok: "Lire" } })).status, 200);
+  assert.equal((await post(anna, "fr", { Read: null })).status, 200);
+}
 
 // Another translator sees none of it, and leaving takes all of theirs and nobody else's.
 them = { id: 2, login: "ben", name: null };
@@ -276,6 +295,7 @@ for (const [human, status] of [["person", 200], ["robot", 403], ["", 403], [unde
 mail = [];
 await ask("/api/me", { method: "DELETE", cookie: ruth }, T);
 assert.equal((db.prepare("SELECT count(*) AS n FROM users WHERE email IS NOT NULL").get() as { n: number }).n, 0);
+assert.equal((db.prepare("SELECT count(*) AS n FROM links WHERE email = 'ruth@example.com'").get() as { n: number }).n, 0);
 
 // Sending work in.
 {

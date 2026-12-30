@@ -3,6 +3,7 @@
 
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Plugin } from "vite";
@@ -45,10 +46,24 @@ const AGAIN = `(() => {
   addEventListener("error", (e) => e.target instanceof HTMLScriptElement && again(), true);
   setTimeout(() => going || sessionStorage.removeItem(key), 15000);
 })();`;
-const again = (): Plugin => ({
-  name: "again",
+/** What the pages may load and run: their own files, AGAIN by its hash, and Cloudflare's check that someone's a person
+ *  (src/human.ts). Anything else that got in wouldn't run, or have anywhere to send to. */
+const ONLY = [
+  "default-src 'self' data: blob:",
+  `script-src 'self' 'sha256-${createHash("sha256").update(AGAIN).digest("base64")}' https://challenges.cloudflare.com`,
+  "style-src 'self' 'unsafe-inline'",
+  "frame-src 'self' https://challenges.cloudflare.com",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+].join("; ");
+const head = (): Plugin => ({
+  name: "head",
   apply: "build",
-  transformIndexHtml: () => [{ tag: "script", children: AGAIN, injectTo: "head-prepend" }],
+  transformIndexHtml: () => [
+    { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: ONLY }, injectTo: "head-prepend" },
+    { tag: "script", children: AGAIN, injectTo: "head-prepend" },
+  ],
 });
 
 // The translation page: index.html is the page, app.html the desktop app running inside it, twice, phone.html the phone app and guide.html
@@ -56,7 +71,7 @@ const again = (): Plugin => ({
 export default defineConfig({
   root: here,
   base: "./",
-  plugins: [react(), grouped(), again()],
+  plugins: [react(), grouped(), head()],
   clearScreen: false,
   server: { port: 1434, strictPort: true, fs: { allow: [resolve(here, "..")] } },
   build: {

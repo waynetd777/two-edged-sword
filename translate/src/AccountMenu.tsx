@@ -136,7 +136,10 @@ function SignIn({ ended, ways, back, signingIn: open, setSigningIn: setOpen }: {
               {problem && <p className="warn">{problem}</p>}
               <p className="hint">
                 Kept online: your name, your translations, and your GitHub name or email address. The email is sent through Resend, and your
-                address is never published.
+                address is never published.{" "}
+                <a href="https://two-edged-sword.davies.co.za/privacy.html#translate" target="_blank" rel="noreferrer">
+                  Privacy
+                </a>
               </p>
             </>
           )}

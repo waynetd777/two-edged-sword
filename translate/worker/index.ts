@@ -6,6 +6,7 @@
 // who someone is, nothing more: the token that says so is used once and not kept.
 
 import { linkPage, MINUTES, sendLink } from "./email.ts";
+import { LANGUAGES } from "./languages.ts";
 import { sendWork, sentSoFar } from "./send.ts";
 
 /** As much of Cloudflare's D1 as this uses. */
@@ -41,8 +42,9 @@ export interface User {
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 180;
-/** The most of one request, one string's work, and all of one language's. The app and its help have some 3,000 strings. */
-const MOST = { body: 1_000_000, key: 4_000, value: 20_000, rows: 1_000, kept: 8_000 };
+/** The most of one request, one string's work, all of one language's, and the size of all someone's work. The app and its
+ *  help have some 3,000 strings. */
+const MOST = { body: 1_000_000, key: 4_000, value: 20_000, rows: 1_000, kept: 8_000, size: 30_000_000 };
 
 /** Links in a day: to one address, asked for from one place, and in all, as Resend sends 100 a day free. And to one address in 10 minutes. */
 const LINKS = { email: 8, ip: 25, all: 90, soon: 3 };
@@ -266,10 +268,14 @@ async function save(request: Request, user: User, lang: string, env: Env, now: n
   }
   if (rows.length > MOST.rows || set.some(({ k, v }) => k.length > MOST.key || v.length > MOST.value))
     return json({ error: "too much at once" }, 413);
-  const kept = await env.DB.prepare("SELECT count(*) AS n FROM drafts WHERE user = ?1 AND lang = ?2")
+  const kept = await env.DB.prepare(
+    "SELECT coalesce(sum(lang = ?2), 0) AS n, coalesce(sum(length(key) + length(value)), 0) AS size FROM drafts WHERE user = ?1",
+  )
     .bind(user.id, lang)
-    .first<{ n: number }>();
-  if (kept!.n + set.length > MOST.kept + MOST.rows) return json({ error: "too much kept" }, 413);
+    .first<{ n: number; size: number }>();
+  // Taking work back is always let through.
+  if (set.length && (kept!.n + set.length > MOST.kept + MOST.rows || kept!.size + body.length > MOST.size))
+    return json({ error: "too much kept" }, 413);
   // One statement each way however many strings, as Cloudflare counts them.
   await env.DB.batch([
     env.DB.prepare("DELETE FROM drafts WHERE user = ?1 AND lang = ?2 AND key IN (SELECT value FROM json_each(?3))").bind(
@@ -323,22 +329,24 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       env.DB.prepare("DELETE FROM sessions WHERE user = ?1").bind(user.id),
       env.DB.prepare("DELETE FROM links WHERE email = ?1").bind(user.email ?? ""),
       env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(user.id),
+      // The emails asked for still count towards the day's, but not whose they were.
+      env.DB.prepare("UPDATE links SET email = '', used = 1 WHERE email = ?1").bind(user.email),
     ]);
     return json({}, 200, out);
   }
-  const lang = /^\/api\/drafts\/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)$/.exec(url.pathname)?.[1];
-  if (lang && request.method === "GET") {
+  const [, what, lang] = /^\/api\/(drafts|send)\/([\w-]+)$/.exec(url.pathname) ?? [];
+  if (!lang || !LANGUAGES.has(lang)) return json({ error: "nothing here" }, 404);
+  if (what === "drafts" && request.method === "GET") {
     const { results } = await env.DB.prepare("SELECT key, value FROM drafts WHERE user = ?1 AND lang = ?2")
       .bind(user.id, lang)
       .all<{ key: string; value: string }>();
     return json({ rows: Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value) as unknown])) });
   }
-  if (lang && request.method === "POST") return save(request, user, lang, env, now);
-  const sending = /^\/api\/send\/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)$/.exec(url.pathname)?.[1];
-  if (sending && env.GITHUB_APP_KEY) {
-    if (request.method === "GET") return json({ last: await sentSoFar(user, sending, env, now) });
+  if (what === "drafts" && request.method === "POST") return save(request, user, lang, env, now);
+  if (what === "send" && env.GITHUB_APP_KEY) {
+    if (request.method === "GET") return json({ last: await sentSoFar(user, lang, env, now) });
     if (request.method === "POST") {
-      const { status, body } = await sendWork(user, sending, env, now, url.origin);
+      const { status, body } = await sendWork(user, lang, env, now, url.origin);
       return json(body, status);
     }
   }
