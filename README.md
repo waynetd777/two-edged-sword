@@ -219,7 +219,7 @@ workload: `npx tauri build --debug --no-bundle` builds the app and `npx tauri bu
 (see [Development](docs/development.md#commands)).
 
 If you have e-Sword X and no signing certificate, macOS asks again for access to its data after every build
-([Signing and Full Disk Access](docs/development.md#signing-and-full-disk-access)).
+([Signing and Full Disk Access](docs/development.md#signing-notarising-and-full-disk-access)).
 
 Licensed Bibles are read where e-Sword keeps them and never copied into this repo.
 

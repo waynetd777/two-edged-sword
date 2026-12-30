@@ -4,7 +4,13 @@ The app is built with Tauri 2: a React and TypeScript frontend, built by Vite, a
 The Rust side reads the modules (e-Sword X's SQLite formats, read-only), keeps the search index,
 writes the journal, reads aloud and runs the AI tools for Ask. The frontend draws every screen.
 
-**Contents:** [Commands](#commands) · [Security checks](#security-checks) · [Where things live](#where-things-live) · [Signing and Full Disk Access](#signing-and-full-disk-access) · [Open at Login](#open-at-login) · [Help](#help) · [Writing the docs](#writing-the-docs) · [Screenshots](#screenshots) · [The product page](#the-product-page) · [Differences from the KJV](#differences-from-the-kjv) · [Building modules](#building-modules) · [Writing modules](#writing-modules) · [Reference book format](#reference-book-format) · [The code](#the-code) · [The phone app](#the-phone-app) · [Licensed Bibles](#licensed-bibles)
+**Contents**
+
+- **Getting going:** [Commands](#commands) · [The code](#the-code) · [Where things live](#where-things-live) · [The phone app](#the-phone-app) · [Security checks](#security-checks)
+- **Building and signing:** [Signing, notarising and Full Disk Access](#signing-notarising-and-full-disk-access) · [Open at Login](#open-at-login) · [Licensed Bibles](#licensed-bibles)
+- **How features work:** [Natural offline voices](#natural-offline-voices) · [Printing to PDF](#printing-to-pdf) · [Differences from the KJV](#differences-from-the-kjv)
+- **Modules:** [Building modules](#building-modules) · [Writing modules](#writing-modules) · [Reference book format](#reference-book-format)
+- **Words and pictures:** [Writing the docs](#writing-the-docs) · [Help](#help) · [Translations](#translations) · [Screenshots](#screenshots) · [The product page](#the-product-page)
 
 ## Commands
 
@@ -146,18 +152,66 @@ Windows copies install an update quietly, with a progress window
 installer in a `Two-edged Sword-<version>-updater-…` folder in Temp; the app removes those when it
 starts (`remove_old_installers` in `updates.rs`).
 
-## Security checks
+## The code
 
-GitHub runs these; alerts are under the repository's Security tab:
+| Where | What |
+|---|---|
+| `src/` | The screens (`Read.tsx`, `Compare.tsx`, `WordStudy.tsx`, `QuietTime.tsx`, `Journal.tsx`…), shared state (`state.tsx`), the Rust calls (`api.ts`), e-Sword markup rendering (`esword.tsx`) |
+| `src/dom.ts`, `src/sizes.ts`, `src/readingDay.ts` | HTML escaping, dark mode and text highlights; how every reader on both apps keeps Listen in view (`scrollToThird` for the verse or paragraph, `followWord` for the word in a long one; `frame.js` does the same in an online devotional) and a journal entry's read-aloud blocks (`speechBlocks`); each Bible's chapter sizes (cleared on rescan); the reading day, which turns at 4am |
+| `src/ReaderTools.tsx`, `src/ReadingColumn.tsx` | Pieces shared by Read, the book reader, Lyrics, the web devotional and Journal: highlight dots, copy, focus-mode hints and the top bar |
+| `src/entries.ts` | Journal entries as both apps make, link, search and keep them: ids and times, a new entry, a link added once, what a search looks through, what's saved ("Untitled" with no title; nothing while empty), and its paragraphs as Listen reads them (`entryParas`) (`tools/entries_test.ts`) |
+| `src/searching.ts` | Search as both apps do it: the query and result types, the modes, ranges and scopes offered and their defaults, the words marked in a result, the journal's matches, the paragraph a book's result opens at, totals, and the wording of counts and of lists cut short (`tools/searching_test.ts`) |
+| `src/reading.ts`, `src/study.ts`, `src/chime.ts` | The reading fonts and text size limits, and the Bible and place a new reader starts at (`READ_START`), with Listen's speeds and sleep times in `spoken.ts`, why a Bible lacks a chapter in `bible.ts` (`missingWhy`) and how a paragraph run is written in `docref.ts` (`paraName`); which commentaries are cross-references, which maps suit a book, Compare's word differences; Be still's bell. Each the same in both apps |
+| `src/marks.ts` | Bookmarks and highlights as both apps keep them: the highlight colours, their order, dots and names, setting several highlights at once, toggling a bookmark by its sync key, which verses a bookmark covers (`tools/marks_test.ts`). Each app keeps its own list where it keeps it |
+| `src/passage.ts`, `src/PassageToolbar.tsx` | The actions on verses or a book's paragraphs chosen (highlight, bookmark, note, compare, listen, ask, copy), shared by the desktop and the phone app: their labels, highlight keys, bookmarks, notes and copied text; which journal entries a passage has and which verses or paragraphs have any; where Listen starts and what it announces (`tools/passage_test.ts`). A book chapter's title paragraph is left out by `esword.tsx` `titleSkip`, and plans, Quiet time steps and their names are in `plans.ts`, all for both apps. Each app answers for every action in an `ActionsFor` record, null where it leaves one out; the desktop draws them with `PassageToolbar`. CLAUDE.md › Four places |
+| `src/lexicon.ts` | Cached lexicon and concordance lookups for Word Study and the word look-up, and what both apps read the same way: a word's guessed Strong's numbers (the same verse of the KJV+ first), its dictionary entries, a number's related words and its entries in the other lexicons |
+| `src/words.ts` | The word look-up and Word Study's wording, limits and rules, the same in both apps (`tools/words_test.ts`, which also tests Compare's rules and `studyModules` in `study.ts`) |
+| `src/speech.tsx` | Reading aloud: word highlighting, sleep timer |
+| `src/awake.ts`, `keep_awake` in `lib.rs` | Keeping the screen awake (with `caffeinate`) while reading aloud, while songs we put on play in Music (`playingOurs` in `music.ts`, watched from `App.tsx`), or while Read or Compare is in front, or Quiet time is open, and used in the last 10 minutes (closing the window ends it) |
+| `src/Ask.tsx`, `src/assistant.ts` | The Ask panels, and which AI tools and models are available |
+| `src-tauri/src/library.rs`, `content.rs` | Finding modules and reading text out of them |
+| `src-tauri/src/search.rs`, `index.rs` | Search and its index |
+| `src-tauri/src/journal.rs` | The journal's monthly Markdown files |
+| `src/JournalPrint.tsx`, `src/journalDoc.ts`, `src-tauri/src/pdf.rs` | Printing the journal: the dialog; the document (cover, In your words, the entries) and its pages; printing the page straight to a PDF ([Printing to PDF](#printing-to-pdf)) |
+| `src-tauri/src/store.rs` | The JSON files in Application Support |
+| `src/sync.ts`, `src/syncHub.ts`, `src-tauri/src/sync.rs`; `mobile/src/phoneSync.ts` | Sync with the phone app. `sync.rs` is a small HTTP server on port 47615 (any free port if taken), announced over Bonjour as `_tes-sync._tcp`, running only while a device is paired or a code is showing, and answering only private, link-local and loopback addresses. Pairing is SPAKE2 with the six-digit code as the password (`/pair/start`, `/pair/finish`; the code lasts 2 minutes, five wrong tries clear it, and closing Settings cancels it), which gives each device a key (`sync-devices.json`); every `/hello` and `/sync` body after that is AES-256-GCM under it, with the device id in the `X-Tes-Device` header and a counter that refuses replays (`sync_crypto.rs`, shared with the phone's `mobile/src-tauri/src/sync.rs`). On rediscovery the phone checks a host with an encrypted `/hello` before sending it anything. Each side turns what it keeps into items (a bookmark, a highlight, a plan's settings, each day ticked); a ledger (`sync-ledger.json`, the phone's `syncLedger`) notes when each changed, and a removal is kept as removed, so the newer of each wins and removals spread. Only a delete made in the app records a removal (`stamp`'s `removed`); an item missing for any other reason is left as it was in the ledger and not sent. Incoming times are clamped to now; the desktop sends `serverNow` for the phone's next `since`. Answers and journal writes run one at a time on one queue; the files are written before the ledger is committed, and a failure answers with an error so the phone retries. `node --experimental-strip-types tools/sync_test.ts` (in `make check`) tests the merging. `sync.ts` has the merging both share; the page answers a request (`sync-request` event, `sync_reply`). Journal entries (`j|id`) go only between sides that set `Payload.journal`, and the prayer list (`pc|`, `pp|`) only between sides that set `Payload.prayer`; the user's devotional websites go as `wd|id` (`webItems`, `webFrom`), and a side that doesn't know them drops them as invalid; one changed on both since the phone's last sync is kept twice (`keepBoth`). Guards, after a hot reload once deleted the whole journal: the desktop's journal counts as loaded only once the folder Settings names is read; an empty journal while the ledger knows more than 10 entries isn't taken for deletions (`journalVanished`; the phone instead forgets its journal ledger and is sent everything again); a sync deletes only entries the phone removed, at most 10 (`MAX_SYNC_DELETES`, both sides); and the desktop copies the journal files to `journal-backups/` in its data folder before a sync writes to them (daily, and always before more than 20 changes; 14 kept). The same guards cover bookmarks, highlights and plans (`sync.ts` `vanished`, `forget`, `refuseMassRemoval`, `SYNC_LIMIT`): a kind empty here but known before is forgotten and sent back by the other side; a sync that would remove more than 10 of one kind (a plan's days count per plan, and go freely with the plan) puts them back, stamped now, so they sync back; the desktop doesn't sync at all if it couldn't read its saved data, and copies its bookmarks, highlights, plans, place and ledger files to `backups/` once a day before a sync. Never test sync against your own running app To test without touching your own data: run the desktop with `HOME` set to an empty folder (and `CARGO_HOME`, `RUSTUP_HOME` set back) and `TES_PAIR_CODE=123456`; a debug phone build pairs with scene `pair=123456`, or `pairat=127.0.0.1:47615:123456` in the Simulator, which doesn't find it over Bonjour |
+| `src/music.ts` | One shared poll of what Music is playing, for Quiet time and Lyrics |
+| `src-tauri/src/music.rs` | Worship songs played through Music, for Quiet time and for a chapter (`src/ChapterSongs.tsx`) |
+| `src/LyricsPage.tsx`, `src/lyrics.ts`, `src/Flames.tsx` | The playing song's words (from LRCLIB), its artwork (from Music, else the iTunes search API) and the flames shown when it has none |
+| `tools/bitmap.py`, `src/pictures/*-bitmap.ts` | Turns a public-domain picture into a small, faded grey bitmap in a TypeScript module. `bitmap` in `pictures/kit.ts` shows it in the artwork's colour. Made this way: the lion of Judah (Rosa Bonheur's lion), the lamb (a lamb in the grass, Unsplash), the open Bible (a Bible open on a table, Unsplash), the eagle, the shofar, the crown of thorns, Dürer's praying hands, objects from the Met's open-access photographs (the cup, a lyre, the Crown of the Andes, an alabaster jar, a helmet, a breastplate, a censer, a key, a water jar), Redouté's rose, the temple's furnishings (from old engravings and the Arch of Titus), and the details of Renaissance paintings. `--pad` extends a photo's background outwards, so the faded oval clears the subject. `--channel r` uses one colour channel where grey would lose the subject (the tan shofar on grey-blue). A dark subject (the eagle, the thorns) keeps its pale ground, shown as "photo"; otherwise it would look like a negative on the dark page. Only public-domain or CC0 pictures go in |
+| `src/Visions.tsx`, `src/pictures/` | The 125 pictures behind a playing song's words, drawn in the artwork's colours. **Subjects**: `sky`, `land`, `places`, `signs`, `creatures`; for Pentecostal worship `spirit`, `worship`, `throne`, `temple`, `deliverance`, `renewal`; and `paintings` (details of Renaissance paintings). **Drawing**: `pictures/kit.ts` gives layers, tones, glows, drifting specks, photo pictures, and a random number source that screenshot mode seeds. `src/canvasLoop.ts` runs their canvas and the flames'. **Choosing**: each picture has `themes`, the words a song about it would use. A picture whose themes are in the song's title or words is chosen more often (`suits` in Visions.tsx). A theme counts for less the more pictures share it, so common worship words don't crowd the choice. A scene's `song.vision` shows one picture. **Verses**: each picture has a whole `verse`, so it reads right in any Bible. LyricsPage looks them up in the Bible chosen in Settings. Each picture's draw calls `verse(f, box)` (kit.ts) with where the picture says it stands. Visions.tsx draws the verse after both pictures (`spotVerse`, `drawVerse`): for any but an ambient picture it first measures where the picture really is (`measure`: a copy made with the same random seed and placings, drawn small on the page's colour at a few moments ahead, the part that stands out; never the picture itself, whose kept state drawing ahead would upset), and puts the verse under that (or over it, or beside it, clear of the flames) within its placed stretch, fixed there for the picture's while. A picture that fills the page places a stretch for its verse alone, and only when the verse will show (`room.verse`). **Kinds**: a picture's `kind` is `ambient` (light, weather, a bird passing), `scene` (a landscape) or a thing (no kind). A scene or thing shows only with an ambient picture (`goesWith`); an ambient picture's verse gives way to the other's. The viewer (`make visions`) shows the KJV's verses, from `pictures/kjv-verses.ts`, which `tools/visions_verses.py` makes from the bundled KJV (`make visions` runs it) |
+| `src/closing.ts` | Quiet time's closing verse, chosen by the assistant |
+| `src/WebPage.tsx` | An online devotional framed in the reading column. `open_web` in `lib.rs` opens a site in its own window instead, and `web_frameable` checks (with curl) whether a site the user added can be framed |
+| `src/tray.tsx`, `src/TrayWindow.tsx`, `src-tauri/src/tray.rs` | The menu-bar window (the main window sends it what to show) and the daily reminder |
+| `src-tauri/src/login_item.rs`, `login_launch.rs` | Open at Login |
+| `src-tauri/src/updates.rs`, `src/Update.tsx`, `tools/update_files.py` | Checking GitHub for a new release and installing it; the prompt for it in the main window; the release's signed update files |
+| `src-tauri/src/tts.rs` | Speech through AVSpeechSynthesizer (WebKit's speech API hides downloaded voices) |
+| `src/Help.tsx`, `src/guides.ts`, `src/Welcome.tsx`, `src-tauri/src/help.rs`, `tools/helpcheck.py` | The help drawer, the guides it shows, the Getting started offer, the Help menu, and the link check |
+| `src/helpMd.ts` | The guides' Markdown as HTML (paragraphs, headings, lists, tables, quotes) and their per-platform parts (`forPlatform`), for the desktop's help and the phone's Help screen; each gives its own `inline` for bold, code and links |
+| `src/theme.css` | The colours both apps share, light and dark, imported first by `src/styles.css` and `mobile/src/styles.css`; each stylesheet keeps only its own tokens |
+| `src/screens.ts` | The screens' labels, icons and order, once, for the sidebar (`Shell.tsx`) and the phone's menu (`mobile/src/Menu.tsx`); each app keeps its own ids |
+| `src/idle.ts` | `useIdle`: ten minutes without use, after which neither app keeps the screen awake |
+| `src/syncStatus.ts` | Sync's status lines and dot levels, and `WHAT_SYNCS`, the one sentence both apps' Settings use for what syncs |
+| `src/ImageViewer.tsx` | A book's or a map's picture full screen, to zoom and pan |
+| `src-tauri/src/assistant/` | Running Claude Code, Codex, Antigravity or Copilot for Ask; `mod.rs` holds the streaming they share |
+| `src-tauri/src/process.rs` | Running a command with a time limit (Music, the login shell, the assistants' `--version`) |
+| `src-tauri/src/study.rs`, `books.rs` | Writing library material out as files for Ask to search |
+| `index.html` | The splash screen, painted before React starts |
+| `src/scene.ts`, `src-tauri/src/screenshot.rs`, `tools/screenshots.py` | Screenshot mode and the script that drives it |
+| `src/plans.ts` `PlanStep`, `src/QuietSteps.tsx`; `mobile/src/QuietSteps.tsx`, `mobile/src/QuietSession.tsx` | Quiet time's steps: any of prayer, worship, reading (all of the day, or one part by position), devotional, closing verse, favourite passage and Be still, in any order, kept in `Plan.steps` and synced with the plan. `planSteps` makes the order a plan from before steps had from its settings; `withSteps` saves steps and keeps those settings matching for an older app. The desktop's `quietSteps` turns them into the session's parts; parts of the day no Reading step has come after the last one, and without any Reading step the day's reading comes last. The phone runs them itself (`QuietSession.tsx`: a bar under the screens, `player`'s `next` to go on after a reading), playing worship and showing the closing verse as the computer chose them for the day: the computer saves each pick as a `ws|<plan id>|<step id>` sync item (`src/sync.ts` `DayPicks`, songs or `closing`; only the computer writes them), and the phone keeps them in `mobile/src/worshipStore.ts`. `mobile/src/WorshipPage.tsx` plays the songs through the `tes-native` plugin: on iOS `ios/Sources/Worship.swift` (MPMusicPlayerController, the library or the store by its iTunes id); on Android `android/src/main/java/Worship.kt` (Apple Music's media session, reached with notification access, `playFromMediaId` one song at a time). Words and pictures use the desktop's `lyrics.ts`, `Visions.tsx` and `Flames.tsx` |
+| `mobile/src/WebPage.tsx`, `mobile/src/webStore.ts` | Online devotionals on the phone, framed as on the desktop: the phone's window is made in `lib.rs` `setup` so `frame.js` (the desktop's) runs in every frame, and the CSP allows `frame-src https:`. `web_frameable` (ureq) checks a site the user adds; one that can't be framed opens in the tes-native plugin's full-screen `open_web` view, with `dark_page.js` when inverted. The invert and text size are the phone's own; the sites sync |
+| `src/prayer.ts`, `src/PrayerBoard.tsx`, `src/prayer.css`, `src/PrayerScreen.tsx`; `mobile/src/PrayerScreen.tsx`, `mobile/src/prayerStore.ts` | The prayer list. `prayer.ts` has its shape (categories and points, each with an `order` number, so moving one changes only it) and every change made to it; the desktop keeps it in `prayer.json` (`useStored`), the phone in `localStorage`. `PrayerBoard.tsx` is the board both apps draw (cards dealt into one to three columns by width; pointer drag with a press-and-hold on touch and the touch events followed once dragging; arrow keys on the grips), Answered, and Pray through (a swipe or the arrow keys step through; a point's verses in full, read by the host's `chapter` from the Bible being read, at most 12 verses each). Quiet time shows it as a Prayer step wherever the plan's steps put it (`PlanStep` kind `prayer`; `QuietTime.tsx` on the desktop, `mobile/src/QuietSession.tsx` on the phone). A point is deleted only after its bin's question is answered in its place (`ConfirmRow`); the point editor keeps itself open while its own buttons are pressed, as WebKit doesn't focus a clicked button. It syncs as `pc|id` and `pp|id` items, only between sides that set `Payload.prayer` (as with the journal); a category's folding isn't synced. Its scenes take `prayerFile` (`tools/screenshots/prayer.json`) |
+| `src/variances.tsx`, `src/KjvHistory.tsx`, `src/kjvSources.ts` | The ≠ marks and their popup, and the KJV History page; its content (every source and Bible, how they descend, which the library has) is in `kjvSources.ts`, shared with the phone's `mobile/src/KjvHistory.tsx` (a list on phones and upright tablets, the desktop's tree on a tablet in landscape) |
+| `tools/variances/` | Building each translation's differences from the KJV |
+| `tools/sefaria/`, `tools/vulgate/`, `tools/crosswire/` and the rest | Building modules from free sources ([Building modules](#building-modules)) |
+| `tools/make_icons.py` | The icon artwork |
 
-- Dependabot alerts, with pull requests that fix a vulnerable dependency.
-- Dependabot version updates once a month: one grouped pull request each for npm, Cargo and
-  Actions (`.github/dependabot.yml`).
-- Secret scanning with push protection.
-- Private vulnerability reporting.
-- CodeQL (`.github/workflows/codeql.yml`) on the Rust, TypeScript, Python and workflows, on each
-  push and weekly. GitHub's default CodeQL setup can't scan Rust, so it's off and this workflow
-  replaces it.
+- Every source file starts with the copyright notice from the About box and
+  `SPDX-License-Identifier: GPL-3.0-or-later`; add both to a new file.
+- Formatting rules are in `src-tauri/rustfmt.toml` and `.prettierrc.json` (140 columns). Lint rules
+  are clippy's defaults and `eslint.config.js`. Run `make lint` before committing.
+- Design decisions and known bugs are logged in `_sift/`; `python3 _sift/bin/sift.py decisions`
+  lists the decisions.
 
 ## Where things live
 
@@ -176,6 +230,69 @@ GitHub runs these; alerts are under the repository's Security tab:
 | Downloads cached by `tools/` | `~/Library/Caches/Two-edged Sword/` |
 
 Each AI tool may only read and search. Claude Code, Antigravity and Copilot are kept to the chat's own folder, though an allow rule in the user's Claude Code settings could widen that. Codex runs in its read-only sandbox and is told to stay in the chat's folder, which nothing enforces.
+
+## The phone app
+
+`mobile/` is Two-edged Sword for iPhone, iPad and Android: Tauri 2, React and Vite. Its guide for users is `mobile/docs/guide.md`, shown in ☰ › Help.
+
+**What it shares with the desktop**
+
+- Rust: `mobile/src-tauri/src/lib.rs` includes the desktop's `library.rs`, `content.rs`, `search.rs` and `index.rs` with `#[path]`; `store.rs` there gives them the phone's folders.
+- TypeScript: it imports `bible.ts`, `esword.tsx`, `lexicon.ts`, `plans.ts`, `spoken.ts`, `refs.ts`, `dom.ts`, `sync.ts`, `wordAt.ts`, `passage.ts`, `marks.ts`, `entries.ts`, `reading.ts`, `study.ts`, `chime.ts`, `md.ts`, `kjvSources.ts` (KJV History's content), `prayer.ts` and `PrayerBoard.tsx` (the prayer list) and `icons.tsx` (the menu's logo and icons) from `src/`. `vite.config.ts` (`desktopShims`) swaps what those import from the desktop's `api` and `MapPlaces` for `mobile/src/shims`.
+- `mobile/src/platform.ts` is the one place that asks what the device is: `ANDROID`, `IOS`, `IPAD`, `PHONE`, `TABLET`, `useWide` (a tablet held sideways), `deviceWord` ("phone" or "tablet", for sentences) and `deviceName`. Screens use these rather than testing the user agent or the screen themselves.
+- Its Rust is formatted with the desktop's `rustfmt.toml` (copied into `mobile/src-tauri` and the plugin): formatting with the default width rewraps the shared desktop files.
+
+**The native plugin** (`mobile/plugins/tes-native`; Swift for iOS, Kotlin for Android): rotation (only the image viewer turns on iPhone), reading aloud and the word speaker, haptics, the lock screen's controls, Android's bundled modules (copied out of the APK, which SQLite can't open), Add from Files and opened files, finding the computer for sync over Bonjour, and the opening screen: a copy of the launch screen kept over the web view until the page's own has drawn (`splash_drawn`), so nothing blank shows between them. The logo and Hebrews 4:12 on all three are one image, `tools/make_splash_logo.py`'s, drawn as the desktop's splash has them.
+
+**Commands** (run from `mobile/`; `make help` lists them all)
+
+| Command | What it does |
+|---|---|
+| `make ios-sim [SIM="iPad Pro 11-inch (M5)"] [SCENE=…]` | Build for the Simulator, install and launch |
+| `make ios-phone TEAM=<team id> DEVICE=<udid>` | A release build on an iPhone or iPad (free personal team; the team id is kept out of the repo) |
+| `make ios-register DEVICE=<udid> TEAM=<team id>` | Add a new iPhone or iPad to the team's profile |
+| `make android-phone DEVICE=<serial>` | A release build signed with this Mac's debug key, over USB |
+| `make ios-testflight` | An App Store build, uploaded to TestFlight (see Releasing the phone app) |
+| `make android-release` | The website's APK, `target/Two-edged-Sword.apk`, signed with the release key |
+| `make android-publish` | Puts that APK on the GitHub release `android`, which the website links to |
+| `make modules-release`, `modules-publish`, `modules-manifest` | The downloads: the GitHub release `modules` (`tools/modules_release.py`) |
+| `make icons` | The app icons |
+
+**Releasing the phone app**
+
+The phone app's version is the desktop's: `mobile/src-tauri/tauri.conf.json` reads it from the root `package.json`, so build after a desktop release to match it. It ships two ways, each from `mobile/`:
+
+- **iPhone and iPad, through TestFlight.** `make ios-testflight` builds for App Store Connect and uploads with an App Store Connect API key: the `.p8` in `~/.appstoreconnect/private_keys/`, its key and issuer ids in the keychain items `asc-key-id` and `asc-issuer-id`, and the team id in `tes-apple-team-id`. Each upload's build number is the date and time. Xcode's export fails with Homebrew's rsync, so the target puts `/usr/bin` first. In App Store Connect › TestFlight, add the build to the external group "Public" and submit it for beta review (about a day); the group's public link is the one on the website and in the README. Every new build of an approved version goes to the group without another full review.
+- **Android, from the website.** `make android-release` builds the APK and signs it with the release keystore, `~/.tauri/tes-android-release.jks` (alias `tes`, password in the keychain item `tes-android-keystore`); `make android-publish` uploads it to the `android` release, marked never-latest so the desktop's download links aren't moved. Play Protect blocks it unless paused first (the website's steps say how). An update signed with any other key won't install over it, so never lose the keystore. A test build from `make android-phone` is signed with the debug key and has to be uninstalled before the release installs.
+
+**Keys to keep.** Losing this Mac shouldn't lose a release key. Keepr backs up `~/.tauri` hourly (the Android keystore, the updater key, and `apple/`: the Developer ID certificate as a `.p12` and the App Store Connect `.p8`, which Apple won't let you download again); the passwords (keystore, `.p12`, the notarytool app-specific password) are in the password manager. On a new Mac: open the `.p12` into the login keychain, copy the `.p8` back to `~/.appstoreconnect/private_keys/`, recreate the keychain items above with `security add-generic-password -a "$USER" -s <name> -w <value>`, and the notarytool profile with `xcrun notarytool store-credentials apple-notary --apple-id <Apple ID> --team-id <team id>`.
+
+**Debug scenes**: a debug build reads `TES_SCENE` (from `SIMCTL_CHILD_TES_SCENE` in the Simulator), comma-separated: `study`, `goto`, `word`, `compare`, `wide`, `library`, `about`, `more`, `page=settings`, `at=john 3:16`, `hlopen`, `pair=…` and more (the list is at `scene` in `lib.rs`, and each screen's own `sc.includes(...)`). The app's `log` command writes to `debug.log` in its data folder in a debug build, readable from the Simulator's container.
+
+**Things learnt the hard way**
+
+- The plugin's commands go through Rust (`plugins/tes-native/src/lib.rs`), which re-serialises their arguments: a field the page sends but `lib.rs` doesn't declare (as `lang` on a spoken item once was) is dropped silently before Swift or Kotlin sees it. A new command goes in `lib.rs` (and its `generate_handler!`), `build.rs` and `permissions/default.toml`.
+- Listen gives each spoken item a `lang` ("he", "el", "la"; `player.ts` `langOf`, from `src/spoken.ts` `scriptOf` and `isLatin`): iOS and Android pick that language's voice per item (Latin an Italian one; Syriac is turned into Hebrew letters by `speakable`). Android's engine takes its voice as each item is queued. `voice_for` asks whether there's one, for the once-only message (`App.tsx` `noVoice`); Android's Google voices list some as `notInstalled`, which `download` reports.
+- iOS keeps `Documents/Inbox` to itself: an app may only read and delete there. What's picked or opened goes to `tmp/<…>-Inbox`, which `import_waiting` checks.
+- A file being copied into the Inbox can be seen half-written: copy out of sight, then move it in.
+- The Simulator can't find the desktop over Bonjour (`PolicyDenied`; it borrows the Mac's permission): pair with `pairat=`.
+- The desktop app needs macOS's Local Network permission for its Bonjour announcement to leave the Mac; incoming connections work without it.
+- Android may resolve the computer to only an IPv6 link-local address, which can't be connected to: the computer puts its IPv4 address in its announcement (`ip=`).
+- Android's number keypad types a comma for a dot in some regions.
+- Android sends a click when a tap stops a scroll: the reader ignores taps just after or during scrolling.
+
+## Security checks
+
+GitHub runs these; alerts are under the repository's Security tab:
+
+- Dependabot alerts, with pull requests that fix a vulnerable dependency.
+- Dependabot version updates once a month: one grouped pull request each for npm, Cargo and
+  Actions (`.github/dependabot.yml`).
+- Secret scanning with push protection.
+- Private vulnerability reporting.
+- CodeQL (`.github/workflows/codeql.yml`) on the Rust, TypeScript, Python and workflows, on each
+  push and weekly. GitHub's default CodeQL setup can't scan Rust, so it's off and this workflow
+  replaces it.
 
 ## Signing, notarising and Full Disk Access
 
@@ -201,169 +318,11 @@ Works only in the app installed by `make install-app`, not under `make dev`. It 
 installed bundle as a login item. The login item survives rebuilds as long as the bundle
 identifier stays `com.wayned.two-edged-sword`.
 
-## Help
+## Licensed Bibles
 
-The help is a drawer on the right of the window (`src/Help.tsx`). It shows the user guides in
-`docs/`, all but this one. Three things open it: `?`, the top bar's ? button, and Help ›
-Two-edged Sword Help (⌘?, which `src-tauri/src/help.rs` turns into a `help` event).
-`src/guides.ts` imports the guides at build time, drops their screenshots and breadcrumbs, and
-splits each into its `##` sections. Its `SCREEN_HELP` says which section each screen opens on.
-Links between guides stay in the drawer. `make help` (`tools/helpcheck.py`) checks that every link
-and screen points at a heading that exists.
-
-- **Getting started** (`docs/getting-started.md`) is walk-throughs. Each `##` is a walk-through
-  and each `###` under it a step, shown one at a time with Back, Next and Done
-  (`settings.guidesDone`). The welcome dialog (`src/Welcome.tsx`) offers it when the app opens,
-  until `settings.offerGuide` is off.
-- **Mac or Windows only**: a guide marks parts with `<!-- mac -->…<!-- /mac -->` and
-  `<!-- windows -->…<!-- /windows -->`, and the help drops the other platform's (`forPlatform`).
-  GitHub shows both, so words that join the two there go in `<!-- github -->…<!-- /github -->`,
-  which the help never shows.
-- **Links into the app**: `[label](app:library)` opens a screen and keeps the help open.
-  `app:library#commentaries` also scrolls to the element marked `data-help="commentaries"` and
-  flashes it (Settings marks each section with its title's slug). `app:open/john-3`,
-  `app:palette`, `app:modules` and `app:rescan` do what they say (`runAction` in `src/Help.tsx`).
-  These links show a ↗; plain links open more help.
-- **Automatic links**: the help links these names without any markup (`PLACES` in
-  `src/guides.ts`): a Settings section ("Settings › Listening"), Settings, the Library, Quiet
-  time, the Journal, Word Study and KJV History. It skips them in bold, headings, links and code.
-- The drawer has its own back and forward, and one section open at a time.
-- **Translations** are in `docs/<lang>/<guide>.md`, one folder per interface language. The help
-  shows the interface language's, loading them when it's chosen, and English for a guide not
-  translated. A translation keeps the English guide's headings in the same order and level, and
-  each takes the English heading's anchor, so its links, `SCREEN_HELP` and `data-help` ids stay
-  English. It keeps the English links' targets (only their labels are translated), the
-  `<!-- mac/windows/github -->` parts and code spans, and leaves out the screenshots. Buttons and
-  settings use the dictionary's words (`src/lang/<lang>.ts`). Its first line is
-  `<!-- source: guide.md <hash> -->` (`python3 tools/helpcheck.py source`), naming the English it
-  was made from. `make help` fails on headings, links or parts that don't match, and warns on a
-  stale source line, a missing guide, or a bolded button whose dictionary word isn't used.
-  Automatic links (below) are English only, and Ask reads the English guides.
-
-Ask gets the same guides. `src-tauri/src/help.rs` builds them into the app and, before each
-question, writes them to `help/` in the chat's folder. The assistant searches them there when a
-question is about the app.
-
-## Translations
-
-The interface language is a setting (Settings › Appearance › Language, `settings.language`);
-`src/i18n.ts` holds the machinery and `src/lang/` the dictionaries.
-
-- Strings are looked up by their English source text: `t("New entry")`, `t("Delete {what}?", { what })`.
-  Anything missing from a dictionary shows in English, never as a broken key.
-- Never build a sentence from translated fragments (`t("Delete {what}?", { what: t("the plan") })`, `"Next {unit}"`): most languages must inflect the fragment, or agree with it, and can't. Write one whole string for each case (`t("Delete the plan “{name}”?")`, `"Next chapter"` and `"Next reading"`). A placeholder is for a name, a title or a number, never a word the sentence has to agree with.
-- Counts go through `pn(n, "{n} day behind", "{n} days behind")`; every form must contain `{n}`.
-  Dictionaries store plurals as `{ one, two?, few?, many?, other }` keyed by the English singular,
-  filled per the language's `Intl.PluralRules` categories (Arabic six, Slovenian four, Chinese one).
-- `src/lang/en/` (the per-cluster fragments, gathered by `en.ts`) is the source of truth: every
-  `t()`/`pn()` literal lives in a fragment, and `tools/i18ncheck.py` fails on a literal missing
-  from the fragments or a dictionary key that isn't one. Generate the other dictionaries from the
-  fragments, never the reverse.
-- Call `t()`/`pn()` while rendering, never at module top level: a module constant built with
-  `t()` freezes English. Module-level tables of strings (the `NAV` array, the tray's status
-  lines) are functions called at render time instead.
-- Arabic and Hebrew set `dir="rtl"` on the page. Stylesheets use logical properties
-  (`margin-inline-start`, `inset-inline-end`, `text-align: start`); `tools/i18ncheck.py` fails
-  new physical `left`/`right` declarations. Keep `dir="ltr"` islands where content is
-  inherently left-to-right (the verse toolbar, shortcut chips, Bible references).
-- `tools/i18ncheck.py` (part of `make check`) enforces all of this; after an extraction pass run
-  `python3 tools/i18ncheck.py --rebaseline` to shrink the baseline, never to hide a new violation.
-- `tools/dictcheck.py` builds and checks the dictionaries: `validate` fails on a translation that
-  dropped a `{placeholder}` or a plural form's `{n}` (which tsc can't see), `assemble <locale> <json>`
-  writes one from a `{key: translation}` map (English for any key it omits), and `wire` regenerates
-  `src/lang/index.ts` from the dictionaries that pass. Run prettier after `wire`.
-- Reference examples inside strings (`rom 8 28`, `Phil 4:6`, `Psalm 23`) are literal parser input —
-  `refs.ts`/`findBook` only read English book names — so keep them English in every language and
-  translate only the words around them. (A verse *citation* shown to the reader, like
-  "Psalm 46:10" under a quotation, is prose: translate it.)
-- Content shown from a data table is translated where it's shown, by a fragment of its own:
-  KJV History's sections, dates and notes (`kjvSources.ts`) are keys in `src/lang/en/kjv.ts`, which
-  `tools/kjv_strings.ts` lists and `tools/lang_test.ts` checks. Its sources' names stay English, like
-  module names. Change a note there and change its key in every dictionary.
-- `tools/screenshots.py` scenes take `{"settings": {"language": "ar"}}` to shoot a translated screen.
-- The phone app (`mobile/src/`) uses the same `t()`/`pn()` and dictionaries: its own strings are in `src/lang/en/phone*.ts`, and `tools/i18ncheck.py` checks `mobile/src/` and its stylesheet too. Its language is Settings › Language on the phone (`Prefs.language`, the device's language by default, `deviceLang` in `mobile/src/Settings.tsx`). The phone guide's translations are `mobile/docs/<lang>/guide.md`, checked by `make help` as the desktop guides are. Swipes that step through a sequence mirror in right-to-left languages.
-- `dictcheck.py missing <locale>` prints the keys a dictionary lacks, as JSON to translate; `dictcheck.py merge <locale> <json>` adds them without touching the rest.
-- Not translated: the macOS native menu items, and speech voices other than English, Hebrew, Greek and Latin.
-- Rust-owned strings the app shows (tray reminders, update notices) go through
-  `src-tauri/src/i18n.rs`'s `tr()`; JS tells Rust the language with the `set_language` command.
-- Every language but English is marked "not yet checked" in the language menu until someone who
-  speaks it has read the dictionary through. Then add it to `CHECKED` in `src/i18n.ts`, with the
-  name they'd like shown.
-- `HIDDEN` in `src/i18n.ts` keeps a language out of the menus while its translation is kept; a
-  saved choice of it shows English. Cherokee is hidden: most of its dictionary is placeholder words
-  (ᎠᏂᏴᏫᏯ, "people", stands for hundreds of labels) until a speaker can redo it.
-
-### The translation page
-
-`make translate` opens a page for checking translations (`translate/`). `make translate-deploy` puts it online, on Cloudflare (`translate/wrangler.jsonc`). The app, **Desktop** or **Mobile**, shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. The help guides are at the end of the Screen menu, the phone's under Mobile: click a heading, paragraph, list item or table cell. **Use the app** makes clicks work the app instead, in both.
-
-- **All strings** is in groups, by the part of the app that says each string, in the order its code does. `translate/groups.ts` says which source files make each group: add a new file there. A string that three parts or more say is under **Used all over the app**.
-- A welcome (`translate/src/Welcome.tsx`) says how to go about it when the page is opened, until **Don't show me this again** is ticked. **How to translate**, in the list of keys, opens it again.
-- It can all be done from the keyboard: **?**, or the keyboard button, lists the keys (`translate/src/keys.tsx`).
-- Work is kept in the browser (`translate/src/drafts.ts`). **Download a file**, under **Send my work**, makes a file, and `python3 tools/dictcheck.py apply <file>` puts it in the dictionary and the guides, then `npx prettier --write src/lang`.
-- **Sign in**, with GitHub or a link by email, keeps it online too, so it can be carried on at another computer. The browser's copy is written first, and `translate/src/account.ts` sends what has changed. Two computers' work is put together string by string; for the same string, the last one sent stays.
-- **Send my work** (`translate/src/SendWork.tsx`) asks first, then opens a pull request from the GitHub App `two-edged-sword-translate` (`translate/worker/send.ts`), credited to the translator. Sending again updates the same one while it's open, on top of any commits added to it. The server makes the change from the work it keeps, and writes only quoted text and guide words (`translate/worker/changes.ts`), so nothing typed can become code. Once it's merged, run `make translate-deploy` so the page shows the new words.
-- The server is `translate/worker/index.ts`, a Cloudflare Worker with a D1 database (`translate/migrations/`). It keeps a translator's work and name, and their GitHub name and number or their email address, but not GitHub's token. The emails (`email.ts`) go through Resend, 100 a day at most on its free plan, so the server limits how many are asked for, and Turnstile (`translate/src/human.ts`) checks that a person is asking. **Delete my account** takes it all away. It keeps work only for the languages in `translate/worker/languages.ts`: add a new language there (the test says if one is missing). `site/privacy.html` says what is kept, so keep it in step. The built pages have a Content-Security-Policy (`translate/vite.config.ts`): anything loaded from another site has to be added there. `make translate` runs without it, so doesn't offer signing in; `make translate-server` runs both, and `tools/translate_worker_test.ts` tests it.
-- The app runs in a browser there, so `translate/src/native.ts` stands in for Rust. A command it doesn't know answers null: add one there when a screen needs it.
-- Its Bibles, books and invented reader are in `translate/public/data/`, made by `tools/translate_data.py` from public-domain modules and the tutorials' demo home.
-- Its screens are scenes (`translate/src/screens.ts`), as in `src/scene.ts`. Their `pace` hurries the waits between a scene's steps, as nothing there takes time to load. Add one there when a screen is added to the app; labels it clicks are named in English.
-- Mobile is the phone app as an iPhone shows it (`translate/src/phone.ts`). `phoneNative.ts` stands in for its Rust side and plugin, and gives it a store of its own, so what it keeps never mixes with the page's. Its screens (`phoneScreens.ts`) are what the phone has saved, its debug scene words (`TES_SCENE`), then what to press. What only an iPad or Android says is in **All strings**.
-- Mobile counts and lists the strings only the phone app has (`src/lang/en/phone*.ts`). Those it shares with the desktop are counted there.
-- A guide is split into pieces by `translate/src/guide.ts`. A piece is matched to its English by its place, so a translated guide must have the same headings, paragraphs, list items and table cells in the same order: `tools/translate_test.ts` checks every one.
-- A string in `tools/i18n-untranslated.txt` may be missing from a language, and shows in English until someone translates it. The page lists it as still in English.
-- `setTagger` in `src/i18n.ts` lets the page mark what `t()` and `pn()` return with invisible characters, to know which string a piece of text is. The apps never set it.
-
-### Faith words
-
-A wrong word for prayer, worship or Scripture matters more than any other mistranslation: it can name another religion's practice (Persian «نماز» is Islamic ritual prayer), another church's (a Mass intention) or nothing to do with faith (a dot, for a prayer point). These words are settled from what churches publish, not from a dictionary or anyone's feel for the language, and the evidence is kept in `tools/faith-words/<lang>.json`.
-
-**What the English means**
-
-| Word | Here it means |
-|---|---|
-| Quiet time | Daily time alone with God, reading the Bible and praying |
-| Devotional | A short daily Christian reading, or a book of them |
-| Prayer point | One thing to pray for, on a prayer list |
-| Pray through | Pray for each thing on the list in turn |
-| Answered | God has answered this prayer |
-| Praise, Worship | Kinds of Christian song |
-| Be still | Being quiet before God, as in Psalm 46 |
-| The blessing closes | The time ends with a blessing, not that the blessing is over |
-| Verse | A verse of the Bible, not of a poem or of the Quran |
-| Apocrypha | The books Protestants don't count as Scripture, not the Pseudepigrapha |
-| Church | One's own fellowship, not the building |
-
-**Settling a word**
-
-1. Look for the word in sources written by Protestant, evangelical or Pentecostal Christians who speak the language, best first:
-   - the Bibles they use, for any word in Scripture, a verse's wording and its number (Psalm 46:10 is 46:11 in many)
-   - their churches and ministries: the Assemblies of God, Our Daily Bread, Scripture Union, GotQuestions, prayer guides
-   - hymnals, Christian publishers, that language's Wikipedia, dictionaries.
-2. Note whose usage each source is. The app follows the words Protestant churches use, so where another tradition's word differs, record whose it is, but don't choose it on that alone. A machine-translated site is no evidence.
-3. Give it a confidence: `high` is the published Bible itself or two independent Protestant sources, `medium` is one good source or several weaker ones, `low` is thin or divided evidence.
-4. Change a word only when the evidence is better than the present word's. A tie, or `low` confidence, keeps the present word unless it misleads.
-5. Change it everywhere at once: every string that uses it, inflected, then `docs/<lang>/` and `mobile/docs/<lang>/guide.md`, where a button's name in bold must match the dictionary.
-6. Record it in `tools/faith-words/<lang>.json`, words that were kept as well as words that changed.
-
-**An entry**
-
-```json
-{
-  "topic": "Prayer",
-  "term": "دعا",
-  "confidence": "high",
-  "reason": "The word Persian Bibles and churches use for speaking to God.",
-  "avoid": [{ "word": "نماز", "why": "Islamic ritual prayer" }],
-  "sources": [{ "who": "whose usage it is", "url": "https://…", "quote": "their words" }],
-  "keys": ["Prayer"]
-}
-```
-
-`keys` (optional) are the English strings whose translation must contain `term` exactly as given. `avoid` (optional) are words that may not appear anywhere in that dictionary, so list only ones that are wrong in every sense. `python3 tools/faithwords.py check`, part of `make check`, enforces both, and that the Quiet time reminders in `src-tauri/src/i18n.rs` say what the dictionary does.
-
-**Judging a proposed correction**
-
-You don't need to speak the language. `python3 tools/faithwords.py show <lang>` prints each word with its sources. Ask for the proposal's sources, and take it if they are better by the rules above: a native speaker's word counts, but one with a published source counts more. A word marked `low` needs the least to change it. Record the new sources with the change.
+The NIV, ESV and other copyrighted modules are licensed for personal use. They are never copied
+into this repo (`.gitignore` excludes module files), and the app only reads them where e-Sword
+keeps them. Screenshots show public-domain text only.
 
 ## Natural offline voices
 
@@ -383,76 +342,6 @@ where the file goes. Nothing is unpacked or used until its SHA-256 matches.
 - To change a model, download the new files, take each one's `shasum -a 256` and size, and update
   its `Part`s. Never point a `Part` at a personal fork.
 - Licences and credits for users are in `docs/features.md` › Licence and credits. Keep that row in step with the `Part`s. Makers: Kokoro-82M by hexgrad, packaged by sherpa-onnx; BlueV3 by Maxim Melichov; RenikudPlus by Melichov, Kolani and Alper; the Greek model by Myned AI, ONNX by MaTsaou.
-
-## Writing the docs
-
-Every new or changed feature updates its guide in `docs/` in the same change, which updates the
-help too. Keep the guides short:
-
-- Only what someone needs to use the feature: what it does, how to do it, the keys.
-- Short sentences in plain words. One idea per sentence or bullet.
-- A `##` section per topic: each is a folding section in the help, found by the help's search.
-  `###` headings split up anything longer.
-- Lists and tables rather than paragraphs; no edge cases, internals or history.
-- Developer detail goes here, not in the user guides. The guides don't link here: this page isn't
-  in the help, so `make help` stops on a link to it.
-- Write for both platforms, and mark what only one has (`<!-- mac -->`, `<!-- windows -->`, under
-  [Help](#help)). Name a place in the app plainly ("Settings › Bibles", "the Library") and the help
-  links it; use an `app:` link for a step's action ("[Open John 3](app:open/john-3)").
-- A new feature gets a step in its Getting started walk-through too.
-
-Run `make help` to check the result.
-
-## Screenshots
-
-`make screenshots` retakes every image in `docs/images/`, in both themes. To retake only some, name
-their scenes: `python3 tools/screenshots.py read ask --theme dark`. `-j N` sets how many copies of
-the app run side by side (4 by default). It needs Pillow.
-
-- The window is invisible, ignores clicks, stays out of the Dock and never takes the focus, so
-  nothing flashes on screen. After `TES_SNAPSHOT_AFTER` seconds the app saves its webview's
-  snapshot to the file named in `TES_SNAPSHOT`. The script draws the window's buttons and rounded
-  corners back on, and retakes any shot that comes out blank.
-- Each scene is in `tools/screenshots/scenes.json`. `src/scene.ts` sets it up, and nothing is
-  saved.
-- They run on the tutorials' demo home (below), as they go on the website: only the built-in
-  modules show, never your own library or e-Sword's, and none of your highlights, bookmarks or
-  plans. A scene can name only modules in `src-tauri/modules`.
-- The Ask, Worship, Songs for the chapter, Closing verse, Lyrics and Journal shots use fixtures in
-  `tools/screenshots/`. No model or service is asked, and your journal stays private. The Lyrics
-  shot is a public-domain hymn with the app's icon as its artwork.
-- Scenes use public-domain Bibles only. `AGENTS.md` lists the scene fields.
-- A scene with `"frames": N` and `"every": seconds` is animated. The app takes N snapshots, each
-  once the one before is saved and at least `every` seconds after it (`TES_SNAPSHOT_FRAMES`,
-  `TES_SNAPSHOT_EVERY`). They're taken at half size (`TES_SNAPSHOT_WIDTH`), which is quicker. The
-  script makes them a looping WebP, each frame shown for as long as it was on screen. The unseen
-  window gives about 7 frames a second at most. `"darkOnly": true` shoots a scene in dark only.
-- With `"step": seconds` in place of `"every"`, the page's clock stands still and is moved on that
-  much before each frame (`src/sceneClock.ts`, `TES_SNAPSHOT_STEP`). The frames are then evenly
-  spaced however slowly they're taken. The script makes them a looping MP4 (needs `ffmpeg`, `brew
-  install ffmpeg`) and saves the middle frame as a PNG for the guides. The product page plays the
-  MP4. The song's picture waits for the first frame; `songVisionDur` sets how many seconds it
-  takes.
-- A scene with `"windows": true` shows the page as it is on Windows, from a Mac: the window's own
-  buttons, Ctrl in shortcuts and Windows' wording (`screenshot.rs` sets the user agent
-  `src/keys.ts` reads). Only the page changes; what it calls still runs on macOS.
-- A scene with `"tray": true` shows the menu-bar window alone; the main window runs hidden to send
-  it what to show. Its `width` saves the image at that many pixels wide instead of 1400, the
-  window's natural size.
-- `"unread": true` shows today's reading as not yet done, so the menu-bar window shows Start Quiet
-  time.
-- The website tutorials' pictures are scenes in `tools/screenshots/tutorials/` (one file a
-  tutorial; their fixtures are in `tools/screenshots/tut-fixtures/`). `python3 tools/screenshots.py
-  --tutorials` takes them all, and naming one takes it alone; `make screenshots` leaves them out.
-  - They run on a demo home folder (`HOME` set to `tools/screenshots/out/home`, written by
-    `demo_home.py`): its invented highlights, bookmarks, journal and reading plan, and only the
-    built-in modules, so nothing of yours shows. Its search index is kept between runs; the first
-    run builds it, which takes a few minutes.
-  - They're saved to `site/img/tut/<name>.webp` in dark only, at twice the window's width in points
-    (2880), whatever the display's scale. A `"crop"` is given at 1400 wide and scaled.
-  - A `"card": true` scene (a card on the tutorials' index and the home page) also gets
-    `<name>@1x.webp`, cut at the window's own size in points (411 by 257 for a 400 by 250 crop), for
-    `srcset`. The card shows it at that size, so it's sharp on a 1x screen too.
 
 ## Printing to PDF
 
@@ -476,40 +365,6 @@ margins; the page lays out each sheet itself.
 - **Checking a change**: print through WebKit, not Chrome, which paginates properly and hides these
   problems. A small Swift program that loads the page in a `WKWebView` and runs the same
   `NSPrintOperation` does it without the app.
-
-## The product page
-
-`site/` is the app's web page, https://two-edged-sword.davies.co.za/: plain HTML, CSS and JavaScript
-with no build step. `.github/workflows/pages.yml` publishes it to GitHub Pages on every push to
-`main` that changes `site/`. `site/.nojekyll` keeps Pages from running Jekyll over it, and
-`site/sitemap.xml` is the sitemap given to Google Search Console.
-
-- Its pictures are WebP copies of the dark screenshots, in `site/img/`. After `make screenshots`,
-  `make site` remakes them (it needs `cwebp`, from `brew install webp`).
-- `site/tutorials/` has the tutorials: an index and five pages (Reading, Teaching, Digging deeper,
-  Devotional, Your library), each following one invented story (the Thursday group at Hillside
-  Church, Romans 8, and Anna's question about Colossians 1:14) with a picture for every step. They
-  share `landing.css` with the home page, plus `tutorials.css` and `tutorials.js`.
-  - A Mac / Windows PC switch at the top swaps every key (`data-win="Ctrl+K"` on a `kbd`) and the
-    `.os-pane` blocks, and is remembered per browser.
-  - Ask is shown as You ask, It reads and The answer (`.ask`), so it's clear what you type and what
-    the assistant does.
-  - Their pictures are the tutorial scenes (see Screenshots). A change to a screen a tutorial shows
-    should retake its pictures and update its steps in the same change.
-  - They give glory to God and speak of Jesus as Lord and Saviour and of the Holy Spirit as
-    Comforter, as the story allows; invented names only.
-- `img/og.png` is the share card, 1200×630, rendered from `tools/og.html` with headless Chrome by
-  `make og`.
-- Each zoomable screenshot is a `.tour`. Each `li` step under it carries either a spot to centre on
-  (`data-x` and `data-y` in percent of the picture, `data-s` the scale) or a picture to show
-  (`data-img`), and `data-caption`, the line under it. `landing.js` plays a tour while it's on
-  screen.
-- To view the page locally, run `python3 -m http.server 8787` in `site/`, then open
-  http://localhost:8787/.
-- The fonts are served from `site/fonts/`, so the page paints in them at once: Atkinson Hyperlegible
-  Next, and EB Garamond for the Greek. Both are OFL and copied from `node_modules`.
-- The website's address is in `src/website.ts` and `src-tauri/src/website.rs`, for Settings, the
-  Help menu and the About panel. A test in `website.rs` keeps the two the same.
 
 ## Differences from the KJV
 
@@ -725,119 +580,270 @@ A `.refi` is a SQLite file with two tables:
 Content is HTML: paragraphs, bold and italics, tables, `<ref>Rom 8:28</ref>` for a Bible
 reference, and images inline as `data:` URLs.
 
-## The code
+## Writing the docs
 
-| Where | What |
+Every new or changed feature updates its guide in `docs/` in the same change, which updates the
+help too. Keep the guides short:
+
+- Only what someone needs to use the feature: what it does, how to do it, the keys.
+- Short sentences in plain words. One idea per sentence or bullet.
+- A `##` section per topic: each is a folding section in the help, found by the help's search.
+  `###` headings split up anything longer.
+- Lists and tables rather than paragraphs; no edge cases, internals or history.
+- Developer detail goes here, not in the user guides. The guides don't link here: this page isn't
+  in the help, so `make help` stops on a link to it.
+- Write for both platforms, and mark what only one has (`<!-- mac -->`, `<!-- windows -->`, under
+  [Help](#help)). Name a place in the app plainly ("Settings › Bibles", "the Library") and the help
+  links it; use an `app:` link for a step's action ("[Open John 3](app:open/john-3)").
+- A new feature gets a step in its Getting started walk-through too.
+
+Run `make help` to check the result.
+
+## Help
+
+The help is a drawer on the right of the window (`src/Help.tsx`). It shows the user guides in
+`docs/`, all but this one. Three things open it: `?`, the top bar's ? button, and Help ›
+Two-edged Sword Help (⌘?, which `src-tauri/src/help.rs` turns into a `help` event).
+`src/guides.ts` imports the guides at build time, drops their screenshots and breadcrumbs, and
+splits each into its `##` sections. Its `SCREEN_HELP` says which section each screen opens on.
+Links between guides stay in the drawer. `make help` (`tools/helpcheck.py`) checks that every link
+and screen points at a heading that exists.
+
+- **Getting started** (`docs/getting-started.md`) is walk-throughs. Each `##` is a walk-through
+  and each `###` under it a step, shown one at a time with Back, Next and Done
+  (`settings.guidesDone`). The welcome dialog (`src/Welcome.tsx`) offers it when the app opens,
+  until `settings.offerGuide` is off.
+- **Mac or Windows only**: a guide marks parts with `<!-- mac -->…<!-- /mac -->` and
+  `<!-- windows -->…<!-- /windows -->`, and the help drops the other platform's (`forPlatform`).
+  GitHub shows both, so words that join the two there go in `<!-- github -->…<!-- /github -->`,
+  which the help never shows.
+- **Links into the app**: `[label](app:library)` opens a screen and keeps the help open.
+  `app:library#commentaries` also scrolls to the element marked `data-help="commentaries"` and
+  flashes it (Settings marks each section with its title's slug). `app:open/john-3`,
+  `app:palette`, `app:modules` and `app:rescan` do what they say (`runAction` in `src/Help.tsx`).
+  These links show a ↗; plain links open more help.
+- **Automatic links**: the help links these names without any markup (`PLACES` in
+  `src/guides.ts`): a Settings section ("Settings › Listening"), Settings, the Library, Quiet
+  time, the Journal, Word Study and KJV History. It skips them in bold, headings, links and code.
+- The drawer has its own back and forward, and one section open at a time.
+- **Translations** are in `docs/<lang>/<guide>.md`, one folder per interface language. The help
+  shows the interface language's, loading them when it's chosen, and English for a guide not
+  translated. A translation keeps the English guide's headings in the same order and level, and
+  each takes the English heading's anchor, so its links, `SCREEN_HELP` and `data-help` ids stay
+  English. It keeps the English links' targets (only their labels are translated), the
+  `<!-- mac/windows/github -->` parts and code spans, and leaves out the screenshots. Buttons and
+  settings use the dictionary's words (`src/lang/<lang>.ts`). Its first line is
+  `<!-- source: guide.md <hash> -->` (`python3 tools/helpcheck.py source`), naming the English it
+  was made from. `make help` fails on headings, links or parts that don't match, and warns on a
+  stale source line, a missing guide, or a bolded button whose dictionary word isn't used.
+  Automatic links (below) are English only, and Ask reads the English guides.
+
+Ask gets the same guides. `src-tauri/src/help.rs` builds them into the app and, before each
+question, writes them to `help/` in the chat's folder. The assistant searches them there when a
+question is about the app.
+
+## Translations
+
+The interface language is a setting (Settings › Appearance › Language, `settings.language`);
+`src/i18n.ts` holds the machinery and `src/lang/` the dictionaries.
+
+- Strings are looked up by their English source text: `t("New entry")`, `t("Delete {what}?", { what })`.
+  Anything missing from a dictionary shows in English, never as a broken key.
+- Never build a sentence from translated fragments (`t("Delete {what}?", { what: t("the plan") })`, `"Next {unit}"`): most languages must inflect the fragment, or agree with it, and can't. Write one whole string for each case (`t("Delete the plan “{name}”?")`, `"Next chapter"` and `"Next reading"`). A placeholder is for a name, a title or a number, never a word the sentence has to agree with.
+- Counts go through `pn(n, "{n} day behind", "{n} days behind")`; every form must contain `{n}`.
+  Dictionaries store plurals as `{ one, two?, few?, many?, other }` keyed by the English singular,
+  filled per the language's `Intl.PluralRules` categories (Arabic six, Slovenian four, Chinese one).
+- `src/lang/en/` (the per-cluster fragments, gathered by `en.ts`) is the source of truth: every
+  `t()`/`pn()` literal lives in a fragment, and `tools/i18ncheck.py` fails on a literal missing
+  from the fragments or a dictionary key that isn't one. Generate the other dictionaries from the
+  fragments, never the reverse.
+- Call `t()`/`pn()` while rendering, never at module top level: a module constant built with
+  `t()` freezes English. Module-level tables of strings (the `NAV` array, the tray's status
+  lines) are functions called at render time instead.
+- Arabic and Hebrew set `dir="rtl"` on the page. Stylesheets use logical properties
+  (`margin-inline-start`, `inset-inline-end`, `text-align: start`); `tools/i18ncheck.py` fails
+  new physical `left`/`right` declarations. Keep `dir="ltr"` islands where content is
+  inherently left-to-right (the verse toolbar, shortcut chips, Bible references).
+- `tools/i18ncheck.py` (part of `make check`) enforces all of this; after an extraction pass run
+  `python3 tools/i18ncheck.py --rebaseline` to shrink the baseline, never to hide a new violation.
+- `tools/dictcheck.py` builds and checks the dictionaries: `validate` fails on a translation that
+  dropped a `{placeholder}` or a plural form's `{n}` (which tsc can't see), `assemble <locale> <json>`
+  writes one from a `{key: translation}` map (English for any key it omits), and `wire` regenerates
+  `src/lang/index.ts` from the dictionaries that pass. Run prettier after `wire`.
+- Reference examples inside strings (`rom 8 28`, `Phil 4:6`, `Psalm 23`) are literal parser input —
+  `refs.ts`/`findBook` only read English book names — so keep them English in every language and
+  translate only the words around them. (A verse *citation* shown to the reader, like
+  "Psalm 46:10" under a quotation, is prose: translate it.)
+- Content shown from a data table is translated where it's shown, by a fragment of its own:
+  KJV History's sections, dates and notes (`kjvSources.ts`) are keys in `src/lang/en/kjv.ts`, which
+  `tools/kjv_strings.ts` lists and `tools/lang_test.ts` checks. Its sources' names stay English, like
+  module names. Change a note there and change its key in every dictionary.
+- `tools/screenshots.py` scenes take `{"settings": {"language": "ar"}}` to shoot a translated screen.
+- The phone app (`mobile/src/`) uses the same `t()`/`pn()` and dictionaries: its own strings are in `src/lang/en/phone*.ts`, and `tools/i18ncheck.py` checks `mobile/src/` and its stylesheet too. Its language is Settings › Language on the phone (`Prefs.language`, the device's language by default, `deviceLang` in `mobile/src/Settings.tsx`). The phone guide's translations are `mobile/docs/<lang>/guide.md`, checked by `make help` as the desktop guides are. Swipes that step through a sequence mirror in right-to-left languages.
+- `dictcheck.py missing <locale>` prints the keys a dictionary lacks, as JSON to translate; `dictcheck.py merge <locale> <json>` adds them without touching the rest.
+- Not translated: the macOS native menu items, and speech voices other than English, Hebrew, Greek and Latin.
+- Rust-owned strings the app shows (tray reminders, update notices) go through
+  `src-tauri/src/i18n.rs`'s `tr()`; JS tells Rust the language with the `set_language` command.
+- Every language but English is marked "not yet checked" in the language menu until someone who
+  speaks it has read the dictionary through. Then add it to `CHECKED` in `src/i18n.ts`, with the
+  name they'd like shown.
+- `HIDDEN` in `src/i18n.ts` keeps a language out of the menus while its translation is kept; a
+  saved choice of it shows English. Cherokee is hidden: most of its dictionary is placeholder words
+  (ᎠᏂᏴᏫᏯ, "people", stands for hundreds of labels) until a speaker can redo it.
+
+### The translation page
+
+`make translate` opens a page for checking translations (`translate/`). `make translate-deploy` puts it online, on Cloudflare (`translate/wrangler.jsonc`). The app, **Desktop** or **Mobile**, shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. The help guides are at the end of the Screen menu, the phone's under Mobile: click a heading, paragraph, list item or table cell. **Use the app** makes clicks work the app instead, in both.
+
+- **All strings** is in groups, by the part of the app that says each string, in the order its code does. `translate/groups.ts` says which source files make each group: add a new file there. A string that three parts or more say is under **Used all over the app**.
+- A welcome (`translate/src/Welcome.tsx`) says how to go about it when the page is opened, until **Don't show me this again** is ticked. **How to translate**, in the list of keys, opens it again.
+- It can all be done from the keyboard: **?**, or the keyboard button, lists the keys (`translate/src/keys.tsx`).
+- Work is kept in the browser (`translate/src/drafts.ts`). **Download a file**, under **Send my work**, makes a file, and `python3 tools/dictcheck.py apply <file>` puts it in the dictionary and the guides, then `npx prettier --write src/lang`.
+- **Sign in**, with GitHub or a link by email, keeps it online too, so it can be carried on at another computer. The browser's copy is written first, and `translate/src/account.ts` sends what has changed. Two computers' work is put together string by string; for the same string, the last one sent stays.
+- **Send my work** (`translate/src/SendWork.tsx`) asks first, then opens a pull request from the GitHub App `two-edged-sword-translate` (`translate/worker/send.ts`), credited to the translator. Sending again updates the same one while it's open, on top of any commits added to it. The server makes the change from the work it keeps, and writes only quoted text and guide words (`translate/worker/changes.ts`), so nothing typed can become code. Once it's merged, run `make translate-deploy` so the page shows the new words.
+- The server is `translate/worker/index.ts`, a Cloudflare Worker with a D1 database (`translate/migrations/`). It keeps a translator's work and name, and their GitHub name and number or their email address, but not GitHub's token. The emails (`email.ts`) go through Resend, 100 a day at most on its free plan, so the server limits how many are asked for, and Turnstile (`translate/src/human.ts`) checks that a person is asking. **Delete my account** takes it all away. It keeps work only for the languages in `translate/worker/languages.ts`: add a new language there (the test says if one is missing). `site/privacy.html` says what is kept, so keep it in step. The built pages have a Content-Security-Policy (`translate/vite.config.ts`): anything loaded from another site has to be added there. `make translate` runs without it, so doesn't offer signing in; `make translate-server` runs both, and `tools/translate_worker_test.ts` tests it.
+- The app runs in a browser there, so `translate/src/native.ts` stands in for Rust. A command it doesn't know answers null: add one there when a screen needs it.
+- Its Bibles, books and invented reader are in `translate/public/data/`, made by `tools/translate_data.py` from public-domain modules and the tutorials' demo home.
+- Its screens are scenes (`translate/src/screens.ts`), as in `src/scene.ts`. Their `pace` hurries the waits between a scene's steps, as nothing there takes time to load. Add one there when a screen is added to the app; labels it clicks are named in English.
+- Mobile is the phone app as an iPhone shows it (`translate/src/phone.ts`). `phoneNative.ts` stands in for its Rust side and plugin, and gives it a store of its own, so what it keeps never mixes with the page's. Its screens (`phoneScreens.ts`) are what the phone has saved, its debug scene words (`TES_SCENE`), then what to press. What only an iPad or Android says is in **All strings**.
+- Mobile counts and lists the strings only the phone app has (`src/lang/en/phone*.ts`). Those it shares with the desktop are counted there.
+- A guide is split into pieces by `translate/src/guide.ts`. A piece is matched to its English by its place, so a translated guide must have the same headings, paragraphs, list items and table cells in the same order: `tools/translate_test.ts` checks every one.
+- A string in `tools/i18n-untranslated.txt` may be missing from a language, and shows in English until someone translates it. The page lists it as still in English.
+- `setTagger` in `src/i18n.ts` lets the page mark what `t()` and `pn()` return with invisible characters, to know which string a piece of text is. The apps never set it.
+
+### Faith words
+
+A wrong word for prayer, worship or Scripture matters more than any other mistranslation: it can name another religion's practice (Persian «نماز» is Islamic ritual prayer), another church's (a Mass intention) or nothing to do with faith (a dot, for a prayer point). These words are settled from what churches publish, not from a dictionary or anyone's feel for the language, and the evidence is kept in `tools/faith-words/<lang>.json`.
+
+**What the English means**
+
+| Word | Here it means |
 |---|---|
-| `src/` | The screens (`Read.tsx`, `Compare.tsx`, `WordStudy.tsx`, `QuietTime.tsx`, `Journal.tsx`…), shared state (`state.tsx`), the Rust calls (`api.ts`), e-Sword markup rendering (`esword.tsx`) |
-| `src/dom.ts`, `src/sizes.ts`, `src/readingDay.ts` | HTML escaping, dark mode and text highlights; how every reader on both apps keeps Listen in view (`scrollToThird` for the verse or paragraph, `followWord` for the word in a long one; `frame.js` does the same in an online devotional) and a journal entry's read-aloud blocks (`speechBlocks`); each Bible's chapter sizes (cleared on rescan); the reading day, which turns at 4am |
-| `src/ReaderTools.tsx`, `src/ReadingColumn.tsx` | Pieces shared by Read, the book reader, Lyrics, the web devotional and Journal: highlight dots, copy, focus-mode hints and the top bar |
-| `src/entries.ts` | Journal entries as both apps make, link, search and keep them: ids and times, a new entry, a link added once, what a search looks through, what's saved ("Untitled" with no title; nothing while empty), and its paragraphs as Listen reads them (`entryParas`) (`tools/entries_test.ts`) |
-| `src/searching.ts` | Search as both apps do it: the query and result types, the modes, ranges and scopes offered and their defaults, the words marked in a result, the journal's matches, the paragraph a book's result opens at, totals, and the wording of counts and of lists cut short (`tools/searching_test.ts`) |
-| `src/reading.ts`, `src/study.ts`, `src/chime.ts` | The reading fonts and text size limits, and the Bible and place a new reader starts at (`READ_START`), with Listen's speeds and sleep times in `spoken.ts`, why a Bible lacks a chapter in `bible.ts` (`missingWhy`) and how a paragraph run is written in `docref.ts` (`paraName`); which commentaries are cross-references, which maps suit a book, Compare's word differences; Be still's bell. Each the same in both apps |
-| `src/marks.ts` | Bookmarks and highlights as both apps keep them: the highlight colours, their order, dots and names, setting several highlights at once, toggling a bookmark by its sync key, which verses a bookmark covers (`tools/marks_test.ts`). Each app keeps its own list where it keeps it |
-| `src/passage.ts`, `src/PassageToolbar.tsx` | The actions on verses or a book's paragraphs chosen (highlight, bookmark, note, compare, listen, ask, copy), shared by the desktop and the phone app: their labels, highlight keys, bookmarks, notes and copied text; which journal entries a passage has and which verses or paragraphs have any; where Listen starts and what it announces (`tools/passage_test.ts`). A book chapter's title paragraph is left out by `esword.tsx` `titleSkip`, and plans, Quiet time steps and their names are in `plans.ts`, all for both apps. Each app answers for every action in an `ActionsFor` record, null where it leaves one out; the desktop draws them with `PassageToolbar`. CLAUDE.md › Four places |
-| `src/lexicon.ts` | Cached lexicon and concordance lookups for Word Study and the word look-up, and what both apps read the same way: a word's guessed Strong's numbers (the same verse of the KJV+ first), its dictionary entries, a number's related words and its entries in the other lexicons |
-| `src/words.ts` | The word look-up and Word Study's wording, limits and rules, the same in both apps (`tools/words_test.ts`, which also tests Compare's rules and `studyModules` in `study.ts`) |
-| `src/speech.tsx` | Reading aloud: word highlighting, sleep timer |
-| `src/awake.ts`, `keep_awake` in `lib.rs` | Keeping the screen awake (with `caffeinate`) while reading aloud, while songs we put on play in Music (`playingOurs` in `music.ts`, watched from `App.tsx`), or while Read or Compare is in front, or Quiet time is open, and used in the last 10 minutes (closing the window ends it) |
-| `src/Ask.tsx`, `src/assistant.ts` | The Ask panels, and which AI tools and models are available |
-| `src-tauri/src/library.rs`, `content.rs` | Finding modules and reading text out of them |
-| `src-tauri/src/search.rs`, `index.rs` | Search and its index |
-| `src-tauri/src/journal.rs` | The journal's monthly Markdown files |
-| `src/JournalPrint.tsx`, `src/journalDoc.ts`, `src-tauri/src/pdf.rs` | Printing the journal: the dialog; the document (cover, In your words, the entries) and its pages; printing the page straight to a PDF ([Printing to PDF](#printing-to-pdf)) |
-| `src-tauri/src/store.rs` | The JSON files in Application Support |
-| `src/sync.ts`, `src/syncHub.ts`, `src-tauri/src/sync.rs`; `mobile/src/phoneSync.ts` | Sync with the phone app. `sync.rs` is a small HTTP server on port 47615 (any free port if taken), announced over Bonjour as `_tes-sync._tcp`, running only while a device is paired or a code is showing, and answering only private, link-local and loopback addresses. Pairing is SPAKE2 with the six-digit code as the password (`/pair/start`, `/pair/finish`; the code lasts 2 minutes, five wrong tries clear it, and closing Settings cancels it), which gives each device a key (`sync-devices.json`); every `/hello` and `/sync` body after that is AES-256-GCM under it, with the device id in the `X-Tes-Device` header and a counter that refuses replays (`sync_crypto.rs`, shared with the phone's `mobile/src-tauri/src/sync.rs`). On rediscovery the phone checks a host with an encrypted `/hello` before sending it anything. Each side turns what it keeps into items (a bookmark, a highlight, a plan's settings, each day ticked); a ledger (`sync-ledger.json`, the phone's `syncLedger`) notes when each changed, and a removal is kept as removed, so the newer of each wins and removals spread. Only a delete made in the app records a removal (`stamp`'s `removed`); an item missing for any other reason is left as it was in the ledger and not sent. Incoming times are clamped to now; the desktop sends `serverNow` for the phone's next `since`. Answers and journal writes run one at a time on one queue; the files are written before the ledger is committed, and a failure answers with an error so the phone retries. `node --experimental-strip-types tools/sync_test.ts` (in `make check`) tests the merging. `sync.ts` has the merging both share; the page answers a request (`sync-request` event, `sync_reply`). Journal entries (`j|id`) go only between sides that set `Payload.journal`, and the prayer list (`pc|`, `pp|`) only between sides that set `Payload.prayer`; the user's devotional websites go as `wd|id` (`webItems`, `webFrom`), and a side that doesn't know them drops them as invalid; one changed on both since the phone's last sync is kept twice (`keepBoth`). Guards, after a hot reload once deleted the whole journal: the desktop's journal counts as loaded only once the folder Settings names is read; an empty journal while the ledger knows more than 10 entries isn't taken for deletions (`journalVanished`; the phone instead forgets its journal ledger and is sent everything again); a sync deletes only entries the phone removed, at most 10 (`MAX_SYNC_DELETES`, both sides); and the desktop copies the journal files to `journal-backups/` in its data folder before a sync writes to them (daily, and always before more than 20 changes; 14 kept). The same guards cover bookmarks, highlights and plans (`sync.ts` `vanished`, `forget`, `refuseMassRemoval`, `SYNC_LIMIT`): a kind empty here but known before is forgotten and sent back by the other side; a sync that would remove more than 10 of one kind (a plan's days count per plan, and go freely with the plan) puts them back, stamped now, so they sync back; the desktop doesn't sync at all if it couldn't read its saved data, and copies its bookmarks, highlights, plans, place and ledger files to `backups/` once a day before a sync. Never test sync against your own running app To test without touching your own data: run the desktop with `HOME` set to an empty folder (and `CARGO_HOME`, `RUSTUP_HOME` set back) and `TES_PAIR_CODE=123456`; a debug phone build pairs with scene `pair=123456`, or `pairat=127.0.0.1:47615:123456` in the Simulator, which doesn't find it over Bonjour |
-| `src/music.ts` | One shared poll of what Music is playing, for Quiet time and Lyrics |
-| `src-tauri/src/music.rs` | Worship songs played through Music, for Quiet time and for a chapter (`src/ChapterSongs.tsx`) |
-| `src/LyricsPage.tsx`, `src/lyrics.ts`, `src/Flames.tsx` | The playing song's words (from LRCLIB), its artwork (from Music, else the iTunes search API) and the flames shown when it has none |
-| `tools/bitmap.py`, `src/pictures/*-bitmap.ts` | Turns a public-domain picture into a small, faded grey bitmap in a TypeScript module. `bitmap` in `pictures/kit.ts` shows it in the artwork's colour. Made this way: the lion of Judah (Rosa Bonheur's lion), the lamb (a lamb in the grass, Unsplash), the open Bible (a Bible open on a table, Unsplash), the eagle, the shofar, the crown of thorns, Dürer's praying hands, objects from the Met's open-access photographs (the cup, a lyre, the Crown of the Andes, an alabaster jar, a helmet, a breastplate, a censer, a key, a water jar), Redouté's rose, the temple's furnishings (from old engravings and the Arch of Titus), and the details of Renaissance paintings. `--pad` extends a photo's background outwards, so the faded oval clears the subject. `--channel r` uses one colour channel where grey would lose the subject (the tan shofar on grey-blue). A dark subject (the eagle, the thorns) keeps its pale ground, shown as "photo"; otherwise it would look like a negative on the dark page. Only public-domain or CC0 pictures go in |
-| `src/Visions.tsx`, `src/pictures/` | The 125 pictures behind a playing song's words, drawn in the artwork's colours. **Subjects**: `sky`, `land`, `places`, `signs`, `creatures`; for Pentecostal worship `spirit`, `worship`, `throne`, `temple`, `deliverance`, `renewal`; and `paintings` (details of Renaissance paintings). **Drawing**: `pictures/kit.ts` gives layers, tones, glows, drifting specks, photo pictures, and a random number source that screenshot mode seeds. `src/canvasLoop.ts` runs their canvas and the flames'. **Choosing**: each picture has `themes`, the words a song about it would use. A picture whose themes are in the song's title or words is chosen more often (`suits` in Visions.tsx). A theme counts for less the more pictures share it, so common worship words don't crowd the choice. A scene's `song.vision` shows one picture. **Verses**: each picture has a whole `verse`, so it reads right in any Bible. LyricsPage looks them up in the Bible chosen in Settings. Each picture's draw calls `verse(f, box)` (kit.ts) with where the picture says it stands. Visions.tsx draws the verse after both pictures (`spotVerse`, `drawVerse`): for any but an ambient picture it first measures where the picture really is (`measure`: a copy made with the same random seed and placings, drawn small on the page's colour at a few moments ahead, the part that stands out; never the picture itself, whose kept state drawing ahead would upset), and puts the verse under that (or over it, or beside it, clear of the flames) within its placed stretch, fixed there for the picture's while. A picture that fills the page places a stretch for its verse alone, and only when the verse will show (`room.verse`). **Kinds**: a picture's `kind` is `ambient` (light, weather, a bird passing), `scene` (a landscape) or a thing (no kind). A scene or thing shows only with an ambient picture (`goesWith`); an ambient picture's verse gives way to the other's. The viewer (`make visions`) shows the KJV's verses, from `pictures/kjv-verses.ts`, which `tools/visions_verses.py` makes from the bundled KJV (`make visions` runs it) |
-| `src/closing.ts` | Quiet time's closing verse, chosen by the assistant |
-| `src/WebPage.tsx` | An online devotional framed in the reading column. `open_web` in `lib.rs` opens a site in its own window instead, and `web_frameable` checks (with curl) whether a site the user added can be framed |
-| `src/tray.tsx`, `src/TrayWindow.tsx`, `src-tauri/src/tray.rs` | The menu-bar window (the main window sends it what to show) and the daily reminder |
-| `src-tauri/src/login_item.rs`, `login_launch.rs` | Open at Login |
-| `src-tauri/src/updates.rs`, `src/Update.tsx`, `tools/update_files.py` | Checking GitHub for a new release and installing it; the prompt for it in the main window; the release's signed update files |
-| `src-tauri/src/tts.rs` | Speech through AVSpeechSynthesizer (WebKit's speech API hides downloaded voices) |
-| `src/Help.tsx`, `src/guides.ts`, `src/Welcome.tsx`, `src-tauri/src/help.rs`, `tools/helpcheck.py` | The help drawer, the guides it shows, the Getting started offer, the Help menu, and the link check |
-| `src/helpMd.ts` | The guides' Markdown as HTML (paragraphs, headings, lists, tables, quotes) and their per-platform parts (`forPlatform`), for the desktop's help and the phone's Help screen; each gives its own `inline` for bold, code and links |
-| `src/theme.css` | The colours both apps share, light and dark, imported first by `src/styles.css` and `mobile/src/styles.css`; each stylesheet keeps only its own tokens |
-| `src/screens.ts` | The screens' labels, icons and order, once, for the sidebar (`Shell.tsx`) and the phone's menu (`mobile/src/Menu.tsx`); each app keeps its own ids |
-| `src/idle.ts` | `useIdle`: ten minutes without use, after which neither app keeps the screen awake |
-| `src/syncStatus.ts` | Sync's status lines and dot levels, and `WHAT_SYNCS`, the one sentence both apps' Settings use for what syncs |
-| `src/ImageViewer.tsx` | A book's or a map's picture full screen, to zoom and pan |
-| `src-tauri/src/assistant/` | Running Claude Code, Codex, Antigravity or Copilot for Ask; `mod.rs` holds the streaming they share |
-| `src-tauri/src/process.rs` | Running a command with a time limit (Music, the login shell, the assistants' `--version`) |
-| `src-tauri/src/study.rs`, `books.rs` | Writing library material out as files for Ask to search |
-| `index.html` | The splash screen, painted before React starts |
-| `src/scene.ts`, `src-tauri/src/screenshot.rs`, `tools/screenshots.py` | Screenshot mode and the script that drives it |
-| `src/plans.ts` `PlanStep`, `src/QuietSteps.tsx`; `mobile/src/QuietSteps.tsx`, `mobile/src/QuietSession.tsx` | Quiet time's steps: any of prayer, worship, reading (all of the day, or one part by position), devotional, closing verse, favourite passage and Be still, in any order, kept in `Plan.steps` and synced with the plan. `planSteps` makes the order a plan from before steps had from its settings; `withSteps` saves steps and keeps those settings matching for an older app. The desktop's `quietSteps` turns them into the session's parts; parts of the day no Reading step has come after the last one, and without any Reading step the day's reading comes last. The phone runs them itself (`QuietSession.tsx`: a bar under the screens, `player`'s `next` to go on after a reading), playing worship and showing the closing verse as the computer chose them for the day: the computer saves each pick as a `ws|<plan id>|<step id>` sync item (`src/sync.ts` `DayPicks`, songs or `closing`; only the computer writes them), and the phone keeps them in `mobile/src/worshipStore.ts`. `mobile/src/WorshipPage.tsx` plays the songs through the `tes-native` plugin: on iOS `ios/Sources/Worship.swift` (MPMusicPlayerController, the library or the store by its iTunes id); on Android `android/src/main/java/Worship.kt` (Apple Music's media session, reached with notification access, `playFromMediaId` one song at a time). Words and pictures use the desktop's `lyrics.ts`, `Visions.tsx` and `Flames.tsx` |
-| `mobile/src/WebPage.tsx`, `mobile/src/webStore.ts` | Online devotionals on the phone, framed as on the desktop: the phone's window is made in `lib.rs` `setup` so `frame.js` (the desktop's) runs in every frame, and the CSP allows `frame-src https:`. `web_frameable` (ureq) checks a site the user adds; one that can't be framed opens in the tes-native plugin's full-screen `open_web` view, with `dark_page.js` when inverted. The invert and text size are the phone's own; the sites sync |
-| `src/prayer.ts`, `src/PrayerBoard.tsx`, `src/prayer.css`, `src/PrayerScreen.tsx`; `mobile/src/PrayerScreen.tsx`, `mobile/src/prayerStore.ts` | The prayer list. `prayer.ts` has its shape (categories and points, each with an `order` number, so moving one changes only it) and every change made to it; the desktop keeps it in `prayer.json` (`useStored`), the phone in `localStorage`. `PrayerBoard.tsx` is the board both apps draw (cards dealt into one to three columns by width; pointer drag with a press-and-hold on touch and the touch events followed once dragging; arrow keys on the grips), Answered, and Pray through (a swipe or the arrow keys step through; a point's verses in full, read by the host's `chapter` from the Bible being read, at most 12 verses each). Quiet time shows it as a Prayer step wherever the plan's steps put it (`PlanStep` kind `prayer`; `QuietTime.tsx` on the desktop, `mobile/src/QuietSession.tsx` on the phone). A point is deleted only after its bin's question is answered in its place (`ConfirmRow`); the point editor keeps itself open while its own buttons are pressed, as WebKit doesn't focus a clicked button. It syncs as `pc|id` and `pp|id` items, only between sides that set `Payload.prayer` (as with the journal); a category's folding isn't synced. Its scenes take `prayerFile` (`tools/screenshots/prayer.json`) |
-| `src/variances.tsx`, `src/KjvHistory.tsx`, `src/kjvSources.ts` | The ≠ marks and their popup, and the KJV History page; its content (every source and Bible, how they descend, which the library has) is in `kjvSources.ts`, shared with the phone's `mobile/src/KjvHistory.tsx` (a list on phones and upright tablets, the desktop's tree on a tablet in landscape) |
-| `tools/variances/` | Building each translation's differences from the KJV |
-| `tools/sefaria/`, `tools/vulgate/`, `tools/crosswire/` and the rest | Building modules from free sources ([Building modules](#building-modules)) |
-| `tools/make_icons.py` | The icon artwork |
+| Quiet time | Daily time alone with God, reading the Bible and praying |
+| Devotional | A short daily Christian reading, or a book of them |
+| Prayer point | One thing to pray for, on a prayer list |
+| Pray through | Pray for each thing on the list in turn |
+| Answered | God has answered this prayer |
+| Praise, Worship | Kinds of Christian song |
+| Be still | Being quiet before God, as in Psalm 46 |
+| The blessing closes | The time ends with a blessing, not that the blessing is over |
+| Verse | A verse of the Bible, not of a poem or of the Quran |
+| Apocrypha | The books Protestants don't count as Scripture, not the Pseudepigrapha |
+| Church | One's own fellowship, not the building |
 
-- Every source file starts with the copyright notice from the About box and
-  `SPDX-License-Identifier: GPL-3.0-or-later`; add both to a new file.
-- Formatting rules are in `src-tauri/rustfmt.toml` and `.prettierrc.json` (140 columns). Lint rules
-  are clippy's defaults and `eslint.config.js`. Run `make lint` before committing.
-- Design decisions and known bugs are logged in `_sift/`; `python3 _sift/bin/sift.py decisions`
-  lists the decisions.
+**Settling a word**
 
-## The phone app
+1. Look for the word in sources written by Protestant, evangelical or Pentecostal Christians who speak the language, best first:
+   - the Bibles they use, for any word in Scripture, a verse's wording and its number (Psalm 46:10 is 46:11 in many)
+   - their churches and ministries: the Assemblies of God, Our Daily Bread, Scripture Union, GotQuestions, prayer guides
+   - hymnals, Christian publishers, that language's Wikipedia, dictionaries.
+2. Note whose usage each source is. The app follows the words Protestant churches use, so where another tradition's word differs, record whose it is, but don't choose it on that alone. A machine-translated site is no evidence.
+3. Give it a confidence: `high` is the published Bible itself or two independent Protestant sources, `medium` is one good source or several weaker ones, `low` is thin or divided evidence.
+4. Change a word only when the evidence is better than the present word's. A tie, or `low` confidence, keeps the present word unless it misleads.
+5. Change it everywhere at once: every string that uses it, inflected, then `docs/<lang>/` and `mobile/docs/<lang>/guide.md`, where a button's name in bold must match the dictionary.
+6. Record it in `tools/faith-words/<lang>.json`, words that were kept as well as words that changed.
 
-`mobile/` is Two-edged Sword for iPhone, iPad and Android: Tauri 2, React and Vite. Its guide for users is `mobile/docs/guide.md`, shown in ☰ › Help.
+**An entry**
 
-**What it shares with the desktop**
+```json
+{
+  "topic": "Prayer",
+  "term": "دعا",
+  "confidence": "high",
+  "reason": "The word Persian Bibles and churches use for speaking to God.",
+  "avoid": [{ "word": "نماز", "why": "Islamic ritual prayer" }],
+  "sources": [{ "who": "whose usage it is", "url": "https://…", "quote": "their words" }],
+  "keys": ["Prayer"]
+}
+```
 
-- Rust: `mobile/src-tauri/src/lib.rs` includes the desktop's `library.rs`, `content.rs`, `search.rs` and `index.rs` with `#[path]`; `store.rs` there gives them the phone's folders.
-- TypeScript: it imports `bible.ts`, `esword.tsx`, `lexicon.ts`, `plans.ts`, `spoken.ts`, `refs.ts`, `dom.ts`, `sync.ts`, `wordAt.ts`, `passage.ts`, `marks.ts`, `entries.ts`, `reading.ts`, `study.ts`, `chime.ts`, `md.ts`, `kjvSources.ts` (KJV History's content), `prayer.ts` and `PrayerBoard.tsx` (the prayer list) and `icons.tsx` (the menu's logo and icons) from `src/`. `vite.config.ts` (`desktopShims`) swaps what those import from the desktop's `api` and `MapPlaces` for `mobile/src/shims`.
-- `mobile/src/platform.ts` is the one place that asks what the device is: `ANDROID`, `IOS`, `IPAD`, `PHONE`, `TABLET`, `useWide` (a tablet held sideways), `deviceWord` ("phone" or "tablet", for sentences) and `deviceName`. Screens use these rather than testing the user agent or the screen themselves.
-- Its Rust is formatted with the desktop's `rustfmt.toml` (copied into `mobile/src-tauri` and the plugin): formatting with the default width rewraps the shared desktop files.
+`keys` (optional) are the English strings whose translation must contain `term` exactly as given. `avoid` (optional) are words that may not appear anywhere in that dictionary, so list only ones that are wrong in every sense. `python3 tools/faithwords.py check`, part of `make check`, enforces both, and that the Quiet time reminders in `src-tauri/src/i18n.rs` say what the dictionary does.
 
-**The native plugin** (`mobile/plugins/tes-native`; Swift for iOS, Kotlin for Android): rotation (only the image viewer turns on iPhone), reading aloud and the word speaker, haptics, the lock screen's controls, Android's bundled modules (copied out of the APK, which SQLite can't open), Add from Files and opened files, finding the computer for sync over Bonjour, and the opening screen: a copy of the launch screen kept over the web view until the page's own has drawn (`splash_drawn`), so nothing blank shows between them. The logo and Hebrews 4:12 on all three are one image, `tools/make_splash_logo.py`'s, drawn as the desktop's splash has them.
+**Judging a proposed correction**
 
-**Commands** (run from `mobile/`; `make help` lists them all)
+You don't need to speak the language. `python3 tools/faithwords.py show <lang>` prints each word with its sources. Ask for the proposal's sources, and take it if they are better by the rules above: a native speaker's word counts, but one with a published source counts more. A word marked `low` needs the least to change it. Record the new sources with the change.
 
-| Command | What it does |
-|---|---|
-| `make ios-sim [SIM="iPad Pro 11-inch (M5)"] [SCENE=…]` | Build for the Simulator, install and launch |
-| `make ios-phone TEAM=<team id> DEVICE=<udid>` | A release build on an iPhone or iPad (free personal team; the team id is kept out of the repo) |
-| `make ios-register DEVICE=<udid> TEAM=<team id>` | Add a new iPhone or iPad to the team's profile |
-| `make android-phone DEVICE=<serial>` | A release build signed with this Mac's debug key, over USB |
-| `make ios-testflight` | An App Store build, uploaded to TestFlight (see Releasing the phone app) |
-| `make android-release` | The website's APK, `target/Two-edged-Sword.apk`, signed with the release key |
-| `make android-publish` | Puts that APK on the GitHub release `android`, which the website links to |
-| `make modules-release`, `modules-publish`, `modules-manifest` | The downloads: the GitHub release `modules` (`tools/modules_release.py`) |
-| `make icons` | The app icons |
+## Screenshots
 
-**Releasing the phone app**
+`make screenshots` retakes every image in `docs/images/`, in both themes. To retake only some, name
+their scenes: `python3 tools/screenshots.py read ask --theme dark`. `-j N` sets how many copies of
+the app run side by side (4 by default). It needs Pillow.
 
-The phone app's version is the desktop's: `mobile/src-tauri/tauri.conf.json` reads it from the root `package.json`, so build after a desktop release to match it. It ships two ways, each from `mobile/`:
+- The window is invisible, ignores clicks, stays out of the Dock and never takes the focus, so
+  nothing flashes on screen. After `TES_SNAPSHOT_AFTER` seconds the app saves its webview's
+  snapshot to the file named in `TES_SNAPSHOT`. The script draws the window's buttons and rounded
+  corners back on, and retakes any shot that comes out blank.
+- Each scene is in `tools/screenshots/scenes.json`. `src/scene.ts` sets it up, and nothing is
+  saved.
+- They run on the tutorials' demo home (below), as they go on the website: only the built-in
+  modules show, never your own library or e-Sword's, and none of your highlights, bookmarks or
+  plans. A scene can name only modules in `src-tauri/modules`.
+- The Ask, Worship, Songs for the chapter, Closing verse, Lyrics and Journal shots use fixtures in
+  `tools/screenshots/`. No model or service is asked, and your journal stays private. The Lyrics
+  shot is a public-domain hymn with the app's icon as its artwork.
+- Scenes use public-domain Bibles only. `AGENTS.md` lists the scene fields.
+- A scene with `"frames": N` and `"every": seconds` is animated. The app takes N snapshots, each
+  once the one before is saved and at least `every` seconds after it (`TES_SNAPSHOT_FRAMES`,
+  `TES_SNAPSHOT_EVERY`). They're taken at half size (`TES_SNAPSHOT_WIDTH`), which is quicker. The
+  script makes them a looping WebP, each frame shown for as long as it was on screen. The unseen
+  window gives about 7 frames a second at most. `"darkOnly": true` shoots a scene in dark only.
+- With `"step": seconds` in place of `"every"`, the page's clock stands still and is moved on that
+  much before each frame (`src/sceneClock.ts`, `TES_SNAPSHOT_STEP`). The frames are then evenly
+  spaced however slowly they're taken. The script makes them a looping MP4 (needs `ffmpeg`, `brew
+  install ffmpeg`) and saves the middle frame as a PNG for the guides. The product page plays the
+  MP4. The song's picture waits for the first frame; `songVisionDur` sets how many seconds it
+  takes.
+- A scene with `"windows": true` shows the page as it is on Windows, from a Mac: the window's own
+  buttons, Ctrl in shortcuts and Windows' wording (`screenshot.rs` sets the user agent
+  `src/keys.ts` reads). Only the page changes; what it calls still runs on macOS.
+- A scene with `"tray": true` shows the menu-bar window alone; the main window runs hidden to send
+  it what to show. Its `width` saves the image at that many pixels wide instead of 1400, the
+  window's natural size.
+- `"unread": true` shows today's reading as not yet done, so the menu-bar window shows Start Quiet
+  time.
+- The website tutorials' pictures are scenes in `tools/screenshots/tutorials/` (one file a
+  tutorial; their fixtures are in `tools/screenshots/tut-fixtures/`). `python3 tools/screenshots.py
+  --tutorials` takes them all, and naming one takes it alone; `make screenshots` leaves them out.
+  - They run on a demo home folder (`HOME` set to `tools/screenshots/out/home`, written by
+    `demo_home.py`): its invented highlights, bookmarks, journal and reading plan, and only the
+    built-in modules, so nothing of yours shows. Its search index is kept between runs; the first
+    run builds it, which takes a few minutes.
+  - They're saved to `site/img/tut/<name>.webp` in dark only, at twice the window's width in points
+    (2880), whatever the display's scale. A `"crop"` is given at 1400 wide and scaled.
+  - A `"card": true` scene (a card on the tutorials' index and the home page) also gets
+    `<name>@1x.webp`, cut at the window's own size in points (411 by 257 for a 400 by 250 crop), for
+    `srcset`. The card shows it at that size, so it's sharp on a 1x screen too.
 
-- **iPhone and iPad, through TestFlight.** `make ios-testflight` builds for App Store Connect and uploads with an App Store Connect API key: the `.p8` in `~/.appstoreconnect/private_keys/`, its key and issuer ids in the keychain items `asc-key-id` and `asc-issuer-id`, and the team id in `tes-apple-team-id`. Each upload's build number is the date and time. Xcode's export fails with Homebrew's rsync, so the target puts `/usr/bin` first. In App Store Connect › TestFlight, add the build to the external group "Public" and submit it for beta review (about a day); the group's public link is the one on the website and in the README. Every new build of an approved version goes to the group without another full review.
-- **Android, from the website.** `make android-release` builds the APK and signs it with the release keystore, `~/.tauri/tes-android-release.jks` (alias `tes`, password in the keychain item `tes-android-keystore`); `make android-publish` uploads it to the `android` release, marked never-latest so the desktop's download links aren't moved. Play Protect blocks it unless paused first (the website's steps say how). An update signed with any other key won't install over it, so never lose the keystore. A test build from `make android-phone` is signed with the debug key and has to be uninstalled before the release installs.
+## The product page
 
-**Keys to keep.** Losing this Mac shouldn't lose a release key. Keepr backs up `~/.tauri` hourly (the Android keystore, the updater key, and `apple/`: the Developer ID certificate as a `.p12` and the App Store Connect `.p8`, which Apple won't let you download again); the passwords (keystore, `.p12`, the notarytool app-specific password) are in the password manager. On a new Mac: open the `.p12` into the login keychain, copy the `.p8` back to `~/.appstoreconnect/private_keys/`, recreate the keychain items above with `security add-generic-password -a "$USER" -s <name> -w <value>`, and the notarytool profile with `xcrun notarytool store-credentials apple-notary --apple-id <Apple ID> --team-id <team id>`.
+`site/` is the app's web page, https://two-edged-sword.davies.co.za/: plain HTML, CSS and JavaScript
+with no build step. `.github/workflows/pages.yml` publishes it to GitHub Pages on every push to
+`main` that changes `site/`. `site/.nojekyll` keeps Pages from running Jekyll over it, and
+`site/sitemap.xml` is the sitemap given to Google Search Console.
 
-**Debug scenes**: a debug build reads `TES_SCENE` (from `SIMCTL_CHILD_TES_SCENE` in the Simulator), comma-separated: `study`, `goto`, `word`, `compare`, `wide`, `library`, `about`, `more`, `page=settings`, `at=john 3:16`, `hlopen`, `pair=…` and more (the list is at `scene` in `lib.rs`, and each screen's own `sc.includes(...)`). The app's `log` command writes to `debug.log` in its data folder in a debug build, readable from the Simulator's container.
-
-**Things learnt the hard way**
-
-- The plugin's commands go through Rust (`plugins/tes-native/src/lib.rs`), which re-serialises their arguments: a field the page sends but `lib.rs` doesn't declare (as `lang` on a spoken item once was) is dropped silently before Swift or Kotlin sees it. A new command goes in `lib.rs` (and its `generate_handler!`), `build.rs` and `permissions/default.toml`.
-- Listen gives each spoken item a `lang` ("he", "el", "la"; `player.ts` `langOf`, from `src/spoken.ts` `scriptOf` and `isLatin`): iOS and Android pick that language's voice per item (Latin an Italian one; Syriac is turned into Hebrew letters by `speakable`). Android's engine takes its voice as each item is queued. `voice_for` asks whether there's one, for the once-only message (`App.tsx` `noVoice`); Android's Google voices list some as `notInstalled`, which `download` reports.
-- iOS keeps `Documents/Inbox` to itself: an app may only read and delete there. What's picked or opened goes to `tmp/<…>-Inbox`, which `import_waiting` checks.
-- A file being copied into the Inbox can be seen half-written: copy out of sight, then move it in.
-- The Simulator can't find the desktop over Bonjour (`PolicyDenied`; it borrows the Mac's permission): pair with `pairat=`.
-- The desktop app needs macOS's Local Network permission for its Bonjour announcement to leave the Mac; incoming connections work without it.
-- Android may resolve the computer to only an IPv6 link-local address, which can't be connected to: the computer puts its IPv4 address in its announcement (`ip=`).
-- Android's number keypad types a comma for a dot in some regions.
-- Android sends a click when a tap stops a scroll: the reader ignores taps just after or during scrolling.
-
-## Licensed Bibles
-
-The NIV, ESV and other copyrighted modules are licensed for personal use. They are never copied
-into this repo (`.gitignore` excludes module files), and the app only reads them where e-Sword
-keeps them. Screenshots show public-domain text only.
+- Its pictures are WebP copies of the dark screenshots, in `site/img/`. After `make screenshots`,
+  `make site` remakes them (it needs `cwebp`, from `brew install webp`).
+- `site/tutorials/` has the tutorials: an index and five pages (Reading, Teaching, Digging deeper,
+  Devotional, Your library), each following one invented story (the Thursday group at Hillside
+  Church, Romans 8, and Anna's question about Colossians 1:14) with a picture for every step. They
+  share `landing.css` with the home page, plus `tutorials.css` and `tutorials.js`.
+  - A Mac / Windows PC switch at the top swaps every key (`data-win="Ctrl+K"` on a `kbd`) and the
+    `.os-pane` blocks, and is remembered per browser.
+  - Ask is shown as You ask, It reads and The answer (`.ask`), so it's clear what you type and what
+    the assistant does.
+  - Their pictures are the tutorial scenes (see Screenshots). A change to a screen a tutorial shows
+    should retake its pictures and update its steps in the same change.
+  - They give glory to God and speak of Jesus as Lord and Saviour and of the Holy Spirit as
+    Comforter, as the story allows; invented names only.
+- `img/og.png` is the share card, 1200×630, rendered from `tools/og.html` with headless Chrome by
+  `make og`.
+- Each zoomable screenshot is a `.tour`. Each `li` step under it carries either a spot to centre on
+  (`data-x` and `data-y` in percent of the picture, `data-s` the scale) or a picture to show
+  (`data-img`), and `data-caption`, the line under it. `landing.js` plays a tour while it's on
+  screen.
+- To view the page locally, run `python3 -m http.server 8787` in `site/`, then open
+  http://localhost:8787/.
+- The fonts are served from `site/fonts/`, so the page paints in them at once: Atkinson Hyperlegible
+  Next, and EB Garamond for the Greek. Both are OFL and copied from `node_modules`.
+- The website's address is in `src/website.ts` and `src-tauri/src/website.rs`, for Settings, the
+  Help menu and the About panel. A test in `website.rs` keeps the two the same.
