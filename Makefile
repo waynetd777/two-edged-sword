@@ -13,7 +13,7 @@ export APPLE_SIGNING_IDENTITY := $(if $(SIGN_ID),$(SIGN_ID),-)
 # The notarytool keychain profile make dmg notarises with (tools/dmg/notarise.py), also from signing.local.
 export NOTARY_PROFILE
 
-.PHONY: check lint fmt test app install-app dmg release dev icons screenshots tutorials sign-check help core visions site og
+.PHONY: check lint fmt test app install-app dmg release dev icons screenshots tutorials sign-check help core visions site og translate
 
 ## cargo test + TypeScript type-check.
 check:
@@ -32,6 +32,8 @@ check:
 	node --experimental-strip-types tools/i18n_test.ts
 	node --experimental-strip-types tools/plans_test.ts
 	node --experimental-strip-types tools/searching_test.ts
+	npx tsc --noEmit -p translate/tsconfig.json
+	node --experimental-strip-types tools/translate_test.ts
 	python3 tools/dictcheck.py validate
 	python3 tools/faithwords.py check
 
@@ -147,6 +149,10 @@ sign-check:
 visions:
 	@python3 tools/visions_verses.py >/dev/null
 	@lsof -ti :1430 >/dev/null || (npx vite >/dev/null 2>&1 &) ; for i in $$(seq 60); do curl -sf -o /dev/null http://localhost:1430/ && break; sleep 0.25; done; open -a Safari "http://localhost:1430/visions.html$(if $(v),?v=$(v))"
+
+## The translation page (translate/) at http://localhost:1434: the app in English beside the app in another language.
+translate:
+	npx vite --config translate/vite.config.ts --open
 
 ## Check the help: every link in the user guides, and each screen's section, points at a section that exists.
 help:

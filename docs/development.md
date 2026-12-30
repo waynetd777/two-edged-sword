@@ -292,6 +292,16 @@ The interface language is a setting (Settings › Appearance › Language, `sett
   saved choice of it shows English. Cherokee is hidden: most of its dictionary is placeholder words
   (ᎠᏂᏴᏫᏯ, "people", stands for hundreds of labels) until a speaker can redo it.
 
+### The translation page
+
+`make translate` opens a page for checking translations (`translate/`), a proof of concept so far: it runs on your computer only, and has the desktop app but not the phone's. The app shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. **Use the app** makes clicks work the app instead, in both.
+
+- Work is kept in the browser. **Download my work** makes a file, and `python3 tools/dictcheck.py apply <file>` puts it in the dictionary, then `npx prettier --write src/lang`.
+- The app runs in a browser there, so `translate/src/native.ts` stands in for Rust. A command it doesn't know answers null: add one there when a screen needs it.
+- Its Bibles, books and invented reader are in `translate/public/data/`, made by `tools/translate_data.py` from public-domain modules and the tutorials' demo home.
+- Its screens are scenes (`translate/src/screens.ts`), as in `src/scene.ts`. Add one there when a screen is added to the app; labels it clicks are named in English.
+- `setTagger` in `src/i18n.ts` lets the page mark what `t()` and `pn()` return with invisible characters, to know which string a piece of text is. The apps never set it.
+
 ### Faith words
 
 A wrong word for prayer, worship or Scripture matters more than any other mistranslation: it can name another religion's practice (Persian «نماز» is Islamic ritual prayer), another church's (a Mass intention) or nothing to do with faith (a dot, for a prayer point). These words are settled from what churches publish, not from a dictionary or anyone's feel for the language, and the evidence is kept in `tools/faith-words/<lang>.json`.

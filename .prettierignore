@@ -11,6 +11,7 @@ tools
 *.json
 *.html
 _sift/
+translate/dist
 mobile/dist
 mobile/node_modules
 mobile/src-tauri/gen

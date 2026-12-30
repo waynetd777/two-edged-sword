@@ -203,13 +203,21 @@ function fill(s: string, params?: Record<string, string | number>) {
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
 }
 
+/** The translation page (translate/) puts a tagger here, to tell which string each piece of the
+ *  page's text came from. The apps never set one, so there t() and pn() return the text as it is. */
+export type Tagger = (text: string, call: { src: string; params?: Record<string, string | number>; n?: number; other?: string }) => string;
+let tagger: Tagger | null = null;
+export const setTagger = (f: Tagger | null) => {
+  tagger = f;
+};
+
 /** Translate an English UI string, substituting {placeholders}; missing params stay as written.
  *  Call it while rendering, never at module top level — a constant built with t() freezes English. */
 export function t(src: string, params?: Record<string, string | number>): string {
   const e = current === "en" ? undefined : DICTS[current]?.[src];
-  if (typeof e === "string") return fill(e, params);
-  if (e) return fill(e.other, params); // a plural entry reached through t(): the general form
-  return fill(src, params);
+  // a plural entry reached through t(): the general form
+  const text = fill(typeof e === "string" ? e : (e?.other ?? src), params);
+  return tagger ? tagger(text, { src, params }) : text;
 }
 
 /** An English UI string in a given language rather than the current one: the language menu shows
@@ -258,7 +266,8 @@ export function pn(n: number, one: string, other: string, params?: Record<string
   }
   if (!form.includes("{n}") && (one.includes("{n}") || other.includes("{n}")))
     console.error(`i18n: plural "${form}" (${current}) is missing {n}`);
-  return fill(form, { ...params, n });
+  const text = fill(form, { ...params, n });
+  return tagger ? tagger(text, { src: one, params, n, other }) : text;
 }
 
 /** Re-render on a language change, for components that render strings but don't use the app

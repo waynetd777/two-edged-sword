@@ -17,6 +17,8 @@ that pass.
   dictcheck.py missing <locale>    print, as JSON, the English keys the locale doesn't have yet.
   dictcheck.py merge <locale> <json>   add the JSON's translations of keys the locale lacks at the
                                    end of its file, leaving every existing entry as it is.
+  dictcheck.py apply <file.json>   change entries to the ones in a file downloaded from the
+                                   translation page (translate/), after checking them. Run prettier after.
 
 Rules for translators: docs/development.md › Translations.
 """
@@ -302,6 +304,63 @@ def cmd_merge(locale: str, json_path: str) -> int:
     return 0
 
 
+def cmd_apply(json_path: str) -> int:
+    with open(json_path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    locale, got = doc["language"], doc["translations"]
+    known = {p.stem for p in LANG_DIR.glob("*.ts")} - {"en", "index"}
+    if locale not in known:
+        print(f"no such language: {locale}")
+        return 1
+    path, en = LANG_DIR / f"{locale}.ts", load_en()
+    text = path.read_text(encoding="utf-8")
+    have = parse_dict_body(text)
+    # A string whose English has changed since is left out: its translation is of something else now.
+    gone = [k for k in got if k not in en]
+    got = {k: v for k, v in got.items() if k in en}
+    bad = [
+        f"plural shape differs from English: {k}"
+        for k, v in got.items()
+        if isinstance(en[k], dict) != isinstance(v, dict)
+    ]
+    bad = bad or problems({k: en[k] for k in got}, got)
+    if bad:
+        print("\n".join(f"{locale}: {b}" for b in bad))
+        return 1
+    quoted = r""" "(?:\\.|[^"\\])*" | '(?:\\.|[^'\\])*' """.replace(" ", "")
+    value = rf"(?:{quoted}|\{{(?:{quoted}|[^\"'}}])*\}})"
+    for k, v in got.items():
+        new = (
+            "{ " + ", ".join(f"{c}: {ts_str(t)}" for c, t in v.items() if c in FORMS and t) + " }"
+            if isinstance(v, dict)
+            else ts_str(v)
+        )
+        if k not in have:
+            end = text.rindex("\n};")
+            text = f"{text[:end]}\n  {ts_key(k)}: {new},{text[end:]}"
+            continue
+        # The key as prettier may have written it: bare, or in either quote.
+        single = "'" + k.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
+        keys = "|".join(re.escape(x) for x in (ts_key(k), ts_str(k), single))
+        text, n = re.subn(rf"(\n  (?:{keys}):\s*){value}", lambda m, new=new: m[1] + new, text, count=1)
+        if not n:
+            print(f"{locale}: couldn't find the entry to change: {k}")
+            return 1
+    after = parse_dict_body(text)
+    if after != {
+        **have,
+        **{k: ({c: t for c, t in v.items() if c in FORMS and t} if isinstance(v, dict) else v) for k, v in got.items()},
+    }:
+        print(f"{locale}: the change didn't come out as asked, so nothing was written")
+        return 1
+    path.write_text(text, encoding="utf-8")
+    print(
+        f"{locale}: {len(got)} changed, {len(doc.get('checked', []))} read and found right"
+        + (f", {len(gone)} left out (their English has changed)" if gone else "")
+    )
+    return 0
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -319,6 +378,8 @@ def main() -> int:
         return cmd_missing(sys.argv[2])
     if cmd == "merge":
         return cmd_merge(sys.argv[2], sys.argv[3])
+    if cmd == "apply":
+        return cmd_apply(sys.argv[2])
     if cmd == "assemble":
         return cmd_assemble(sys.argv[2], sys.argv[3])
     print(f"unknown command {cmd}")

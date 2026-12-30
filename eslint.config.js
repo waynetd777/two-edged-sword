@@ -21,6 +21,7 @@ export default tseslint.config(
       "!src-tauri/src/*.js",
       "_sift",
       "tools",
+      "translate/dist",
       "mobile/dist",
       "mobile/node_modules",
       "mobile/src-tauri",

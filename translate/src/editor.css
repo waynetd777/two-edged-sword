@@ -1,0 +1,248 @@
+/* The translation page's own look, around the two pictures of the app. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eceff3, #0a0e13);
+  --card: light-dark(#ffffff, #151b23);
+  --fg: light-dark(#1f2328, #e6edf3);
+  --dim: light-dark(#59636e, #9198a1);
+  --line: light-dark(#d1d9e0, #30363d);
+  --accent: light-dark(#0b1f3a, #d8b160);
+  --on-accent: light-dark(#ffffff, #14100a);
+  --warn: light-dark(#9a3412, #ffb38a);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px/1.45 "Inter Variable",
+    system-ui,
+    sans-serif;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+.page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 14px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+h1 {
+  font-size: 15px;
+}
+h2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.grow {
+  flex: 1;
+}
+.progress,
+.hint {
+  color: var(--dim);
+}
+progress {
+  width: 90px;
+  accent-color: var(--accent);
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 11px;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid #2f81f7;
+  outline-offset: 1px;
+}
+.primary,
+[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.seg {
+  display: flex;
+}
+.seg button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.seg button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 1fr 1fr;
+  gap: 14px;
+}
+.pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.screen {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  border: 0;
+  transform-origin: 0 0;
+}
+footer {
+  height: 236px;
+  display: grid;
+  grid-template-columns: minmax(220px, 340px) 1fr;
+  gap: 14px;
+}
+nav,
+.edit {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: auto;
+}
+nav h2 {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--card);
+}
+nav h2 button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+nav input {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 6px;
+}
+nav ul {
+  list-style: none;
+}
+nav li button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+}
+nav li button:hover,
+nav [aria-current="true"] {
+  background: color-mix(in srgb, #2f81f7 16%, transparent);
+}
+nav i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--dim);
+}
+nav i.same {
+  border-color: #e8590c;
+}
+nav i.changed {
+  background: #2f81f7;
+  border-color: #2f81f7;
+}
+nav i.ok {
+  background: #2da44e;
+  border-color: #2da44e;
+}
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+}
+.source {
+  font-size: 16px;
+}
+.source code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, #2f81f7 18%, transparent);
+}
+textarea {
+  width: 100%;
+  font-size: 16px;
+  resize: vertical;
+}
+.forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+.forms label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.forms span {
+  color: var(--dim);
+  font-size: 12px;
+}
+.warn {
+  color: var(--warn);
+}
+.here,
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.here button {
+  max-width: 260px;
+  padding: 2px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
