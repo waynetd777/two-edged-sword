@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Mga Feature
 
@@ -103,8 +103,8 @@ Pareho itong gumagana sa Windows, maliban sa:
 Kung nagsasalita kayo ng isa sa mga wika, matutulungan ninyo ang iba na basahin ang app sa wikang iyon.
 
 - Basahin ang app sa inyong wika at itala ang anumang mali, hindi malinaw o hindi natural.
-- Ipadala ang mga pagwawasto sa isang [GitHub issue](https://github.com/waynetd777/two-edged-sword/issues/new): sabihin ang wika, kung saan lumalabas ang teksto, kung ano ang sinasabi nito at kung ano dapat ang sabihin nito. Ayos lang ang isang listahan o screenshot.
-- Kung marunong kayo sa GitHub, maaari ninyong ipadala ang pagbabago bilang pull request sa halip.
+- Suriin at baguhin ang salin sa [pahina ng pagsasalin](https://translate.two-edged-sword.workers.dev), sa iyong web browser. Ipinapakita nito ang app sa Ingles at sa iyong wika nang magkatabi, at sinasabi kung ano ang gagawin.
+- Ilalagay ang pangalan mo sa mga tala ng release kapag lumabas ang bagong bersyong may mga binago mo.
 - Kapag may nakabasa na nang buo sa isang wika, inaalis ang markang "hindi pa nasusuri" nito, kasama ang kanyang pangalan kung gusto niya.
 
 ## Mga Setting

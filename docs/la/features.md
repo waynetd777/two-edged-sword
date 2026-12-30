@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Facultates
 
@@ -103,8 +103,8 @@ In Windows eodem modo operatur, nisi quod:
 Si unam ex linguis loqueris, alios adiuvare potes ut applicationem ea lingua legant.
 
 - Applicationem tua lingua perlege et nota quidquid falsum, obscurum aut parum naturale est.
-- Correctiones mitte in [quaestione GitHub](https://github.com/waynetd777/two-edged-sword/issues/new): dic linguam, ubi textus apparet, quid dicat et quid dicere debeat. Index aut imago tabulae satis est.
-- Si GitHub nosti, mutationem potius ut pull request mittere potes.
+- Translationem in [pagina translationis](https://translate.two-edged-sword.workers.dev) recognosce et muta, in navigatro tuo. Applicationem Anglice et tua lingua iuxta ostendit, et quid faciendum sit dicit.
+- Nomen tuum in notis editionis ponitur cum nova versio cum mutationibus tuis editur.
 - Cum aliquis totam linguam perlegit, nota "nondum recognita" tollitur, cum nomine eius si vult.
 
 ## Optiones

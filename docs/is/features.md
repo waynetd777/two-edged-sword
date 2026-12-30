@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Eiginleikar
 
@@ -103,8 +103,8 @@ Forritið er ekki kóðaundirritað. Ef Windows segist hafa varið tölvuna þí
 Ef þú talar eitt tungumálanna geturðu hjálpað öðrum að lesa forritið á því.
 
 - Farðu í gegnum forritið á þínu tungumáli og skráðu hjá þér allt sem er rangt, óljóst eða óeðlilegt.
-- Sendu leiðréttingarnar í [GitHub issue](https://github.com/waynetd777/two-edged-sword/issues/new): segðu hvaða tungumál, hvar textinn birtist, hvað hann segir og hvað hann ætti að segja. Listi eða skjámynd er í góðu lagi.
-- Ef þú þekkir GitHub geturðu sent breytinguna sem pull request í staðinn.
+- Farðu yfir þýðinguna og breyttu henni á [þýðingasíðunni](https://translate.two-edged-sword.workers.dev) í vafranum þínum. Hún sýnir forritið á ensku og á þínu máli hlið við hlið og segir þér hvað á að gera.
+- Nafnið þitt fer í útgáfuskýringarnar þegar ný útgáfa kemur út með breytingunum þínum.
 - Þegar einhver hefur lesið heilt tungumál yfir fer merkið „ekki enn yfirfarið“ af því, með nafni viðkomandi ef hann vill.
 
 ## Stillingar

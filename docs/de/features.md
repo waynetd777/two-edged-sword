@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Funktionen
 
@@ -103,8 +103,8 @@ Unter Windows funktioniert alles gleich, mit diesen Ausnahmen:
 Wenn Sie eine der Sprachen sprechen, können Sie anderen helfen, die App darin zu lesen.
 
 - Gehen Sie die App in Ihrer Sprache durch und notieren Sie alles, was falsch, unklar oder unnatürlich ist.
-- Senden Sie die Korrekturen in einem [GitHub-Issue](https://github.com/waynetd777/two-edged-sword/issues/new): Nennen Sie die Sprache, wo der Text erscheint, was dort steht und was dort stehen sollte. Eine Liste oder ein Bildschirmfoto genügt.
-- Wenn Sie GitHub kennen, können Sie die Änderung stattdessen als Pull-Request senden.
+- Prüfe und ändere die Übersetzung auf der [Übersetzungsseite](https://translate.two-edged-sword.workers.dev) in deinem Webbrowser. Sie zeigt die App auf Englisch und in deiner Sprache nebeneinander und sagt dir, was zu tun ist.
+- Dein Name steht in den Versionshinweisen, wenn eine neue Version mit deinen Änderungen erscheint.
 - Sobald jemand eine Sprache vollständig durchgesehen hat, entfällt ihre Kennzeichnung „noch nicht geprüft“, auf Wunsch mit dem Namen der Person.
 
 ## Einstellungen

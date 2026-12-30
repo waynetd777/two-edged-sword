@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Özellikler
 
@@ -103,8 +103,8 @@ Windows'ta da aynı şekilde çalışır; şunlar dışında:
 Bu dillerden birini konuşuyorsanız, başkalarının uygulamayı o dilde okumasına yardım edebilirsiniz.
 
 - Uygulamayı kendi dilinizde baştan sona okuyun ve yanlış, belirsiz veya doğal olmayan her şeyi not edin.
-- Düzeltmeleri bir [GitHub kaydında](https://github.com/waynetd777/two-edged-sword/issues/new) gönderin: dili, metnin nerede göründüğünü, ne dediğini ve ne demesi gerektiğini yazın. Bir liste veya ekran görüntüsü yeterlidir.
-- GitHub'ı biliyorsanız, değişikliği bunun yerine bir çekme isteği (pull request) olarak gönderebilirsiniz.
+- Çeviriyi web tarayıcınızda [çeviri sayfasında](https://translate.two-edged-sword.workers.dev) kontrol edin ve değiştirin. Sayfa, uygulamayı İngilizce ve kendi dilinizde yan yana gösterir ve ne yapacağınızı söyler.
+- Değişikliklerinizi içeren yeni bir sürüm çıktığında adınız sürüm notlarında yer alır.
 - Biri bir dili baştan sona okuduğunda, o dilin "henüz denetlenmedi" işareti kalkar; isterse adıyla birlikte.
 
 ## Ayarlar

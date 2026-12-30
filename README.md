@@ -200,6 +200,15 @@ If you have e-Sword X and no signing certificate, macOS asks again for access to
 
 Licensed Bibles are read where e-Sword keeps them and never copied into this repo.
 
+## Help translate it
+
+The app speaks 55 languages besides English, but most of the translations haven't yet been read through by someone who
+speaks the language. If you speak one, please help: the [translation page](https://translate.two-edged-sword.workers.dev) shows the
+app in English and in your language side by side, and you check or change the words in your web browser. There's nothing
+to install, and you don't need to know GitHub.
+
+Your work is credited to you by name in the release notes when Two-edged Sword is released with your changes.
+
 ## Thanks
 
 To Rick Meyers, whose free e-Sword has put God's word into the hands of millions since 2000. This

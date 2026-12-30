@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # 功能
 
@@ -103,8 +103,8 @@
 如果您会说其中一种语言，可以帮助其他人用这种语言使用本应用。
 
 - 用您的语言通读应用，记下任何错误、不清楚或不自然之处。
-- 在 [GitHub issue](https://github.com/waynetd777/two-edged-sword/issues/new) 中提交更正：说明语言、文字出现的位置、现在的内容以及应改成什么。用列表或截图都可以。
-- 如果您熟悉 GitHub，也可以改为提交 pull request。
+- 在网页浏览器中打开[翻译页面](https://translate.two-edged-sword.workers.dev)，检查并修改译文。页面会并排显示英文和您的语言的应用，并告诉您该怎么做。
+- 包含您修改内容的新版本发布时，您的名字会写在版本说明中。
 - 某种语言经人完整通读后，就会去掉“尚未校对”标记，如果校对者愿意，还会附上其姓名。
 
 ## 设置

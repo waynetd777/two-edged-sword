@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Tính năng
 
@@ -103,8 +103,8 @@ Nếu lỡ từ chối điều gì, bạn có thể cho phép lại trong System
 Nếu bạn nói một trong các ngôn ngữ này, bạn có thể giúp người khác đọc ứng dụng bằng ngôn ngữ đó.
 
 - Đọc qua ứng dụng bằng ngôn ngữ của bạn và ghi lại bất cứ chỗ nào sai, khó hiểu hoặc không tự nhiên.
-- Gửi các chỗ sửa trong một [issue trên GitHub](https://github.com/waynetd777/two-edged-sword/issues/new): ghi rõ ngôn ngữ, chỗ văn bản xuất hiện, văn bản hiện ghi gì và nên ghi gì. Một danh sách hoặc một ảnh chụp màn hình là đủ.
-- Nếu bạn biết dùng GitHub, bạn có thể gửi thay đổi dưới dạng pull request.
+- Kiểm tra và sửa bản dịch trên [trang dịch](https://translate.two-edged-sword.workers.dev), trong trình duyệt web của bạn. Trang này hiển thị ứng dụng bằng tiếng Anh và bằng ngôn ngữ của bạn cạnh nhau, và cho bạn biết cần làm gì.
+- Tên bạn được ghi trong ghi chú phát hành khi có phiên bản mới với những thay đổi của bạn.
 - Khi có người đã đọc lại trọn một ngôn ngữ, dấu "chưa được kiểm tra" của ngôn ngữ đó sẽ được gỡ bỏ, kèm tên người ấy nếu họ muốn.
 
 ## Cài đặt

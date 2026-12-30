@@ -511,6 +511,12 @@ p {
   font-size: clamp(24px, 2.6vw, 32px);
   line-height: 1.15;
 }
+.split .text p + h3 {
+  margin-top: 40px;
+}
+.split .text .actions {
+  justify-content: flex-start;
+}
 .note {
   color: var(--faint) !important;
   font-size: 15px !important;

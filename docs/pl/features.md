@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Funkcje
 
@@ -103,8 +103,8 @@ W systemie Windows działa tak samo, z wyjątkiem:
 Jeśli mówisz w jednym z tych języków, możesz pomóc innym korzystać z aplikacji w tym języku.
 
 - Przejrzyj aplikację w swoim języku i zanotuj wszystko, co jest błędne, niejasne lub nienaturalne.
-- Wyślij poprawki w [zgłoszeniu na GitHubie](https://github.com/waynetd777/two-edged-sword/issues/new): podaj język, gdzie pojawia się tekst, co mówi i co powinien mówić. Wystarczy lista lub zrzut ekranu.
-- Jeśli znasz GitHub, możesz zamiast tego wysłać zmianę jako pull request.
+- Sprawdź i zmień tłumaczenie na [stronie tłumaczeń](https://translate.two-edged-sword.workers.dev) w przeglądarce. Pokazuje ona aplikację po angielsku i w twoim języku obok siebie i podpowiada, co zrobić.
+- Twoje imię i nazwisko trafi do informacji o wydaniu, gdy ukaże się nowa wersja z twoimi zmianami.
 - Gdy ktoś przeczyta cały język, znika oznaczenie „jeszcze niesprawdzone”, a jeśli chce, pojawia się jego imię i nazwisko.
 
 ## Ustawienia

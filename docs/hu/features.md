@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Funkciók
 
@@ -103,8 +103,8 @@ Windowson ugyanígy működik, kivéve:
 Ha beszéli valamelyik nyelvet, segíthet másoknak, hogy azon a nyelven olvashassák az alkalmazást.
 
 - Olvassa át az alkalmazást a saját nyelvén, és jegyezze fel, ami hibás, érthetetlen vagy természetellenes.
-- A javításokat egy [GitHub-issue-ban](https://github.com/waynetd777/two-edged-sword/issues/new) küldje el: írja meg a nyelvet, hogy hol jelenik meg a szöveg, mit mond, és mit kellene mondania. Egy lista vagy egy képernyőkép is megfelel.
-- Ha ismeri a GitHubot, a módosítást pull requestként is beküldheti.
+- Ellenőrizd és módosítsd a fordítást a [fordítási oldalon](https://translate.two-edged-sword.workers.dev), a böngésződben. Egymás mellett mutatja az alkalmazást angolul és a te nyelveden, és megmondja, mit kell tenned.
+- A neved bekerül a kiadási megjegyzésekbe, amikor megjelenik egy új verzió a módosításaiddal.
 - Amint valaki egy egész nyelvet átolvasott, lekerül róla a „még nincs ellenőrizve” jelölés, és ha szeretné, a neve is megjelenik.
 
 ## Beállítások

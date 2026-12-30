@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Karakteristika
 
@@ -103,8 +103,8 @@ Punon njësoj në Windows, përveç:
 Nëse flisni një nga gjuhët, mund t'i ndihmoni të tjerët ta lexojnë aplikacionin në të.
 
 - Lexojeni aplikacionin në gjuhën tuaj dhe shënoni çdo gjë të gabuar, të paqartë ose të panatyrshme.
-- Dërgojini korrigjimet në një [çështje në GitHub](https://github.com/waynetd777/two-edged-sword/issues/new): tregoni gjuhën, ku shfaqet teksti, çfarë thotë dhe çfarë duhet të thotë. Një listë ose një pamje ekrani mjafton.
-- Nëse e njihni GitHub-in, mund ta dërgoni ndryshimin si pull request.
+- Kontrollojeni dhe ndryshojeni përkthimin te [faqja e përkthimit](https://translate.two-edged-sword.workers.dev), në shfletuesin tuaj. Ajo e tregon aplikacionin në anglisht dhe në gjuhën tuaj krah për krah dhe ju thotë çfarë të bëni.
+- Emri juaj del në shënimet e versionit kur del një version i ri me ndryshimet tuaja.
 - Pasi dikush ta ketë lexuar të gjithë një gjuhë, shënimi "ende e pakontrolluar" hiqet, me emrin e tij nëse e dëshiron.
 
 ## Cilësimet

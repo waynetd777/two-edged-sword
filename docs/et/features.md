@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Võimalused
 
@@ -103,8 +103,8 @@ Windowsis töötab kõik samamoodi, välja arvatud:
 Kui räägid mõnda neist keeltest, saad aidata teistel rakendust selles keeles lugeda.
 
 - Loe rakendus oma keeles läbi ja pane kirja kõik, mis on vale, ebaselge või ebaloomulik.
-- Saada parandused [GitHubi teemana](https://github.com/waynetd777/two-edged-sword/issues/new): ütle keel, kus tekst ilmub, mida see ütleb ja mida peaks ütlema. Sobib ka nimekiri või ekraanipilt.
-- Kui tunned GitHubi, võid muudatuse saata hoopis tõmbetaotlusena (pull request).
+- Kontrolli ja muuda tõlget [tõlkelehel](https://translate.two-edged-sword.workers.dev) oma veebibrauseris. See näitab rakendust inglise keeles ja sinu keeles kõrvuti ning ütleb, mida teha.
+- Sinu nimi läheb väljalaskemärkmetesse, kui ilmub uus versioon sinu muudatustega.
 - Kui keegi on kogu keele läbi lugenud, kaob selle märge „veel kontrollimata“, soovi korral koos tema nimega.
 
 ## Seaded

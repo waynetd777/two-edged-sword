@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Kenmerke
 
@@ -103,8 +103,8 @@ Dit werk op Windows dieselfde, behalwe:
 As jy een van die tale praat, kan jy ander help om die program daarin te lees.
 
 - Lees deur die program in jou taal en skryf enigiets neer wat verkeerd, onduidelik of onnatuurlik is.
-- Stuur die korreksies in 'n [GitHub issue](https://github.com/waynetd777/two-edged-sword/issues/new): noem die taal, waar die teks verskyn, wat dit sê en wat dit moet sê. 'n Lys of 'n skermskoot is goed.
-- As jy GitHub ken, kan jy die verandering eerder as 'n pull request stuur.
+- Gaan dit na en verander dit op die [vertaalblad](https://translate.two-edged-sword.workers.dev), in jou webblaaier. Dit wys die program in Engels en in jou taal langs mekaar, en sê vir jou wat om te doen.
+- Jou naam verskyn in die vrystellingsnotas wanneer 'n nuwe weergawe met jou veranderinge uitkom.
 - Sodra iemand 'n hele taal deurgelees het, val sy "nog nie nagegaan nie"-merk weg, met hul naam as hulle wil.
 
 ## Instellings

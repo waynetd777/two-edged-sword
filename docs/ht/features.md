@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Fonksyonalite
 
@@ -103,8 +103,8 @@ Li mache menm jan sou Windows, eksepte:
 Si ou pale youn nan lang yo, ou ka ede lòt moun li aplikasyon an nan lang sa a.
 
 - Li aplikasyon an nan lang ou epi note tout sa ki pa kòrèk, ki pa klè oswa ki pa sonnen natirèl.
-- Voye koreksyon yo nan yon [GitHub issue](https://github.com/waynetd777/two-edged-sword/issues/new): di ki lang, ki kote tèks la parèt, sa li di ak sa li ta dwe di. Yon lis oswa yon kapti ekran bon.
-- Si ou konn GitHub, ou ka voye chanjman an kòm yon pull request pito.
+- Verifye tradiksyon an epi chanje l sou [paj tradiksyon an](https://translate.two-edged-sword.workers.dev), nan navigatè w la. Li montre aplikasyon an ann anglè ak nan lang ou kòtakòt, epi li di w sa pou w fè.
+- Non w ap parèt nan nòt vèsyon an lè yon nouvo vèsyon soti ak chanjman ou yo.
 - Yon fwa yon moun fin li tout yon lang, mak "poko verifye" a disparèt, ak non moun nan si li vle.
 
 ## Paramèt

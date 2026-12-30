@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Vipengele
 
@@ -103,8 +103,8 @@ Inafanya kazi vivyo hivyo kwenye Windows, isipokuwa:
 Ikiwa unazungumza mojawapo ya lugha hizi, unaweza kuwasaidia wengine kusoma programu katika lugha hiyo.
 
 - Pitia programu katika lugha yako na uandike chochote kisicho sahihi, kisicho wazi au kisicho cha kawaida.
-- Tuma marekebisho katika [suala la GitHub](https://github.com/waynetd777/two-edged-sword/issues/new): taja lugha, mahali maandishi yanapoonekana, yanachosema na yanachopaswa kusema. Orodha au picha ya skrini inatosha.
-- Ikiwa unaifahamu GitHub, unaweza kutuma badiliko kama pull request badala yake.
+- Kagua na ubadilishe tafsiri kwenye [ukurasa wa tafsiri](https://translate.two-edged-sword.workers.dev), katika kivinjari chako. Unaonyesha programu kwa Kiingereza na kwa lugha yako sambamba, na kukuambia la kufanya.
+- Jina lako huwekwa kwenye maelezo ya toleo wakati toleo jipya linapotoka likiwa na mabadiliko yako.
 - Mtu akishasoma lugha nzima, alama yake ya "bado haijakaguliwa" huondolewa, pamoja na jina lake akipenda.
 
 ## Mipangilio

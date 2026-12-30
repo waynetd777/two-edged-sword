@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Funkcije
 
@@ -103,8 +103,8 @@ V sistemu Windows deluje enako, razen:
 Če govorite enega od jezikov, lahko pomagate drugim brati aplikacijo v njem.
 
 - Preberite aplikacijo v svojem jeziku in si zapišite vse, kar je napačno, nejasno ali nenaravno.
-- Popravke pošljite v [zadevi na GitHubu](https://github.com/waynetd777/two-edged-sword/issues/new): navedite jezik, kje se besedilo pojavi, kaj piše in kaj bi moralo pisati. Seznam ali posnetek zaslona je v redu.
-- Če poznate GitHub, lahko spremembo namesto tega pošljete kot zahtevo za združitev (pull request).
+- Prevod preverite in spremenite na [strani za prevajanje](https://translate.two-edged-sword.workers.dev) v svojem spletnem brskalniku. Prikazuje aplikacijo v angleščini in v vašem jeziku drugo ob drugi ter vam pove, kaj storiti.
+- Ko izide nova različica z vašimi spremembami, je vaše ime navedeno v opombah ob izdaji.
 - Ko nekdo prebere celoten jezik, oznaka »še ni preverjeno« izgine, po želji z njegovim imenom.
 
 ## Nastavitve

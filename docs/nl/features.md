@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Functies
 
@@ -103,8 +103,8 @@ Op Windows werkt alles hetzelfde, behalve:
 Als u een van de talen spreekt, kunt u anderen helpen de app in die taal te gebruiken.
 
 - Loop de app in uw taal door en noteer alles wat fout, onduidelijk of onnatuurlijk is.
-- Stuur de verbeteringen in een [GitHub-issue](https://github.com/waynetd777/two-edged-sword/issues/new): vermeld de taal, waar de tekst staat, wat er staat en wat er zou moeten staan. Een lijstje of een schermafbeelding is prima.
-- Kent u GitHub, dan kunt u de wijziging ook als pull request sturen.
+- Controleer en wijzig de vertaling op de [vertaalpagina](https://translate.two-edged-sword.workers.dev), in je webbrowser. Die toont de app in het Engels en in jouw taal naast elkaar en vertelt je wat je moet doen.
+- Je naam komt in de release-opmerkingen te staan wanneer er een nieuwe versie met jouw wijzigingen uitkomt.
 - Zodra iemand een hele taal heeft nagelezen, verdwijnt het label "nog niet nagekeken", met de naam van die persoon als die dat wil.
 
 ## Instellingen

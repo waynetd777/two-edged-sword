@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # ᏂᎦᎥ ᎢᏯᏛᏁᏗ
 
@@ -103,8 +103,8 @@ Windows ᎦᏚᎢ ᎤᏠᏱᏉ ᎢᎬᏩᎵᏍᏓ, ᎯᎠ ᎤᏩᏒ ᏧᏓᎴᏅ
 ᎢᏳᏃ ᎯᎠ ᏗᎦᏬᏂᎯᏍᏗ ᏌᏉ ᎯᏬᏂᏍᎬ ᎢᎨᏎᏍᏗ, ᏰᎵ ᏙᏘᏍᏕᎸᏗ ᏅᏩᏓᎴ ᏴᏫ ᎾᏍᎩ ᎦᏬᏂᎯᏍᏗ ᎯᎠ ᎠᏛᏗᏍᏙᏗ ᏧᏂᎪᎵᏰᏗ.
 
 - ᏂᎦᏛ ᎯᎪᎵᏰᎢ ᎠᏛᏗᏍᏙᏗ ᏣᏤᎵ ᎦᏬᏂᎯᏍᏗ, ᎠᎴ ᎯᏲᏪᎳ ᎦᏙ ᎤᏲ, ᎥᏝ ᎬᏂᏳ ᏱᎩ, ᎠᎴ ᎥᏝ ᎤᏙᎯᏳ ᏯᏛᎪᏗ.
-- ᏗᏧᏓᏍᏗ ᏅᏯᏛ [GitHub issue](https://github.com/waynetd777/two-edged-sword/issues/new): ᎯᏁᎢᏍᏓ ᎦᏬᏂᎯᏍᏗ, ᎭᏢ ᎦᎾᏄᎪᎬ ᏗᎧᏃᎮᏛ, ᎦᏙ ᏂᎦᏪᎭ ᎠᎴ ᎦᏙ ᏂᎦᏪᏍᏗ ᎨᏒᎢ. ᏗᎪᏪᎸ ᎠᎴ ᎦᎾᏄᎪᎬ ᎤᏟᎶᏍᏔᏅ ᎣᏏᏳ.
-- ᎢᏳᏃ GitHub ᎯᎦᏔᎲ ᎢᎨᏎᏍᏗ, ᏰᎵ pull request ᏅᏯᏛ ᎾᏍᎩ ᎠᏁᏟᏴᏍᏗ.
+- Check and change it on the [translation page](https://translate.two-edged-sword.workers.dev), in your web browser. It shows the app in English and in your language side by side, and tells you what to do.
+- Your name goes in the release notes when a new version comes out with your changes.
 - ᎢᏳᏃ ᏴᏫ ᏂᎦᏛ ᎦᏬᏂᎯᏍᏗ ᎤᎪᎵᏰ, "not yet checked" ᎠᎲᏍᎪ, ᎾᏍᎩ ᏚᏙᎥ ᎢᏧᎳᎭ ᎢᏳᏃ ᎤᏚᎵᏍᎨᏍᏗ.
 
 ## ᎠᏓᏅᏖᏗ

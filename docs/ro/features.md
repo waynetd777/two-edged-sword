@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Funcții
 
@@ -103,8 +103,8 @@ Funcționează la fel pe Windows, cu excepția:
 Dacă vorbiți una dintre limbi, îi puteți ajuta pe alții să citească aplicația în ea.
 
 - Parcurgeți aplicația în limba dumneavoastră și notați orice este greșit, neclar sau nefiresc.
-- Trimiteți corecturile într-un [issue pe GitHub](https://github.com/waynetd777/two-edged-sword/issues/new): spuneți limba, unde apare textul, ce spune și ce ar trebui să spună. O listă sau o captură de ecran este suficientă.
-- Dacă știți GitHub, puteți trimite modificarea ca pull request.
+- Verifică și modifică traducerea pe [pagina de traducere](https://translate.two-edged-sword.workers.dev), în browserul tău. Aceasta arată aplicația în engleză și în limba ta, una lângă alta, și îți spune ce să faci.
+- Numele tău apare în notele de lansare când iese o versiune nouă cu modificările tale.
 - După ce cineva a citit o limbă în întregime, marcajul „încă neverificată” dispare, cu numele persoanei, dacă dorește.
 
 ## Setări

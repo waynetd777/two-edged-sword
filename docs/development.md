@@ -95,7 +95,8 @@ Every build also gets its own build number, stamped on the app and the binary; S
 For a minor or major step, run `python3 tools/bump_version.py 1.1.0` first.
 
 To publish a release, run `make release NOTES="What's new"` (`tools/release.py`). It refuses to
-start without notes or with uncommitted changes. Then it:
+start without notes or with uncommitted changes. It adds the names of the translators whose work from the translation page
+has been merged since the last release, so don't change those pull requests' titles. Then it:
 
 1. bumps the version and builds the app;
 2. makes the DMG, has Apple notarise it and staples the ticket to the DMG and the app

@@ -10,6 +10,9 @@ ship the same modules), then installs the app in /Applications and opens it agai
     make release NOTES="…" INSTALL=0                # without installing it here
     make release NOTES="…" DRY_RUN=1                # print the steps, change nothing
 
+The notes end by thanking, by name, the translators whose work from the translation page (translate/) has been
+merged since the last release.
+
 Refuses to start without NOTES, or while the working tree has changes other than a bump left by an
 earlier try, so what's released is what's committed. After a failure, run it again: a version with
 no release yet is kept, so it carries on with the same one.
@@ -17,6 +20,7 @@ no release yet is kept, so it carries on with the same one.
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -69,6 +73,36 @@ def version():
     return f"{major}.{minor}.{int(patch) + 1}" if released(old) else old
 
 
+def translators():
+    """Who sent in translations that are in this release and weren't in the last: "**Translators**" and a line for each
+    language, or nothing. From the titles of the translation page's merged pull requests (translate/worker/send.ts)."""
+    last = output("git", "describe", "--tags", "--match", "v[0-9]*", "--abbrev=0").strip()
+    new = set(output("git", "rev-list", f"{last}..HEAD").split())
+    merged = json.loads(
+        output(
+            "gh", "pr", "list", "--state", "merged", "--limit", "500", "--json", "title,headRefName,author,mergeCommit"
+        )
+    )
+    by: dict[str, list[str]] = {}
+    for pr in merged:
+        said = re.fullmatch(r"(.+) translation: [\d,]+ changes? by (.+)", pr["title"])
+        ours = pr["headRefName"].startswith("translate/") and pr["author"]["login"].endswith(
+            "two-edged-sword-translate"
+        )
+        if said and ours and (pr["mergeCommit"] or {}).get("oid") in new:
+            names = by.setdefault(said[1], [])
+            # A name is whatever someone typed: only as words, never as a link or formatting.
+            name = re.sub(r"[\[\]()<>*_`~|\\@#:/]", "", said[2]).strip()
+            if name and name not in names:
+                names.append(name)
+    if not by:
+        return ""
+    lines = [f"- {language}: {', '.join(names)}" for language, names in sorted(by.items())]
+    return "\n\n**Translators**\n- Thank you to everyone who checked and improved the translations:\n" + "\n".join(
+        lines
+    )
+
+
 def pack_modules(dest):
     """The built-in modules (what make app built into src-tauri/modules), zipped flat for the Windows job."""
     print(f"+ zip src-tauri/modules → {dest}", flush=True)
@@ -96,8 +130,11 @@ def main():
         sys.exit(
             "release: commit or stash these first, so what's released is what's committed:\n  " + "\n  ".join(changed)
         )
+    notes += translators()
+    print(notes, flush=True)
     run("make", "--no-print-directory", "app")
-    run("make", "--no-print-directory", "dmg")  # which gives NOTES to tools/update_files.py
+    # Which gives NOTES to tools/update_files.py: as an argument, over the one this was started with.
+    run("make", "--no-print-directory", "dmg", "NOTES=" + notes.replace("$", "$$"))
     v = version()
     title = f"{NAME} {v}"
     if DRY_RUN or output("git", "status", "--porcelain", "--", *BUMPED):

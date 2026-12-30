@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Funkcie
 
@@ -103,8 +103,8 @@ Vo Windows to funguje rovnako, okrem tohto:
 Ak hovoríš niektorým z týchto jazykov, môžeš pomôcť iným čítať aplikáciu v ňom.
 
 - Prejdi aplikáciou vo svojom jazyku a poznač si všetko, čo je nesprávne, nejasné alebo neprirodzené.
-- Opravy pošli v [hlásení na GitHube](https://github.com/waynetd777/two-edged-sword/issues/new): uveď jazyk, kde sa text zobrazuje, čo hovorí a čo by mal hovoriť. Stačí zoznam alebo snímka obrazovky.
-- Ak poznáš GitHub, môžeš zmenu poslať aj ako pull request.
+- Skontrolujte a upravte preklad na [stránke na preklad](https://translate.two-edged-sword.workers.dev) vo webovom prehliadači. Ukazuje aplikáciu v angličtine a vo vašom jazyku vedľa seba a povie vám, čo robiť.
+- Keď vyjde nová verzia s vašimi zmenami, vaše meno bude uvedené v poznámkach k vydaniu.
 - Keď niekto prečíta celý jazyk, označenie „zatiaľ neskontrolované“ zmizne, a ak chce, uvedie sa jeho meno.
 
 ## Nastavenia

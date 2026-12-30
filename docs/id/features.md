@@ -1,4 +1,4 @@
-<!-- source: features.md 61f4ca095cda -->
+<!-- source: features.md 7fce9297767f -->
 
 # Fitur
 
@@ -103,8 +103,8 @@ Di Windows semuanya berfungsi sama, kecuali:
 Jika Anda menguasai salah satu bahasa itu, Anda dapat membantu orang lain membaca aplikasi dalam bahasa tersebut.
 
 - Baca seluruh aplikasi dalam bahasa Anda dan catat apa pun yang salah, kurang jelas, atau tidak wajar.
-- Kirim koreksinya dalam sebuah [issue GitHub](https://github.com/waynetd777/two-edged-sword/issues/new): sebutkan bahasanya, di mana teks itu muncul, apa bunyinya, dan apa seharusnya. Daftar atau tangkapan layar sudah cukup.
-- Jika Anda mengenal GitHub, Anda dapat mengirim perubahannya sebagai pull request.
+- Periksa dan ubah terjemahannya di [halaman terjemahan](https://translate.two-edged-sword.workers.dev), di peramban web Anda. Halaman itu menampilkan aplikasi dalam bahasa Inggris dan bahasa Anda berdampingan, dan memberi tahu apa yang harus dilakukan.
+- Nama Anda dicantumkan dalam catatan rilis saat versi baru terbit dengan perubahan Anda.
 - Setelah seseorang membaca satu bahasa sampai selesai, tanda "belum diperiksa" dihapus, beserta namanya jika ia berkenan.
 
 ## Pengaturan
