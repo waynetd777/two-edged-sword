@@ -16,6 +16,14 @@
   --todo: light-dark(#c2410c, #ff9a5c);
   --done: light-dark(#1a7f37, #56d274);
 }
+/* The theme chosen (theme.ts). Said here, not only by the script: the build rewrites light-dark() for older
+   browsers, and what it writes goes by the stylesheet's own color-scheme. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
 * {
   box-sizing: border-box;
 }
