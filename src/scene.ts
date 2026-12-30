@@ -25,6 +25,8 @@ import { isMac } from "./keys";
 
 interface Scene {
   name: string;
+  /** How long to wait between its steps, as a part of the usual (the translation page, translate/, hurries). */
+  pace?: number;
   settings?: Partial<Settings>;
   screen?: Screen;
   loc?: Loc;
@@ -106,8 +108,21 @@ export function runScene(app: ReturnType<typeof useApp>, still: (s: Partial<Play
       if (sc.variances) setSceneVariances(sc.variances);
       if (sc.chapterSongs) setSceneChapterSongs(sc.chapterSongs);
       setSceneDevices(sc.syncDevices ?? []);
+      // The steps are timed for the app reading a full library, as nothing says when a screen has settled.
+      // A page whose data is all to hand hurries them (`pace`), and hears when the last is done.
+      let steps = 0;
+      const later = (f: () => void, ms: number) => {
+        steps++;
+        window.setTimeout(
+          () => {
+            f();
+            if (!--steps) window.dispatchEvent(new Event("scene-done"));
+          },
+          ms * (sc.pace ?? 1),
+        );
+      };
       // Give the stored settings and place a moment to load, so the scene is applied on top of them.
-      window.setTimeout(() => {
+      later(() => {
         if (sc.prayer) {
           const l = sc.prayer;
           app.setPrayer(() => l);
@@ -155,7 +170,8 @@ export function runScene(app: ReturnType<typeof useApp>, still: (s: Partial<Play
           el.dispatchEvent(new Event("input", { bubbles: true }));
         };
         // A real click, with coordinates, at the middle of the text: what caretRangeFromPoint needs.
-        const clickText = (t: string) => {
+        // False while it isn't there yet, or is under the splash or out of sight; `last` clicks regardless.
+        const clickText = (t: string, last: boolean) => {
           const w = document.createTreeWalker(document.querySelector(".main") ?? document.body, NodeFilter.SHOW_TEXT);
           for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) {
             const i = n.data.indexOf(t);
@@ -166,9 +182,12 @@ export function runScene(app: ReturnType<typeof useApp>, still: (s: Partial<Play
             const b = r.getBoundingClientRect(),
               x = b.left + b.width / 2,
               y = b.top + b.height / 2;
-            document.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: x, clientY: y }));
-            return;
+            const el = document.elementFromPoint(x, y);
+            if (!last && !el?.contains(n)) return false;
+            el?.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: x, clientY: y }));
+            return true;
           }
+          return false;
         };
         // After a journal entry opens (which replaces its editor), and retried until it's there.
         // Several selectors are clicked in turn, each once it's there.
@@ -183,33 +202,34 @@ export function runScene(app: ReturnType<typeof useApp>, still: (s: Partial<Play
             const el = document.querySelector(q) as HTMLElement | null;
             if (el) {
               el.click();
-              window.setTimeout(() => click(rest), 400);
-            } else if (Date.now() - at < 3000) window.setTimeout(go, 200);
+              later(() => click(rest), 400);
+            } else if (Date.now() - at < 3000) later(go, 200);
           };
           go();
         };
         // Once the assistant check is back too (up to 15s), so the model menu has its models.
-        const start = () => {
-          if (sc.clickText) {
-            clickText(sc.clickText);
-            window.setTimeout(click, 700);
-          } else click();
+        const start = (at = Date.now()) => {
+          if (!sc.clickText) click();
+          else {
+            const last = Date.now() - at > 3000;
+            if (clickText(sc.clickText, last) || last) later(click, 700);
+            else later(() => start(at), 200);
+          }
         };
-        const checked = (at = Date.now()) =>
-          assistantChecked() || Date.now() - at > 15000 ? start() : window.setTimeout(() => checked(at), 200);
-        if (sc.click || sc.type || sc.clickText) window.setTimeout(() => checked(), sc.journal && sc.entries ? 4300 : 2800);
+        const checked = (at = Date.now()) => (assistantChecked() || Date.now() - at > 15000 ? start() : later(() => checked(at), 200));
+        if (sc.click || sc.type || sc.clickText) later(() => checked(), sc.journal && sc.entries ? 4300 : 2800);
         if (sc.selectPara) {
           const n = sc.selectPara;
-          window.setTimeout(() => (document.querySelector(`[data-seg="${n}"]`) as HTMLElement | null)?.click(), 2000);
+          later(() => (document.querySelector(`[data-seg="${n}"]`) as HTMLElement | null)?.click(), 2000);
         }
         if (sc.session) {
           const x = sc.session;
-          window.setTimeout(() => app.setSession({ ...x, started: Date.now() }), 1200);
+          later(() => app.setSession({ ...x, started: Date.now() }), 1200);
         }
         // Scene entries arrive with the journal's next check for changes (every 3 seconds).
         if (sc.journal) {
           const id = sc.journal;
-          window.setTimeout(() => app.startEntry({ openId: id }), sc.entries ? 3800 : 1200);
+          later(() => app.startEntry({ openId: id }), sc.entries ? 3800 : 1200);
         }
         if (sc.word) app.studyWord(sc.word);
         if (sc.search) app.searchText(sc.search);
@@ -219,22 +239,21 @@ export function runScene(app: ReturnType<typeof useApp>, still: (s: Partial<Play
           if (sc.song.vision) setSceneVision(sc.song.vision, sc.song.visionAt, false, sc.song.visionDur, !!sc.stepped);
           app.openLyrics();
         }
-        if (sc.focus)
-          window.setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: ".", metaKey: isMac, ctrlKey: !isMac })), 1500);
+        if (sc.focus) later(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: ".", metaKey: isMac, ctrlKey: !isMac })), 1500);
         if (sc.update) {
           const u = sc.update;
-          window.setTimeout(() => setSceneUpdate(u), 1500);
+          later(() => setSceneUpdate(u), 1500);
         }
         if (sc.pending) {
           const x = sc.pending;
-          window.setTimeout(() => app.setPending(x), 1500);
+          later(() => app.setPending(x), 1500);
         }
         if (sc.scrollTo) {
           const q = sc.scrollTo;
-          window.setTimeout(() => document.querySelector(q)?.scrollIntoView({ block: "center" }), 1500);
+          later(() => document.querySelector(q)?.scrollIntoView({ block: "center" }), 1500);
         }
         if (sc.scrollTop)
-          window.setTimeout(
+          later(
             () =>
               document.querySelectorAll(".study .scroll").forEach((el) => {
                 el.scrollTop = 0;

@@ -8,6 +8,7 @@
 import * as i18n from "../../src/i18n";
 import { DICTS } from "../../src/lang/index.ts";
 import { loadDraft } from "./drafts";
+import { showTheme, theme } from "./theme";
 import type { Deed, FromFrame, Path, Side, ToFrame } from "./messages";
 import { installNative } from "./native";
 import { type Scene, SCREENS } from "./screens";
@@ -67,6 +68,10 @@ function noteAll(root: Node) {
   }
 }
 
+// The menu-bar window has no scene to wait for.
+const isTray = q.get("view") === "tray";
+window.addEventListener("scene-done", () => tell({ type: "ready", side }));
+
 let seenTimer: number | undefined;
 new MutationObserver((ms) => {
   for (const m of ms) {
@@ -115,6 +120,9 @@ function tellSeen() {
   // The language was changed in the app's own Settings: the frame is for one language, so it starts again.
   if (i18n.getLang() !== lang) return location.reload();
   tell({ type: "seen", side, keys: keysOf(places(app())) });
+  // The menu-bar window goes by the computer's own until it's told.
+  if (isTray) showTheme(theme());
+  if (isTray) tell({ type: "ready", side });
 }
 
 // --- A changed translation -------------------------------------------------------------------
@@ -362,7 +370,8 @@ function redo(d: Deed) {
 window.addEventListener("message", (e: MessageEvent<ToFrame>) => {
   if (e.origin !== location.origin || e.source !== window.parent) return;
   const m = e.data;
-  if (m.type === "mode") {
+  if (m.type === "theme") showTheme(m.theme);
+  else if (m.type === "mode") {
     shield.style.display = m.pick ? "" : "none";
     if (!m.pick) hover = null;
   } else if (m.type === "select") {
@@ -386,7 +395,9 @@ function inLanguage(sc: Scene): Scene {
   const label = (q: string) => q.replace(/="([^"]+)"/g, (_, v: string) => `="${CSS.escape(i18n.tIn(lang, v))}"`);
   return {
     ...sc,
-    settings: { ...sc.settings, language: lang },
+    // Everything the app asks for here answers at once.
+    pace: 0.12,
+    settings: { ...sc.settings, language: lang, theme: theme() },
     click: typeof sc.click === "string" ? label(sc.click) : sc.click?.map(label),
     clickText: sc.clickText && i18n.tIn(lang, sc.clickText),
     type: sc.type && [label(sc.type[0]), sc.type[1]],
@@ -394,6 +405,7 @@ function inLanguage(sc: Scene): Scene {
 }
 
 async function start() {
+  showTheme(theme());
   // The app's words for the Mac, whichever computer the translator has.
   Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" });
   if (side === "to") Object.assign(DICTS[lang]!, loadDraft(lang).edits);

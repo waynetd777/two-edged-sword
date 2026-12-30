@@ -14,6 +14,7 @@ import { loadDraft } from "./drafts";
 import { type GuideId, type Piece, SYSTEMS } from "./guide";
 import { loadGuide } from "./guideFiles";
 import type { FromFrame, Side, ToFrame } from "./messages";
+import { showTheme, theme } from "./theme";
 import "./guide.css";
 
 const q = new URLSearchParams(location.search);
@@ -33,6 +34,7 @@ function markdown(p: Piece, words: string, next: Piece | undefined, header: bool
 }
 
 async function start() {
+  showTheme(theme());
   const guide = await loadGuide(q.get("screen")!.replace("guide:", "") as GuideId, lang);
   const at = new Map(guide.names.map((n, i) => [n, i]));
   const words = guide.to.map((p) => p.text);
@@ -85,6 +87,7 @@ async function start() {
     if (chosen !== null) el(chosen)?.classList.add("chosen");
   };
   draw();
+  tell({ type: "ready", side });
   tell({ type: "seen", side, keys: guide.names.filter((_, i) => guide.en[i].text) });
 
   document.addEventListener("click", (e) => {
@@ -109,7 +112,8 @@ async function start() {
   window.addEventListener("message", (e: MessageEvent<ToFrame>) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const m = e.data;
-    if (m.type === "select") {
+    if (m.type === "theme") showTheme(m.theme);
+    else if (m.type === "select") {
       chosen = m.key === null ? null : (at.get(m.key) ?? null);
       mark();
       const x = chosen === null ? null : el(chosen);

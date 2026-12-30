@@ -1,14 +1,20 @@
-/* The translation page's own look, around the two pictures of the app. */
+/* The translation page's own look, around the two windows of the app. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#eceff3, #0a0e13);
-  --card: light-dark(#ffffff, #151b23);
-  --fg: light-dark(#1f2328, #e6edf3);
-  --dim: light-dark(#59636e, #9198a1);
-  --line: light-dark(#d1d9e0, #30363d);
-  --accent: light-dark(#0b1f3a, #d8b160);
-  --on-accent: light-dark(#ffffff, #14100a);
-  --warn: light-dark(#9a3412, #ffb38a);
+  /* Slate, or warm grey in light: the app is near black or white, so its windows stand out. Gold is the
+     tool's own; the app's is blue. */
+  --bg: light-dark(#ddd8cd, #2b384c);
+  --card: light-dark(#f6f2e9, #364559);
+  --field: light-dark(#ffffff, #202b3b);
+  --fg: light-dark(#26231d, #eef3f9);
+  --dim: light-dark(#625c50, #b7c3d3);
+  --line: light-dark(#bdb5a4, #52647c);
+  --accent: light-dark(#80590c, #e0b75f);
+  --on-accent: light-dark(#ffffff, #1a1408);
+  --warn: light-dark(#9a3412, #ffbe9a);
+  --mark: light-dark(#1f6feb, #7db4ff);
+  --todo: light-dark(#c2410c, #ff9a5c);
+  --done: light-dark(#1a7f37, #56d274);
 }
 * {
   box-sizing: border-box;
@@ -42,6 +48,10 @@ header {
   align-items: center;
   gap: 8px 16px;
 }
+header select {
+  width: 215px;
+  text-overflow: ellipsis;
+}
 h1 {
   font-size: 15px;
 }
@@ -67,7 +77,7 @@ input,
 textarea {
   font: inherit;
   color: inherit;
-  background: var(--card);
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 5px 11px;
@@ -80,7 +90,7 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid #2f81f7;
+  outline: 2px solid var(--mark);
   outline-offset: 1px;
 }
 .primary,
@@ -103,22 +113,33 @@ main {
   min-height: 0;
   display: grid;
   grid-template: minmax(0, 1fr) / 1fr 1fr;
-  gap: 14px;
+  gap: 20px;
+  padding: 2px 4px 6px;
 }
 .pane {
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px light-dark(#a39b89, #131b27),
+    0 8px 24px light-dark(rgb(60 50 30 / 0.28), rgb(0 0 0 / 0.45));
+}
+/* A window's title strip. */
+.pane h2 {
+  padding: 5px 12px;
+  text-align: center;
+  color: var(--fg);
+  background: light-dark(#cbc4b5, #44566e);
 }
 .screen {
   flex: 1;
   min-height: 0;
   position: relative;
   overflow: hidden;
-  border-radius: 9px;
-  box-shadow: 0 0 0 1px var(--line);
+  background: light-dark(#ffffff, #0a0e13);
 }
 iframe {
   position: absolute;
@@ -175,7 +196,7 @@ nav li button {
 }
 nav li button:hover,
 nav [aria-current="true"] {
-  background: color-mix(in srgb, #2f81f7 16%, transparent);
+  background: color-mix(in srgb, var(--mark) 16%, transparent);
 }
 nav i {
   flex: none;
@@ -185,15 +206,15 @@ nav i {
   border: 1.5px solid var(--dim);
 }
 nav i.same {
-  border-color: #e8590c;
+  border-color: var(--todo);
 }
 nav i.changed {
-  background: #2f81f7;
-  border-color: #2f81f7;
+  background: var(--mark);
+  border-color: var(--mark);
 }
 nav i.ok {
-  background: #2da44e;
-  border-color: #2da44e;
+  background: var(--done);
+  border-color: var(--done);
 }
 .edit {
   display: flex;
@@ -207,7 +228,7 @@ nav i.ok {
 .source code {
   padding: 1px 5px;
   border-radius: 5px;
-  background: color-mix(in srgb, #2f81f7 18%, transparent);
+  background: color-mix(in srgb, var(--mark) 18%, transparent);
 }
 textarea {
   width: 100%;
@@ -248,4 +269,17 @@ textarea {
 }
 [hidden] {
   display: none !important;
+}
+.opening {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+.icon {
+  display: grid;
+  place-items: center;
+  padding: 6px 8px;
 }

@@ -7,7 +7,7 @@
 //
 // ?lang=af&screen=settings&key=Language opens the page there.
 
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Dict, type Entry, isRtl, type Lang, LANGS, type PluralForms } from "../../src/i18n";
 import { DICTS } from "../../src/lang/index.ts";
@@ -22,6 +22,7 @@ import type { FromFrame, Side, ToFrame } from "./messages";
 import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
 import { type Guide, loadGuide } from "./guideFiles";
 import { GROUPS, SCREENS } from "./screens";
+import { keepTheme, showTheme, theme as firstTheme } from "./theme";
 import "./editor.css";
 
 const url = new URLSearchParams(location.search);
@@ -74,21 +75,26 @@ function Frame({
   screen,
   frame,
   onLoad,
+  opening,
 }: {
   side: Side;
   lang: Lang;
   screen: string;
   frame: React.RefObject<HTMLIFrameElement | null>;
   onLoad: () => void;
+  /** Still on its way to the screen asked for. */
+  opening: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: WIDTH, h: 700 });
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const { width: w, height: h } = box.current!.getBoundingClientRect();
+    setSize({ w, h });
     const o = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
     o.observe(box.current!);
     return () => o.disconnect();
   }, []);
-  const { width = WIDTH } = PAGES.find((s) => s.id === screen)!;
+  const { width = WIDTH, name } = PAGES.find((s) => s.id === screen)!;
   const scale = size.w / width;
   return (
     <section className="pane">
@@ -101,6 +107,11 @@ function Frame({
           onLoad={onLoad}
           style={{ width, height: size.h / scale, transform: `scale(${scale})` }}
         />
+        {opening && (
+          <p className="opening" role="status">
+            Opening “{name}”…
+          </p>
+        )}
       </div>
     </section>
   );
@@ -157,6 +168,8 @@ function Editor() {
   const [note, setNote] = useState("");
   const enFrame = useRef<HTMLIFrameElement>(null);
   const toFrame = useRef<HTMLIFrameElement>(null);
+  const [theme, setTheme] = useState(firstTheme);
+  const other = theme === "dark" ? "light" : "dark";
   const inHelp = screen.startsWith("guide:");
   /** The language's help guides, once loaded. */
   const [guides, setGuides] = useState<{ lang: Lang; all: Guide[] } | null>(null);
@@ -222,13 +235,23 @@ function Editor() {
     [both],
   );
 
+  /** What each frame last finished opening, and what they should be showing. */
+  const [ready, setReady] = useState({ en: "", to: "" });
+  const at = `${lang} ${screen}`;
+  // Shown as it is after a while, should a screen never say it's ready.
+  useEffect(() => {
+    const t = window.setTimeout(() => setReady({ en: at, to: at }), 8000);
+    return () => window.clearTimeout(t);
+  }, [at]);
+
   useEffect(() => {
     const hear = (e: MessageEvent<FromFrame>) => {
       if (e.origin !== location.origin) return;
       const from = e.source === enFrame.current?.contentWindow ? "en" : e.source === toFrame.current?.contentWindow ? "to" : null;
       if (!from) return;
       const m = e.data;
-      if (m.type === "seen") {
+      if (m.type === "ready") setReady((r) => ({ ...r, [from]: at }));
+      else if (m.type === "seen") {
         if (from === "to") setSeen(m.keys.filter((k) => en[k] !== undefined || guideOf(k)));
       } else if (m.type === "pick") {
         const ks = m.keys.filter((k) => en[k] !== undefined || guideOf(k));
@@ -242,9 +265,13 @@ function Editor() {
     };
     window.addEventListener("message", hear);
     return () => window.removeEventListener("message", hear);
-  }, [choose, send]);
+  }, [choose, send, at]);
 
   useEffect(() => both({ type: "mode", pick }), [both, pick]);
+  useEffect(() => {
+    showTheme(theme);
+    both({ type: "theme", theme });
+  }, [theme, both]);
   const loaded = (side: Side) => () => {
     send(side, { type: "mode", pick });
     send(side, { type: "select", key, scroll: true });
@@ -427,14 +454,43 @@ function Editor() {
         <button onClick={download} disabled={!Object.keys(draft.edits).length && !Object.keys(draft.ok).length}>
           Download my work
         </button>
+        <button
+          className="icon"
+          aria-label={`Change to ${other}`}
+          title={`Change to ${other}, here and in the app`}
+          onClick={() => {
+            keepTheme(other);
+            setTheme(other);
+          }}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {other === "light" ? (
+              <>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </>
+            ) : (
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+            )}
+          </svg>
+        </button>
       </header>
       {!kept && <p className="warn">This browser isn’t keeping your work. Download it before you close the page.</p>}
 
       {guideMissing && <p className="warn">This guide isn’t translated yet, so both sides are in English and it can’t be changed here.</p>}
 
       <main>
-        <Frame side="en" lang="en" screen={screen} frame={enFrame} onLoad={loaded("en")} />
-        <Frame side="to" lang={lang} screen={screen} frame={toFrame} onLoad={loaded("to")} />
+        <Frame side="en" lang="en" screen={screen} frame={enFrame} onLoad={loaded("en")} opening={ready.en.split(" ")[1] !== screen} />
+        <Frame side="to" lang={lang} screen={screen} frame={toFrame} onLoad={loaded("to")} opening={ready.to !== at} />
       </main>
 
       <footer>

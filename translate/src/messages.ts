@@ -3,6 +3,7 @@
 
 // What the page and its two frames say to each other.
 
+import type { Theme } from "./theme";
 import type { Entry } from "../../src/i18n";
 
 export type Side = "en" | "to";
@@ -19,11 +20,14 @@ export type Deed =
   | { kind: "top"; piece: number; part: number };
 
 export type FromFrame =
+  /** The screen is as it should be, its popup open. */
+  | { type: "ready"; side: Side }
   | { type: "seen"; side: Side; keys: string[] } /** No keys: words that aren't the app's own were clicked. */
   | { type: "pick"; side: Side; keys: string[] }
   | { type: "deed"; side: Side; deed: Deed };
 
 export type ToFrame =
+  | { type: "theme"; theme: Theme }
   | { type: "mode"; pick: boolean }
   | { type: "select"; key: string | null; scroll: boolean }
   | { type: "entry"; key: string; entry: Entry }
