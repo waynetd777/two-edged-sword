@@ -16,6 +16,12 @@ export const setReadOnly = (on: boolean) => {
 };
 /** True in screenshot mode. */
 export const isReadOnly = () => readOnly;
+/** No tooltips in a screenshot, unless its scene asks for them. */
+let sceneTips = false;
+export const setSceneTips = (on: boolean) => {
+  sceneTips = on;
+};
+export const tipsOff = () => readOnly && !sceneTips;
 /** Screenshot mode: journal entries shown instead of the user's (their own stay private). */
 let sceneJournal: JournalEntry[] | null = null;
 export const setSceneJournal = (es: JournalEntry[]) => {

@@ -3,7 +3,7 @@
 
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { APOCRYPHA, apocryphaName, BookSizes, BOOKS, book, isApocrypha, SECTIONS } from "./bible";
-import { api, isReadOnly } from "./api";
+import { api, tipsOff } from "./api";
 import { bibleSizes } from "./sizes";
 import { Icon } from "./icons";
 import { t } from "./i18n";
@@ -41,7 +41,7 @@ export function Tooltips() {
       if (!text) return;
       el = t;
       timer = window.setTimeout(() => {
-        if (el !== t || !t.isConnected || isReadOnly()) return; // none in screenshots
+        if (el !== t || !t.isConnected || tipsOff()) return;
         const r = t.getBoundingClientRect();
         const x = Math.max(150, Math.min(r.left + r.width / 2, window.innerWidth - 150));
         if (t.closest(".sidebar")) setTip({ text, side: "right", x: r.right + 8, y: r.top + r.height / 2 });

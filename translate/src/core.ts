@@ -32,7 +32,7 @@ const tagger: i18n.Tagger = (text, call) => {
   return wrap(id, text);
 };
 
-const ATTRS = ["title", "aria-label", "placeholder", "alt", "aria-description", "label", "data-placeholder"];
+const ATTRS = ["title", "data-tip", "aria-label", "placeholder", "alt", "aria-description", "label", "data-placeholder"];
 /** The text as the app wrote it, marks and all, of each text node and attribute that has any. */
 const texts = new WeakMap<Text, string>();
 const attrs = new WeakMap<Element, Map<string, string>>();
@@ -49,7 +49,10 @@ function noteText(n: Text) {
 function noteAttr(el: Element, a: string) {
   const v = el.getAttribute(a);
   const m = attrs.get(el);
-  if (v !== null && hasTags(v)) {
+  // The app moves a title to data-tip to show it (Tooltips in ui.tsx): its marks go along.
+  const title = m?.get("title");
+  if (a === "data-tip" && title !== undefined && v === strip(title)) m!.set(a, title);
+  else if (v !== null && hasTags(v)) {
     if (m) m.set(a, v);
     else attrs.set(el, new Map([[a, v]]));
     el.setAttribute(a, strip(v));

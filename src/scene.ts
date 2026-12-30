@@ -6,7 +6,7 @@
 // chats and place are untouched. Outside screenshot mode none of this runs.
 
 import type { PrayerList } from "./prayer";
-import { api, JournalEntry, setReadOnly, setSceneJournal } from "./api";
+import { api, JournalEntry, setReadOnly, setSceneJournal, setSceneTips } from "./api";
 import { setSceneChat } from "./Ask";
 import { assistantChecked } from "./assistant";
 import { openHelp } from "./Help";
@@ -27,6 +27,8 @@ interface Scene {
   name: string;
   /** How long to wait between its steps, as a part of the usual (the translation page, translate/, hurries). */
   pace?: number;
+  /** Tooltips show on hovering, as in the app itself: the translation page is used, not just looked at. */
+  tips?: boolean;
   settings?: Partial<Settings>;
   screen?: Screen;
   loc?: Loc;
@@ -98,6 +100,7 @@ export function runScene(app: ReturnType<typeof useApp>, still: (s: Partial<Play
       if (!json) return;
       const sc: Scene = JSON.parse(json);
       setReadOnly(true);
+      setSceneTips(!!sc.tips);
       installSceneClock();
       if (sc.entries) {
         setSceneJournal(sc.entries);

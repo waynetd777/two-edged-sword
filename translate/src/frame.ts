@@ -26,6 +26,7 @@ const translated = (sc: Scene): Scene => ({
   ...sc,
   // Everything the app asks for here answers at once.
   pace: 0.12,
+  tips: true,
   settings: { ...sc.settings, language: lang, theme: theme() },
   click: typeof sc.click === "string" ? inLanguage(sc.click) : sc.click?.map(inLanguage),
   clickText: sc.clickText && i18n.tIn(lang, sc.clickText),
