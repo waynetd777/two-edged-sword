@@ -9,7 +9,7 @@
 
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { type Entry, isRtl, type Lang, LANGS, type PluralForms } from "../../src/i18n";
+import { type Dict, type Entry, isRtl, type Lang, LANGS, type PluralForms } from "../../src/i18n";
 import { DICTS } from "../../src/lang/index.ts";
 import en from "../../src/lang/en.ts";
 import phoneApp from "../../src/lang/en/phoneApp.ts";
@@ -19,6 +19,8 @@ import phoneStudy from "../../src/lang/en/phoneStudy.ts";
 import { examples, faithProblems, type FaithWord, faithWords, type Form, formsOf, problems } from "./check";
 import { type Draft, loadDraft, saveDraft, type Status, status } from "./drafts";
 import type { FromFrame, Side, ToFrame } from "./messages";
+import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
+import { type Guide, loadGuide } from "./guideFiles";
 import { GROUPS, SCREENS } from "./screens";
 import "./editor.css";
 
@@ -28,6 +30,25 @@ const inEnglish = new Intl.DisplayNames(["en"], { type: "language" });
 // The phone app's own strings aren't in the desktop app, so nobody could see them here.
 const PHONE = { ...phoneApp, ...phoneQuiet, ...phoneRead, ...phoneStudy };
 const KEYS = Object.keys(en).filter((k) => !(k in PHONE));
+/** The help guides, in the Screen menu after the app's own screens. */
+const HELP: Record<GuideId, string> = {
+  features: "Features",
+  "getting-started": "Getting started",
+  reading: "Reading",
+  study: "Study",
+  manuscripts: "Manuscripts",
+  journal: "Journal",
+  "quiet-time": "Quiet time",
+  prayer: "Prayer",
+  ask: "Ask",
+  library: "Library",
+  phone: "The phone app’s guide",
+};
+const PAGES: { id: string; name: string; width?: number }[] = [
+  ...SCREENS,
+  ...GUIDES.map((g) => ({ id: `guide:${g}`, name: HELP[g], width: 820 })),
+];
+const SYSTEM: Record<string, string> = { mac: "a Mac", windows: "Windows", ios: "an iPhone or iPad", android: "Android" };
 /** The app's window, before it's scaled to fit. */
 const WIDTH = 1100;
 
@@ -37,6 +58,13 @@ const STATUS: Record<Status, string> = {
   changed: "Changed by you",
   ok: "Checked by you",
 };
+
+/** A piece of a guide without its Markdown, for the list. */
+const plain = (s: string) =>
+  s
+    .replace(/<!-- .*? -->/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|`/g, "");
 
 const text = (e: Entry | undefined) => (typeof e === "string" ? e : (e?.other ?? ""));
 
@@ -60,7 +88,7 @@ function Frame({
     o.observe(box.current!);
     return () => o.disconnect();
   }, []);
-  const { width = WIDTH } = SCREENS.find((s) => s.id === screen)!;
+  const { width = WIDTH } = PAGES.find((s) => s.id === screen)!;
   const scale = size.w / width;
   return (
     <section className="pane">
@@ -68,8 +96,8 @@ function Frame({
       <div className="screen" ref={box}>
         <iframe
           ref={frame}
-          title={side === "en" ? "The app in English" : `The app in ${inEnglish.of(lang)}`}
-          src={`app.html?lang=${lang}&screen=${screen}${screen.startsWith("tray") ? "&view=tray" : ""}`}
+          title={`The ${screen.startsWith("guide:") ? "help" : "app"} in ${side === "en" ? "English" : inEnglish.of(lang)}`}
+          src={`${screen.startsWith("guide:") ? "guide" : "app"}.html?lang=${lang}&screen=${screen}${screen.startsWith("tray") ? "&view=tray" : ""}`}
           onLoad={onLoad}
           style={{ width, height: size.h / scale, transform: `scale(${scale})` }}
         />
@@ -79,8 +107,7 @@ function Frame({
 }
 
 /** The boxes for one string: one, or one for each plural form the language has. */
-function Fields({ lang, k, value, onChange }: { lang: Lang; k: string; value: Entry; onChange: (e: Entry) => void }) {
-  const src = en[k];
+function Fields({ lang, src, value, onChange }: { lang: Lang; src: Entry; value: Entry; onChange: (e: Entry) => void }) {
   const dir = isRtl(lang) ? "rtl" : "ltr";
   if (typeof src === "string")
     return (
@@ -113,10 +140,12 @@ function Editor() {
     const want = url.get("lang") ?? localStorage.getItem("tes-translate-lang");
     return TARGETS.find((l) => l.id === want)?.id ?? TARGETS[0].id;
   });
-  const [screen, setScreen] = useState(() => SCREENS.find((s) => s.id === url.get("screen"))?.id ?? SCREENS[0].id);
+  const [screen, setScreen] = useState(() => PAGES.find((s) => s.id === url.get("screen"))?.id ?? SCREENS[0].id);
   const [draft, setDraft] = useState<Draft>(() => loadDraft(lang));
   const [pick, setPick] = useState(true);
-  const [key, setKey] = useState<string | null>(() => (url.get("key") && en[url.get("key")!] !== undefined ? url.get("key") : null));
+  const [key, setKey] = useState<string | null>(() =>
+    url.get("key") && (en[url.get("key")!] !== undefined || guideOf(url.get("key")!)) ? url.get("key") : null,
+  );
   /** The strings where the last click landed: its text, then the tooltips of what it's in. */
   const [here, setHere] = useState<string[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
@@ -128,7 +157,39 @@ function Editor() {
   const [note, setNote] = useState("");
   const enFrame = useRef<HTMLIFrameElement>(null);
   const toFrame = useRef<HTMLIFrameElement>(null);
-  const dict = DICTS[lang]!;
+  const inHelp = screen.startsWith("guide:");
+  /** The language's help guides, once loaded. */
+  const [guides, setGuides] = useState<{ lang: Lang; all: Guide[] } | null>(null);
+  useEffect(() => {
+    let on = true;
+    void Promise.all(GUIDES.map((g) => loadGuide(g, lang))).then((all) => on && setGuides({ lang, all }));
+    return () => {
+      on = false;
+    };
+  }, [lang]);
+  // The app's strings and the guides' pieces together, by name (guide.ts names): the English, and the translation as it is now.
+  const { from, dict, kinds, pieceKeys } = useMemo(() => {
+    const from: Dict = { ...en };
+    const dict: Dict = { ...DICTS[lang] };
+    const kinds = new Map<string, Piece>();
+    const pieceKeys: string[] = [];
+    for (const g of guides?.lang === lang ? guides.all : [])
+      g.names.forEach((n, i) => {
+        if (!g.en[i].text) return;
+        from[n] = g.en[i].text;
+        if (g.has) dict[n] = g.to[i].text;
+        kinds.set(n, g.en[i]);
+        pieceKeys.push(n);
+      });
+    return { from, dict, kinds, pieceKeys };
+  }, [guides, lang]);
+  const guideMissing = inHelp && guides?.lang === lang && !guides.all.find((g) => `guide:${g.id}` === screen)!.has;
+  /** What's wrong with a translation: a string of the app's, or a piece of a guide. */
+  const faults = useCallback(
+    (k: string, e: Entry) =>
+      kinds.has(k) ? guideProblems(kinds.get(k)!.kind, text(from[k]), text(e)) : from[k] === undefined ? [] : problems(from[k], e),
+    [kinds, from],
+  );
 
   const send = useCallback(
     (side: Side, m: ToFrame) => (side === "en" ? enFrame : toFrame).current?.contentWindow?.postMessage(m, location.origin),
@@ -168,11 +229,15 @@ function Editor() {
       if (!from) return;
       const m = e.data;
       if (m.type === "seen") {
-        if (from === "to") setSeen(m.keys.filter((k) => en[k] !== undefined));
+        if (from === "to") setSeen(m.keys.filter((k) => en[k] !== undefined || guideOf(k)));
       } else if (m.type === "pick") {
-        const ks = m.keys.filter((k) => en[k] !== undefined);
+        const ks = m.keys.filter((k) => en[k] !== undefined || guideOf(k));
         setHere(ks);
         if (ks.length) choose(ks[0], false);
+        else {
+          choose(null, false);
+          setNote("Those words can’t be translated here: they come from a Bible, book, note or list, not from the app itself.");
+        }
       } else send(from === "en" ? "to" : "en", { type: "deed", deed: m.deed });
     };
     window.addEventListener("message", hear);
@@ -196,10 +261,18 @@ function Editor() {
     setDraft(d);
     setKept(saveDraft(lang, d));
   };
-  const value = key === null ? "" : (draft.edits[key] ?? dict[key] ?? en[key]);
-  const wrong = useMemo(() => (key === null ? [] : problems(en[key], value)), [key, value]);
+  const value = key === null ? "" : (draft.edits[key] ?? dict[key] ?? from[key] ?? "");
+  const wrong = useMemo(() => (key === null ? [] : faults(key, value)), [key, value, faults]);
   // Advice, not a mistake: someone who speaks the language may know better.
-  const advice = useMemo(() => (key === null ? [] : faithProblems(words, key, value)), [key, value, words]);
+  const advice = useMemo(() => {
+    if (key === null) return [];
+    const own = kinds.has(key)
+      ? guideAdvice(text(from[key]), text(value), (label) =>
+          typeof en[label] === "string" ? text(draft.edits[label] ?? dict[label]) : undefined,
+        )
+      : [];
+    return [...own, ...faithProblems(words, key, value)];
+  }, [key, value, words, kinds, from, dict, draft]);
 
   const change = (k: string, e: Entry) => {
     const edits = { ...draft.edits, [k]: e };
@@ -211,12 +284,12 @@ function Editor() {
     const { [k]: _, ...edits } = draft.edits;
     const { [k]: __, ...ok } = draft.ok;
     keep({ edits, ok });
-    send("to", { type: "entry", key: k, entry: dict[k] ?? en[k] });
+    send("to", { type: "entry", key: k, entry: dict[k] ?? from[k] });
   };
 
   const left = (d: Draft, k: string) => {
-    const s = status(k, d, dict, en);
-    return s === "todo" || s === "same" || (s === "changed" && problems(en[k], d.edits[k]).length > 0);
+    const s = status(k, d, dict, from);
+    return s === "todo" || s === "same" || (s === "changed" && faults(k, d.edits[k]).length > 0);
   };
   const show = (id: string) => {
     setScreen(id);
@@ -224,15 +297,21 @@ function Editor() {
     setHere([]);
     choose(null, false);
   };
-  const after = SCREENS[(SCREENS.findIndex((x) => x.id === screen) + 1) % SCREENS.length];
+  const after = PAGES[(PAGES.findIndex((x) => x.id === screen) + 1) % PAGES.length];
+  /** Chooses a string from the list, opening the guide it's in when that's another. */
+  const go = (k: string) => {
+    const g = guideOf(k);
+    if (g && screen !== `guide:${g}`) show(`guide:${g}`);
+    choose(k, true);
+  };
   /** The next string on this screen nobody has looked at, after this one and then from the top. */
   const next = (d = draft) => {
     const at = key === null ? -1 : listed.indexOf(key);
     const k = [...listed.slice(at + 1), ...listed.slice(0, at + 1)].find((x) => x !== key && left(d, x));
     if (k !== undefined) {
       setHere([]);
-      choose(k, true);
-    } else setNote(all ? "Everything in this list is done." : "Everything on this screen is done.");
+      go(k);
+    } else setNote(all ? "Everything in this list is done." : `Everything ${inHelp ? "in this guide" : "on this screen"} is done.`);
   };
   const right = () => {
     if (key === null || wrong.length) return;
@@ -241,12 +320,14 @@ function Editor() {
     next(d);
   };
 
-  const done = KEYS.filter((k) => !left(draft, k)).length;
+  // The help is counted by itself, as its pieces are far longer than the app's strings.
+  const keys = inHelp ? pieceKeys : KEYS;
+  const done = keys.filter((k) => !left(draft, k)).length;
   const listed = useMemo(() => {
     if (!all) return seen;
     const f = filter.trim().toLowerCase();
-    return f ? KEYS.filter((k) => `${text(en[k])} ${text(draft.edits[k] ?? dict[k])}`.toLowerCase().includes(f)) : KEYS;
-  }, [all, filter, seen, draft, dict]);
+    return f ? keys.filter((k) => `${text(from[k])} ${text(draft.edits[k] ?? dict[k])}`.toLowerCase().includes(f)) : keys;
+  }, [all, filter, seen, draft, dict, from, keys]);
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
@@ -255,17 +336,22 @@ function Editor() {
 
   const download = () => {
     // Only what differs from the app's own, and nothing with a mistake the checks can see.
-    const changed = Object.entries(draft.edits).filter(([k, e]) => en[k] !== undefined && JSON.stringify(e) !== JSON.stringify(dict[k]));
-    const bad = changed.filter(([k, e]) => problems(en[k], e).length);
+    const changed = Object.entries(draft.edits).filter(([k, e]) => from[k] !== undefined && JSON.stringify(e) !== JSON.stringify(dict[k]));
+    const bad = changed.filter(([k, e]) => faults(k, e).length);
     if (bad.length) {
-      choose(bad[0][0], true);
+      go(bad[0][0]);
       setNote(`${bad.length === 1 ? "This translation needs" : `${bad.length} translations need`} fixing before the file can be made.`);
       return;
     }
     const file = {
       language: lang,
-      translations: Object.fromEntries(changed),
-      checked: Object.keys(draft.ok).filter((k) => en[k] !== undefined),
+      translations: Object.fromEntries(changed.filter(([k]) => !guideOf(k))),
+      guides: Object.fromEntries(
+        GUIDES.map((g) => [g, Object.fromEntries(changed.filter(([k]) => guideOf(k) === g).map(([k, e]) => [k, text(e)]))] as const).filter(
+          ([, e]) => Object.keys(e).length,
+        ),
+      ),
+      checked: Object.keys(draft.ok).filter((k) => from[k] !== undefined),
     };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2) + "\n"], { type: "application/json" }));
@@ -316,9 +402,16 @@ function Editor() {
                 ))}
               </optgroup>
             ))}
+            <optgroup label="Help guides">
+              {GUIDES.map((g) => (
+                <option key={g} value={`guide:${g}`}>
+                  {HELP[g]}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
-        <div className="seg" role="group" aria-label="What a click does">
+        <div className="seg" role="group" aria-label="What a click does" hidden={inHelp}>
           <button aria-pressed={pick} onClick={() => setPick(true)}>
             Choose text
           </button>
@@ -328,14 +421,16 @@ function Editor() {
         </div>
         <span className="grow" />
         <span className="progress">
-          <progress max={KEYS.length} value={done} aria-label="Strings done" /> {done.toLocaleString("en")} of{" "}
-          {KEYS.length.toLocaleString("en")} done
+          <progress max={keys.length} value={done} aria-label={inHelp ? "Help done" : "Strings done"} /> {done.toLocaleString("en")} of{" "}
+          {keys.length.toLocaleString("en")} {inHelp ? "in the help done" : "done"}
         </span>
         <button onClick={download} disabled={!Object.keys(draft.edits).length && !Object.keys(draft.ok).length}>
           Download my work
         </button>
       </header>
       {!kept && <p className="warn">This browser isn’t keeping your work. Download it before you close the page.</p>}
+
+      {guideMissing && <p className="warn">This guide isn’t translated yet, so both sides are in English and it can’t be changed here.</p>}
 
       <main>
         <Frame side="en" lang="en" screen={screen} frame={enFrame} onLoad={loaded("en")} />
@@ -347,10 +442,10 @@ function Editor() {
           <h2>
             <span className="seg" role="group" aria-label="Which strings are listed">
               <button aria-pressed={!all} onClick={() => setAll(false)}>
-                This screen
+                {inHelp ? "This guide" : "This screen"}
               </button>
               <button aria-pressed={all} onClick={() => setAll(true)}>
-                All strings
+                {inHelp ? "All the help" : "All strings"}
               </button>
             </span>
             <span>{listed.length ? `${doneHere} of ${listed.length}` : ""}</span>
@@ -371,11 +466,11 @@ function Editor() {
                   aria-current={k === key}
                   onClick={() => {
                     setHere([]);
-                    choose(k, true);
+                    go(k);
                   }}
                 >
-                  <i className={status(k, draft, dict, en)} title={STATUS[status(k, draft, dict, en)]} />
-                  {text(en[k])}
+                  <i className={status(k, draft, dict, from)} title={STATUS[status(k, draft, dict, from)]} />
+                  {plain(text(from[k]))}
                 </button>
               </li>
             ))}
@@ -385,7 +480,9 @@ function Editor() {
           {key === null ? (
             <p className="hint">
               {note ||
-                "Click any words in either picture to check or change their translation. For a button without words, this shows its tooltip."}
+                (inHelp
+                  ? "Click a heading, paragraph, list item or table cell on either side to check or change its translation."
+                  : "Click any words in either picture to check or change their translation. For a button without words, this shows its tooltip.")}
             </p>
           ) : (
             <>
@@ -393,17 +490,22 @@ function Editor() {
                 <div className="here">
                   {here.map((k) => (
                     <button key={k} aria-pressed={k === key} onClick={() => choose(k, false)}>
-                      {text(en[k])}
+                      {plain(text(from[k]))}
                     </button>
                   ))}
                 </div>
               )}
               <p className="source">
-                {text(en[key])
+                {text(from[key])
                   .split(/(\{\w+\})/)
                   .map((s, i) => (i % 2 ? <code key={i}>{s}</code> : s))}
               </p>
-              <Fields lang={lang} k={key} value={value} onChange={(e) => change(key, e)} />
+              <Fields
+                lang={lang}
+                src={from[key] ?? ""}
+                value={value}
+                onChange={(e) => change(key, kinds.has(key) ? text(e).replace(/\n/g, " ") : e)}
+              />
               {[...wrong, ...advice].map((w) => (
                 <p className="warn" key={w}>
                   {w}
@@ -414,10 +516,13 @@ function Editor() {
                   Looks right
                 </button>
                 <button onClick={() => next()}>Skip</button>
-                {note && <button onClick={() => show(after.id)}>Next screen</button>}
+                {note && <button onClick={() => show(after.id)}>{inHelp ? "Next guide" : "Next screen"}</button>}
                 {draft.edits[key] !== undefined && <button onClick={() => undo(key)}>Undo my change</button>}
                 <span className="hint">
-                  {note || STATUS[status(key, draft, dict, en)] + (seen.length && !seen.includes(key) ? " · not on this screen" : "")}
+                  {note ||
+                    STATUS[status(key, draft, dict, from)] +
+                      (seen.length && !seen.includes(key) ? (inHelp ? " · not in this guide" : " · not on this screen") : "") +
+                      (kinds.get(key)?.only ? ` · shown on ${SYSTEM[kinds.get(key)!.only!]} only` : "")}
                 </span>
               </div>
             </>
@@ -427,7 +532,7 @@ function Editor() {
               <button className="primary" onClick={() => next()} disabled={!listed.length}>
                 Start with the first unchecked
               </button>
-              <button onClick={() => show(after.id)}>Next screen</button>
+              <button onClick={() => show(after.id)}>{inHelp ? "Next guide" : "Next screen"}</button>
             </div>
           )}
         </div>

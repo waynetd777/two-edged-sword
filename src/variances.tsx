@@ -10,6 +10,7 @@ import { useApp } from "./state";
 import { useRefPreview } from "./StudyPane";
 import { Popover } from "./ui";
 import { fmtRefUI } from "./booknames";
+import { t } from "./i18n";
 
 /** Where a translation's reading differs in meaning from a base Bible's (the KJV), from
  * `variances-<module>.json`: the one tools/variances/ built in the app's data folder, else the app's own. */
@@ -66,6 +67,7 @@ export function useVariances(module: string, book: number, chapter: number) {
   return { base: file?.base ?? null, byVerse };
 }
 
+/** Shown through t(): tools/i18n-dynamic.txt names them for the check. */
 const KIND: Record<string, string> = {
   omission: "Omission",
   deity: "Deity of Christ",
@@ -152,17 +154,17 @@ export function VariancePopover({
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
             <strong style={{ font: "600 14px var(--ui)" }}>{fmtRefUI({ book: v.book, chapter: v.chapter, verse: v.verse })}</strong>
             <span style={{ font: "500 12px var(--ui)", color: v.weight === "major" ? "var(--accent)" : "var(--muted)" }}>
-              {KIND[v.kind] ?? v.kind} · {v.weight}
+              {t(KIND[v.kind] ?? v.kind)} · {t(v.weight)}
             </span>
           </div>
           <p style={{ font: "500 14px/1.4 var(--ui)", margin: "0 0 12px" }}>{linked(v.change)}</p>
           <div style={label}>{base.toUpperCase()}</div>
           <p dir="auto" style={reading}>
-            {baseVerse === undefined ? "…" : baseVerse ? plainText(baseVerse.text) : "Not in this Bible."}
+            {baseVerse === undefined ? "…" : baseVerse ? plainText(baseVerse.text) : t("Not in this translation.")}
           </p>
           <div style={label}>{moduleTitle || module.toUpperCase()}</div>
           <p style={{ ...reading, color: text ? undefined : "var(--muted)", fontStyle: text ? undefined : "italic" }}>
-            {text ? plainText(text) : "Not in this translation."}
+            {text ? plainText(text) : t("Not in this translation.")}
           </p>
           <p style={{ font: "400 13px/1.5 var(--ui)", color: "var(--muted)", margin: 0 }}>{linked(v.note)}</p>
         </div>

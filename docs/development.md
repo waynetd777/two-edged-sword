@@ -294,12 +294,14 @@ The interface language is a setting (Settings › Appearance › Language, `sett
 
 ### The translation page
 
-`make translate` opens a page for checking translations (`translate/`), a proof of concept so far: it runs on your computer only, and has the desktop app but not the phone's. The app shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. **Use the app** makes clicks work the app instead, in both.
+`make translate` opens a page for checking translations (`translate/`), a proof of concept so far: it runs on your computer only, and has the desktop app but not the phone's. The app shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. The help guides, the phone's too, are at the end of the Screen menu: click a heading, paragraph, list item or table cell. **Use the app** makes clicks work the app instead, in both.
 
-- Work is kept in the browser. **Download my work** makes a file, and `python3 tools/dictcheck.py apply <file>` puts it in the dictionary, then `npx prettier --write src/lang`.
+- Work is kept in the browser. **Download my work** makes a file, and `python3 tools/dictcheck.py apply <file>` puts it in the dictionary and the guides, then `npx prettier --write src/lang`.
 - The app runs in a browser there, so `translate/src/native.ts` stands in for Rust. A command it doesn't know answers null: add one there when a screen needs it.
 - Its Bibles, books and invented reader are in `translate/public/data/`, made by `tools/translate_data.py` from public-domain modules and the tutorials' demo home.
 - Its screens are scenes (`translate/src/screens.ts`), as in `src/scene.ts`. Add one there when a screen is added to the app; labels it clicks are named in English.
+- A guide is split into pieces by `translate/src/guide.ts`. A piece is matched to its English by its place, so a translated guide must have the same headings, paragraphs, list items and table cells in the same order: `tools/translate_test.ts` checks every one.
+- A string in `tools/i18n-untranslated.txt` may be missing from a language, and shows in English until someone translates it. The page lists it as still in English.
 - `setTagger` in `src/i18n.ts` lets the page mark what `t()` and `pn()` return with invisible characters, to know which string a piece of text is. The apps never set it.
 
 ### Faith words

@@ -4,6 +4,9 @@
 // The translation page's marks (translate/src/tags.ts): node --experimental-strip-types tools/translate_test.ts
 
 import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { mdHtml, forPlatform } from "../src/helpMd.ts";
+import { applyGuide, change, GUIDES, guidePath, guideProblems, mismatch, names, pieces, SYSTEMS } from "../translate/src/guide.ts";
 import { hasTags, read, remake, strip, wrap } from "../translate/src/tags.ts";
 
 const a = wrap(0, "Read");
@@ -41,4 +44,49 @@ assert.equal(
 
 // The isolates the app puts round names in a right-to-left interface are left alone.
 assert.equal(read(wrap(1, "\u2068KJV\u2069")).text, "\u2068KJV\u2069");
+// The help guides: every translation has the English guide's pieces in the same order.
+const read_ = (p: string) => readFileSync(p, "utf8");
+const wrong: string[] = [];
+let count = 0;
+for (const id of GUIDES) {
+  const en = pieces(read_(guidePath(id)));
+  assert.equal(new Set(names(id, en)).size, en.length);
+  for (const lang of readdirSync("docs")) {
+    const path = guidePath(id, lang);
+    if (!existsSync(path)) continue;
+    const md = read_(path),
+      ps = pieces(md);
+    count++;
+    const off = mismatch(en, ps);
+    if (off) wrong.push(`${path}: doesn't line up at ${off}`);
+    // Each piece is where it says, and no words are lost by writing them all back.
+    const again = pieces(change(md, ps, new Map(ps.map((p, i) => [i, p.text]))));
+    assert.deepEqual(
+      again.map((p) => p.text),
+      ps.map((p) => p.text),
+      path,
+    );
+    // The help makes one element of each, so the page can tell which was clicked.
+    const shown = md
+      .split("\n")
+      .filter((l) => !/^#{1,2} |^<!-- source|images\/|^\s*<\/?(sub|table|tr|td)\b|^\[[^\]]+\]\(#[\w-]+\)( · |$)/.test(l))
+      .join("\n");
+    const html = mdHtml(forPlatform(shown, ["github"], SYSTEMS), (x) => x);
+    const n = (html.match(/<(h4|p|li|th|td|blockquote)>/g) ?? []).length;
+    const want = ps.filter((p) => p.kind !== "h1" && p.kind !== "h2").length;
+    if (n !== want) wrong.push(`${path}: ${want} pieces, but the help shows ${n}`);
+  }
+}
+assert.deepEqual(wrong, []);
+assert.ok(count > 500);
+
+// Changing one piece changes only its line; a lost link is refused.
+const enMd = "# A\n\nSee [Read](app:read).\n\n- One\n- Two\n\n| K | V |\n|---|---|\n| a \\| b | c |\n";
+const trMd = "# B\n\nSien [Lees](app:read).\n\n- Een\n- Twee\n\n| S | W |\n|---|---|\n| a \\| b | d |\n";
+assert.equal(applyGuide("ask", enMd, trMd, { "ask\nTwo": "Tweede" }).md, trMd.replace("Twee", "Tweede"));
+assert.equal(applyGuide("ask", enMd, trMd, { "ask\nc": "e" }).md, trMd.replace("| d |", "| e |"));
+assert.throws(() => applyGuide("ask", enMd, trMd, { "ask\nSee [Read](app:read).": "Sien Lees." }), /link/);
+assert.deepEqual(applyGuide("ask", enMd, trMd, { "ask\nThree": "Drie" }).gone, ["ask\nThree"]);
+assert.deepEqual(guideProblems("li", "**Read**", "**Lees**"), []);
+
 console.log("translate: ok");

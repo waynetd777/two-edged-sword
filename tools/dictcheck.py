@@ -25,6 +25,7 @@ Rules for translators: docs/development.md › Translations.
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -124,10 +125,18 @@ def load_en() -> dict:
     return out
 
 
+def waiting() -> set[str]:
+    """Strings a language may lack for now (tools/i18n-untranslated.txt)."""
+    lines = (LANG_DIR.parent.parent / "tools" / "i18n-untranslated.txt").read_text(encoding="utf-8").splitlines()
+    return {line for line in lines if line and not line.startswith("#")}
+
+
 def problems(src: dict, got: dict) -> list[str]:
-    out = []
+    out, later = [], waiting()
     for k in src:
         if k not in got:
+            if k in later:
+                continue
             out.append(f"missing key: {k!r}")
             continue
         s, v = src[k], got[k]
@@ -353,6 +362,17 @@ def cmd_apply(json_path: str) -> int:
     }:
         print(f"{locale}: the change didn't come out as asked, so nothing was written")
         return 1
+    # The help guides in the file: all or none, before the dictionary, so a mistake in one leaves everything as it was.
+    if doc.get("guides"):
+        run = [
+            "node",
+            "--experimental-strip-types",
+            "--no-warnings",
+            "tools/translate_apply.ts",
+            str(Path(json_path).resolve()),
+        ]
+        if subprocess.run(run, cwd=LANG_DIR.parent.parent, check=False).returncode:
+            return 1
     path.write_text(text, encoding="utf-8")
     print(
         f"{locale}: {len(got)} changed, {len(doc.get('checked', []))} read and found right"

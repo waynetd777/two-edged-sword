@@ -1,0 +1,15 @@
+# Strings waiting for a translator: a language without one shows it in English, and the checks
+# (dictcheck.py validate, lang_test.ts) let it. For words that shouldn't be guessed, such as faith
+# words (docs/development.md). The translation page lists them as "Still in English". One per line;
+# take a line out once every language has it.
+Omission
+Deity of Christ
+Atonement
+Trinity
+Salvation
+Judgment
+Prophecy
+Virgin birth
+Other
+major
+minor

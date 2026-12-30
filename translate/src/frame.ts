@@ -191,6 +191,23 @@ function at(x: number, y: number): string[] {
   return [];
 }
 
+function inSight(p: Place): boolean {
+  const r = rectsOf(p)[0];
+  const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return !!top && (p.el.contains(top) || top.contains(p.el));
+}
+
+/** Whether there are words at a point, whosever they are. */
+function wordsAt(x: number, y: number): boolean {
+  const el = document.elementFromPoint(x, y);
+  return [...(el?.childNodes ?? [])].some((n) => {
+    if (!(n instanceof Text) || !n.data.trim()) return false;
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    return [...r.getClientRects()].some((b) => inside(b, x, y));
+  });
+}
+
 let chosen: string | null = null;
 let hover: string | null = null;
 function drawBoxes() {
@@ -216,11 +233,37 @@ function drawBoxes() {
 // Often enough to follow scrolling, seldom enough to cost nothing.
 window.setInterval(() => (chosen || hover || boxes.firstChild) && drawBoxes(), 60);
 
-shield.addEventListener("click", (e) => {
-  const keys = at(e.clientX, e.clientY);
-  if (keys.length) tell({ type: "pick", side, keys });
-});
-shield.addEventListener("mousemove", (e) => (hover = at(e.clientX, e.clientY)[0] ?? null));
+// The app closes its popups on a press outside them, and the shield is outside everything. Heard here
+// first (this runs before the app starts), a press on the shield never reaches the app.
+const PRESSES = [
+  "pointerdown",
+  "mousedown",
+  "pointerup",
+  "mouseup",
+  "pointermove",
+  "mousemove",
+  "click",
+  "dblclick",
+  "contextmenu",
+] as const;
+for (const type of PRESSES)
+  window.addEventListener(
+    type,
+    (e) => {
+      if (e.target !== shield) return;
+      e.stopImmediatePropagation();
+      // Keeps the focus where it is, as an open box may close without it.
+      if (type === "mousedown" || type === "contextmenu") e.preventDefault();
+      if (type === "mousemove") hover = at(e.clientX, e.clientY)[0] ?? null;
+      if (type !== "click") return;
+      const keys = at(e.clientX, e.clientY);
+      if (keys.length || wordsAt(e.clientX, e.clientY)) tell({ type: "pick", side, keys });
+    },
+    true,
+  );
+// Nor does the app hear that the focus has gone to the translation being typed: it would close things then too.
+for (const type of ["blur", "focusout"] as const)
+  window.addEventListener(type, (e) => (shield.style.display !== "none" || !document.hasFocus()) && e.stopImmediatePropagation(), true);
 shield.addEventListener("mouseleave", () => (hover = null));
 // The shield is over everything, so it passes the wheel on to what it covers.
 shield.addEventListener(
@@ -291,6 +334,7 @@ document.addEventListener(
 );
 
 function redo(d: Deed) {
+  if (d.kind === "top") return; // a help guide's (guideFrame.ts)
   const el = elAt(d.path);
   if (!el) return;
   if (d.kind === "scroll") {
@@ -325,7 +369,8 @@ window.addEventListener("message", (e: MessageEvent<ToFrame>) => {
     chosen = m.key;
     if (m.scroll && m.key !== null) {
       const p = places(app()).find((x) => x.key === m.key);
-      p?.el.scrollIntoView({ block: "center", behavior: "instant" });
+      // Only when it's out of sight, as scrolling closes some popups.
+      if (p && !inSight(p)) p.el.scrollIntoView({ block: "center", behavior: "instant" });
     }
     drawBoxes();
   } else if (m.type === "entry") {

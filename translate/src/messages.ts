@@ -14,10 +14,14 @@ export type Deed =
   /** x and y: how far across and down the element. */
   | { kind: "click"; path: Path; x: number; y: number }
   | { kind: "value"; path: Path; value: string }
-  | { kind: "scroll"; path: Path; x: number; y: number };
+  | { kind: "scroll"; path: Path; x: number; y: number }
+  /** A help guide's scrolling: the piece at the top, and how much of it is past. */
+  | { kind: "top"; piece: number; part: number };
 
 export type FromFrame =
-  { type: "seen"; side: Side; keys: string[] } | { type: "pick"; side: Side; keys: string[] } | { type: "deed"; side: Side; deed: Deed };
+  | { type: "seen"; side: Side; keys: string[] } /** No keys: words that aren't the app's own were clicked. */
+  | { type: "pick"; side: Side; keys: string[] }
+  | { type: "deed"; side: Side; deed: Deed };
 
 export type ToFrame =
   | { type: "mode"; pick: boolean }

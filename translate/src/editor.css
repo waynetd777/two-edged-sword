@@ -246,3 +246,6 @@ textarea {
   white-space: nowrap;
   font-size: 12px;
 }
+[hidden] {
+  display: none !important;
+}

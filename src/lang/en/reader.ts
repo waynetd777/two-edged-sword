@@ -302,6 +302,18 @@ const reader: Dict = {
     "This computer has no Italian voice, so Latin is read in your English voice.",
   "Or download a natural one under Natural offline voices in Settings › Listening.":
     "Or download a natural one under Natural offline voices in Settings › Listening.",
+  // The kinds and weights of a difference from the KJV (variances.tsx).
+  Omission: "Omission",
+  "Deity of Christ": "Deity of Christ",
+  Atonement: "Atonement",
+  Trinity: "Trinity",
+  Salvation: "Salvation",
+  Judgment: "Judgment",
+  Prophecy: "Prophecy",
+  "Virgin birth": "Virgin birth",
+  Other: "Other",
+  major: "major",
+  minor: "minor",
 };
 
 export default reader;
