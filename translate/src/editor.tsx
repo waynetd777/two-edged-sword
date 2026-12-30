@@ -21,6 +21,7 @@ import { type Draft, loadDraft, saveDraft, type Status, status } from "./drafts"
 import type { FromFrame, Side, ToFrame } from "./messages";
 import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
 import { type Guide, loadGuide } from "./guideFiles";
+import { atEdge, KEY, KeyList } from "./keys";
 import { type Option, Picker } from "./Picker";
 import { PHONE_GROUPS, PHONE_SCREENS } from "./phoneScreens";
 import { GROUPS, SCREENS } from "./screens";
@@ -95,7 +96,6 @@ const plain = (s: string) =>
     .replace(/\*\*|`/g, "");
 
 const short = (s: string) => (s.length > 220 ? `${s.slice(0, 220).trimEnd()}…` : s);
-const MAC = /Mac/.test(navigator.userAgent);
 
 const text = (e: Entry | undefined) => (typeof e === "string" ? e : (e?.other ?? ""));
 
@@ -207,6 +207,16 @@ function Editor() {
   const [words, setWords] = useState<FaithWord[]>([]);
   const [kept, setKept] = useState(true);
   const [note, setNote] = useState("");
+  /** Nothing's left to check on this screen, so Enter goes to the next. */
+  const [finished, setFinished] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  /** Asks for the cursor in the translation, or on the chosen string in the list. */
+  const [cursor, setCursor] = useState<{ in: "box" | "list" | "find" } | null>(null);
+  const toBox = useCallback(() => setCursor({ in: "box" }), []);
+  /** The change last undone, for Esc to put back. */
+  const undone = useRef<{ at: string; entry: Entry } | null>(null);
+  /** The screen on its way was asked for to go on with, so its first unchecked string is chosen. */
+  const goingOn = useRef(false);
   const enFrame = useRef<HTMLIFrameElement>(null);
   const toFrame = useRef<HTMLIFrameElement>(null);
   const [theme, setTheme] = useState(firstTheme);
@@ -274,6 +284,7 @@ function Editor() {
     (k: string | null, scroll: boolean) => {
       setKey(k);
       setNote("");
+      setFinished(false);
       both({ type: "select", key: k, scroll });
     },
     [both],
@@ -300,8 +311,10 @@ function Editor() {
       } else if (m.type === "pick") {
         const ks = m.keys.filter((k) => en[k] !== undefined || guideOf(k));
         setHere(ks);
-        if (ks.length) choose(ks[0], false);
-        else {
+        if (ks.length) {
+          choose(ks[0], false);
+          toBox();
+        } else {
           choose(null, false);
           setNote("Those words can’t be translated here: they come from a Bible, book, note or list, not from the app itself.");
         }
@@ -309,7 +322,7 @@ function Editor() {
     };
     window.addEventListener("message", hear);
     return () => window.removeEventListener("message", hear);
-  }, [choose, send, at]);
+  }, [choose, send, toBox, at]);
 
   useEffect(() => both({ type: "mode", pick }), [both, pick]);
   useEffect(() => {
@@ -349,12 +362,18 @@ function Editor() {
     const edits = { ...draft.edits, [k]: e };
     const { [k]: _, ...ok } = draft.ok;
     keep({ edits, ok });
+    setNote("");
+    setFinished(false);
     send("to", { type: "entry", key: k, entry: e });
   };
   const undo = (k: string) => {
+    undone.current = { at: `${lang} ${k}`, entry: draft.edits[k] };
     const { [k]: _, ...edits } = draft.edits;
     const { [k]: __, ...ok } = draft.ok;
     keep({ edits, ok });
+    setNote("Your change is undone. Esc puts it back.");
+    setFinished(false);
+    toBox();
     send("to", { type: "entry", key: k, entry: dict[k] ?? from[k] });
   };
 
@@ -363,13 +382,21 @@ function Editor() {
     return s === "todo" || s === "same" || (s === "changed" && faults(k, d.edits[k]).length > 0);
   };
   const show = (id: string) => {
+    goingOn.current = false;
     setScreen(id);
     setSeen([]);
     setHere([]);
     choose(null, false);
   };
   const pages = PAGES[app];
-  const after = pages[(pages.findIndex((x) => x.id === screen) + 1) % pages.length];
+  const beside = (by: number) => pages[(pages.findIndex((x) => x.id === screen) + by + pages.length) % pages.length];
+  const after = beside(1);
+  /** Another screen, at its first unchecked string. */
+  const goOn = (by = 1) => {
+    show(beside(by).id);
+    setAll(false);
+    goingOn.current = true;
+  };
   /** Chooses a string from the list, opening the guide it's in when that's another. */
   const go = (k: string) => {
     const g = guideOf(k);
@@ -378,12 +405,34 @@ function Editor() {
   };
   /** The next string on this screen nobody has looked at, after this one and then from the top. */
   const next = (d = draft) => {
+    // Still opening.
+    if (!listed.length) return;
     const at = key === null ? -1 : listed.indexOf(key);
     const k = [...listed.slice(at + 1), ...listed.slice(0, at + 1)].find((x) => x !== key && left(d, x));
     if (k !== undefined) {
       setHere([]);
       go(k);
-    } else setNote(all ? "Everything in this list is done." : `Everything ${inHelp ? "in this guide" : "on this screen"} is done.`);
+      toBox();
+    } else if (key !== null && left(d, key)) {
+      setNote("This is the only one left.");
+      toBox();
+    } else {
+      setNote(
+        all
+          ? "Everything in this list is done."
+          : `Everything ${inHelp ? "in this guide" : "on this screen"} is done. ${KEY.right} opens “${after.name}”.`,
+      );
+      setFinished(!all);
+    }
+  };
+  /** The string before or after this one in the list, checked or not. */
+  const step = (by: number, where: "box" | "list" = "box") => {
+    const i = key === null ? -1 : listed.indexOf(key);
+    const k = i < 0 ? listed.at(by > 0 ? 0 : -1) : listed[i + by];
+    if (k === undefined) return;
+    setHere([]);
+    go(k);
+    setCursor({ in: where });
   };
   const right = () => {
     if (key === null || wrong.length) return;
@@ -401,9 +450,87 @@ function Editor() {
     return f ? keys.filter((k) => `${text(from[k])} ${text(draft.edits[k] ?? dict[k])}`.toLowerCase().includes(f)) : keys;
   }, [all, filter, seen, draft, dict, from, keys]);
   const list = useRef<HTMLUListElement>(null);
+  const edit = useRef<HTMLDivElement>(null);
+  const find = useRef<HTMLInputElement>(null);
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [key, listed]);
+  useEffect(() => {
+    if (!cursor) return;
+    if (cursor.in === "find") return find.current?.select();
+    if (cursor.in === "list") return list.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true });
+    const box = edit.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>("textarea, .forms input");
+    box?.focus();
+    box?.setSelectionRange(box.value.length, box.value.length);
+  }, [cursor]);
+  // A screen may put the cursor in a box of its own as it opens; here it belongs to the translation.
+  const open = ready.en.split(" ")[1] === screen && ready.to === at;
+  useEffect(() => {
+    if (!open || !pick || !(document.activeElement instanceof HTMLIFrameElement)) return;
+    document.activeElement.blur();
+    toBox();
+  }, [open, pick, toBox]);
+  useEffect(() => {
+    if (!goingOn.current || !open || !seen.length) return;
+    goingOn.current = false;
+    next();
+  });
+
+  const onKey = (e: KeyboardEvent) => {
+    // Enter and Esc choose the characters of Chinese, Japanese and Korean before they do anything here.
+    if (e.defaultPrevented || keysOpen || e.isComposing || e.keyCode === 229) return;
+    const on = e.target instanceof Element ? e.target : null;
+    const box = on?.closest(".edit") && on.matches("textarea, input") ? (on as HTMLTextAreaElement | HTMLInputElement) : null;
+    const finding = on === find.current;
+    const typing = !!box || !!on?.matches("textarea, input");
+    const mod = e.metaKey || e.ctrlKey;
+    const plain = !mod && !e.altKey && !e.shiftKey;
+    const alt = e.altKey && !mod && !e.shiftKey;
+    const down = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    const page = e.key === "PageDown" ? 1 : e.key === "PageUp" ? -1 : 0;
+    const act = (f: () => void) => {
+      e.preventDefault();
+      f();
+    };
+    if (e.key === "Enter") {
+      if (!mod && !alt && !(plain && (typing || !on?.closest("button")))) return;
+      // Held down, it would call everything right unread.
+      if (e.repeat) return e.preventDefault();
+      if (finding && plain) return act(() => step(1));
+      if (finished) return act(() => goOn());
+      if (alt || key === null) return act(() => next());
+      const forms = box ? [...edit.current!.querySelectorAll<HTMLInputElement>(".forms input")] : [];
+      const form = plain ? forms[forms.indexOf(box as HTMLInputElement) + 1] : undefined;
+      act(() => (form ? form.focus() : right()));
+    } else if (down && alt) act(() => step(down));
+    else if (down && plain) {
+      if (box ? atEdge(box, down < 0) : !typing || finding) act(() => step(down, on?.closest("nav li") ? "list" : "box"));
+    } else if (page && alt) act(() => goOn(page));
+    else if (e.key === "Escape" && plain && box && key !== null) {
+      const was = undone.current;
+      if (draft.edits[key] !== undefined) act(() => undo(key));
+      else if (was?.at === `${lang} ${key}`)
+        act(() => {
+          undone.current = null;
+          change(key, was.entry);
+        });
+    } else if ((e.key === "/" && !mod && !typing) || (alt && e.code === "Slash"))
+      act(() => {
+        setAll(true);
+        setFinished(false);
+        setCursor({ in: "find" });
+      });
+    else if (e.key === "?" && !mod && !typing) act(() => setKeysOpen(true));
+  };
+  const heard = useRef(onKey);
+  useEffect(() => {
+    heard.current = onKey;
+  });
+  useEffect(() => {
+    const hear = (e: KeyboardEvent) => heard.current(e);
+    window.addEventListener("keydown", hear);
+    return () => window.removeEventListener("keydown", hear);
+  }, []);
   const doneHere = listed.filter((k) => !left(draft, k)).length;
 
   const download = () => {
@@ -433,15 +560,7 @@ function Editor() {
   };
 
   return (
-    <div
-      className="page"
-      onKeyDown={(e) => {
-        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-          e.preventDefault();
-          right();
-        }
-      }}
-    >
+    <div className="page">
       <header>
         <h1>Translate Two-edged Sword</h1>
         <Picker
@@ -455,6 +574,8 @@ function Editor() {
             setLangId(l);
             setDraft(loadDraft(l));
             setSeen([]);
+            setFinished(false);
+            setNote("");
           }}
         />
         <div className="seg" role="group" aria-label="App">
@@ -506,6 +627,21 @@ function Editor() {
             Download my work
           </button>
         </span>
+        <button className="icon" aria-label="Keys" data-tip={`What the keys do (${KEY.help})`} onClick={() => setKeysOpen(true)}>
+          <svg
+            viewBox="0 0 24 24"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="2" y="5" width="20" height="14" rx="2.5" />
+            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8" />
+          </svg>
+        </button>
         <button
           className="icon"
           aria-label={`Change to ${other}`}
@@ -550,7 +686,11 @@ function Editor() {
           <nav aria-label="Strings">
             <h2>
               <span className="seg" role="group" aria-label="Which strings are listed">
-                <button aria-pressed={!all} data-tip={`Only what’s in this ${inHelp ? "guide" : "screen"}`} onClick={() => setAll(false)}>
+                <button
+                  aria-pressed={!all}
+                  data-tip={`Only what’s in this ${inHelp ? "guide" : "screen"}`}
+                  onClick={() => (setAll(false), setFinished(false))}
+                >
                   {inHelp ? "This guide" : "This screen"}
                 </button>
                 <button
@@ -562,7 +702,7 @@ function Editor() {
                         ? "Every string only the phone app has, with those no screen shows, such as errors"
                         : "Every string, with those no screen shows, such as errors"
                   }
-                  onClick={() => setAll(true)}
+                  onClick={() => (setAll(true), setFinished(false))}
                 >
                   {inHelp ? "All the help" : "All strings"}
                 </button>
@@ -571,6 +711,7 @@ function Editor() {
             </h2>
             {all && (
               <input
+                ref={find}
                 type="search"
                 placeholder="Find in English or the translation"
                 aria-label="Find a string"
@@ -587,6 +728,7 @@ function Editor() {
                     onClick={() => {
                       setHere([]);
                       go(k);
+                      toBox();
                     }}
                   >
                     <i className={status(k, draft, dict, from)} />
@@ -596,7 +738,7 @@ function Editor() {
               ))}
             </ul>
           </nav>
-          <div className="edit">
+          <div className="edit" ref={edit}>
             {key === null ? (
               <p className="hint">
                 {note ||
@@ -609,7 +751,12 @@ function Editor() {
                 {here.length > 1 && (
                   <div className="here">
                     {here.map((k) => (
-                      <button key={k} aria-pressed={k === key} data-tip={short(plain(text(from[k])))} onClick={() => choose(k, false)}>
+                      <button
+                        key={k}
+                        aria-pressed={k === key}
+                        data-tip={short(plain(text(from[k])))}
+                        onClick={() => (choose(k, false), toBox())}
+                      >
                         {plain(text(from[k]))}
                       </button>
                     ))}
@@ -632,6 +779,7 @@ function Editor() {
                     )}
                 </p>
                 <Fields
+                  key={key}
                   lang={lang}
                   src={from[key] ?? ""}
                   value={value}
@@ -644,26 +792,22 @@ function Editor() {
                 ))}
                 <div className="acts">
                   <span
-                    data-tip={
-                      wrong.length
-                        ? "Fix what’s noted above first"
-                        : `Marks it as checked and goes to the next (${MAC ? "⌘↩" : "Ctrl+Enter"})`
-                    }
+                    data-tip={wrong.length ? "Fix what’s noted above first" : `Marks it as checked and goes to the next (${KEY.right})`}
                   >
                     <button className="primary" onClick={right} disabled={!!wrong.length}>
                       Looks right
                     </button>
                   </span>
-                  <button data-tip="Leaves it unchecked and goes to the next" onClick={() => next()}>
+                  <button data-tip={`Leaves it unchecked and goes to the next (${KEY.skip})`} onClick={() => next()}>
                     Skip
                   </button>
-                  {note && (
-                    <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
+                  {finished && (
+                    <button data-tip={`Goes to “${after.name}” (${KEY.nextScreen})`} onClick={() => goOn()}>
                       {inHelp ? "Next guide" : "Next screen"}
                     </button>
                   )}
                   {draft.edits[key] !== undefined && (
-                    <button data-tip="Puts back the app’s own translation" onClick={() => undo(key)}>
+                    <button data-tip={`Puts back the app’s own translation (${KEY.undo})`} onClick={() => undo(key)}>
                       Undo my change
                     </button>
                   )}
@@ -680,13 +824,13 @@ function Editor() {
               <div className="acts">
                 <button
                   className="primary"
-                  data-tip="Goes through them one by one, in order"
+                  data-tip={`Goes through them one by one, in order (${KEY.right})`}
                   onClick={() => next()}
                   disabled={!listed.length}
                 >
                   Start with the first unchecked
                 </button>
-                <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
+                <button data-tip={`Goes to “${after.name}” (${KEY.nextScreen})`} onClick={() => goOn()}>
                   {inHelp ? "Next guide" : "Next screen"}
                 </button>
               </div>
@@ -695,6 +839,7 @@ function Editor() {
         </footer>
       </div>
       <Tooltips />
+      {keysOpen && <KeyList onClose={() => setKeysOpen(false)} />}
     </div>
   );
 }

@@ -34,7 +34,8 @@ export function Tooltips() {
     const hover = (e: PointerEvent) => e.pointerType !== "touch" && show(tipped(e.target));
     const focus = (e: FocusEvent) => {
       const t = e.target as Element;
-      if (t.matches("button:focus-visible")) show(tipped(t), true);
+      // Not along the list, where it would cover the strings below; the whole of each is shown beside it.
+      if (t.matches("button:focus-visible") && !t.closest("nav li")) show(tipped(t), true);
     };
     // Stays away after a click until the pointer has been elsewhere.
     const away = () => {

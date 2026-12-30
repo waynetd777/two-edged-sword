@@ -64,7 +64,7 @@ h2 {
   color: var(--dim);
 }
 progress {
-  width: 90px;
+  width: 64px;
   accent-color: var(--accent);
 }
 button,
@@ -319,7 +319,7 @@ textarea {
   gap: 8px;
 }
 .picked {
-  width: 196px;
+  width: 176px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -439,4 +439,52 @@ textarea {
     animation: none;
     transition: none;
   }
+}
+.keys {
+  width: min(560px, 92vw);
+  padding: 0;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 14px 40px light-dark(rgb(60 50 30 / 0.35), rgb(0 0 0 / 0.55));
+}
+.keys::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.keys > div {
+  padding: 18px 20px;
+}
+.keys h2 {
+  font-size: 15px;
+  color: var(--fg);
+}
+.keys dl {
+  margin: 12px 0 16px;
+}
+.keys dl > div {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-content: start;
+}
+.keys dd {
+  margin: 0;
+}
+kbd {
+  padding: 1px 7px;
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
 }
