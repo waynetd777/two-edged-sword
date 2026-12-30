@@ -24,8 +24,17 @@ import {
 
 export interface User {
   id: number;
-  login: string;
+  /** On GitHub; else they signed in by email. */
+  login: string | null;
+  email: string | null;
   name: string | null;
+}
+/** The ways the server lets people sign in. */
+export interface Ways {
+  github: boolean;
+  email: boolean;
+  /** Turnstile's key for this site, when emails are asked for through it (human.ts). */
+  check: string | null;
 }
 /** none: this server has no accounts (`make translate`). out: signed out. ended: was signed in, and has to again. */
 export type Account = { state: "asking" | "none" | "out" } | { state: "in" | "ended"; user: User | null };
@@ -49,6 +58,7 @@ const call = async <T>(path: string, method = "GET", body?: unknown): Promise<T>
 /** `take` is given a language's work when the server's copy changes what's here. */
 export function useAccount(lang: Lang, take: (l: Lang, d: Draft) => void) {
   const [account, setAccount] = useState<Account>({ state: "asking" });
+  const [ways, setWays] = useState<Ways>({ github: false, email: false, check: null });
   const [saving, setSaving] = useState<Saving>("saved");
   const taking = useRef(take);
   useEffect(() => {
@@ -126,22 +136,34 @@ export function useAccount(lang: Lang, take: (l: Lang, d: Draft) => void) {
     [inLine, ended],
   );
 
-  const asked = useRef(false);
-  useEffect(() => {
-    if (asked.current) return;
-    asked.current = true;
-    call<{ signIn: boolean; user: User | null }>("/api/me")
+  const ask = useCallback(() => {
+    call<{ signIn: Ways; user: User | null }>("/api/me")
       .then(({ signIn, user }) => {
+        setWays(signIn);
         if (user) {
           adopt(String(user.id));
           setOwner(String(user.id));
           setAccount({ state: "in", user });
         } else if (owner()) setAccount({ state: "ended", user: null });
-        else setAccount({ state: signIn ? "out" : "none" });
+        else setAccount({ state: signIn.github || signIn.email ? "out" : "none" });
       })
       // No server, or no connection: someone who was signed in still is, and their work waits.
       .catch(() => setAccount(owner() ? { state: "in", user: null } : { state: "none" }));
   }, []);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    ask();
+  }, [ask]);
+  // The link in an email signs in in a tab of its own: seen here on coming back.
+  const outNow = account.state === "out" || account.state === "ended";
+  useEffect(() => {
+    if (!outNow) return;
+    const back = () => document.visibilityState === "visible" && ask();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [outNow, ask]);
 
   const inNow = account.state === "in";
   useEffect(() => {
@@ -181,5 +203,23 @@ export function useAccount(lang: Lang, take: (l: Lang, d: Draft) => void) {
     await inLine(() => call("/api/me", "DELETE"));
     leave();
   };
-  return { account, saving, changed, signOut, deleteAccount };
+  return { account, ways, saving, changed, signOut, deleteAccount };
+}
+
+export const NOT_SURE =
+  "We couldn’t check that you’re a person and not a program. Try again, or turn off anything that blocks scripts here.";
+/** Asks for a link to sign in with. What went wrong, or null when it's on its way. */
+export async function emailLink(email: string, back: string, human: string): Promise<string | null> {
+  const r = await fetch("/auth/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, back, human }),
+  }).catch(() => null);
+  if (r?.ok) return null;
+  const { error } = ((await r?.json().catch(() => null)) ?? {}) as { error?: string };
+  if (error === "address") return "That doesn’t look like an email address.";
+  if (error === "human") return NOT_SURE;
+  if (error === "often") return "That’s several links already. Look for the last one, in your spam folder too, or try again later.";
+  if (error === "full") return "No more links can be sent today. Your work is kept in this browser until you sign in.";
+  return "The email couldn’t be sent. Try again in a moment.";
 }

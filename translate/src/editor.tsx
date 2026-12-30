@@ -346,12 +346,11 @@ function Editor() {
     if (key) both({ type: "select", key, scroll: true });
   }, [seen, key, both]);
 
-  const { account, saving, changed, signOut, deleteAccount } = useAccount(lang, (l, d) => {
+  const { account, ways, saving, changed, signOut, deleteAccount } = useAccount(lang, (l, d) => {
     if (l !== lang) return;
     for (const k of changedKeys(draft, d)) send("to", { type: "entry", key: k, entry: d.edits[k] ?? dict[k] ?? from[k] });
     setDraft(d);
   });
-  const signIn = () => location.assign(`/auth/github?back=${encodeURIComponent(`/?lang=${lang}&screen=${screen}`)}`);
   const keep = (d: Draft) => {
     setDraft(d);
     setKept(saveDraft(lang, d));
@@ -646,7 +645,14 @@ function Editor() {
             Download
           </button>
         </span>
-        <AccountMenu account={account} saving={saving} signIn={signIn} signOut={signOut} deleteAccount={deleteAccount} />
+        <AccountMenu
+          account={account}
+          saving={saving}
+          ways={ways}
+          back={`/?lang=${lang}&screen=${screen}`}
+          signOut={signOut}
+          deleteAccount={deleteAccount}
+        />
         <button className="icon" aria-label="Keys" data-tip={`What the keys do (${KEY.help})`} onClick={() => setKeysOpen(true)}>
           <svg
             viewBox="0 0 24 24"

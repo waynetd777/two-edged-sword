@@ -1,9 +1,11 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-// The translation page's server, a Cloudflare Worker with a D1 database: signing in with GitHub, and
-// keeping each translator's work. Everything else is a file (wrangler.jsonc). What's asked of GitHub is
+// The translation page's server, a Cloudflare Worker with a D1 database: signing in with GitHub or by email
+// (email.ts), and keeping each translator's work. Everything else is a file (wrangler.jsonc). What's asked of GitHub is
 // who someone is, nothing more: the token that says so is used once and not kept.
+
+import { linkPage, MINUTES, sendLink } from "./email.ts";
 
 /** As much of Cloudflare's D1 as this uses. */
 interface Statement {
@@ -17,10 +19,18 @@ export interface Env {
   GITHUB_CLIENT_ID: string;
   /** Set with `wrangler secret put`. Without it nobody can sign in, and the page doesn't offer it. */
   GITHUB_CLIENT_SECRET?: string;
+  /** For the emails, likewise; and who they're from. */
+  RESEND_API_KEY?: string;
+  EMAIL_FROM: string;
+  /** Cloudflare's check that it's a person asking for an email. Both or neither. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 }
 interface User {
   id: number;
-  login: string;
+  /** On GitHub, or else their email address. */
+  login: string | null;
+  email: string | null;
   name: string | null;
 }
 
@@ -28,6 +38,9 @@ const DAY = 86_400_000;
 const SESSION_DAYS = 180;
 /** The most of one request, one string's work, and all of one language's. The app and its help have some 3,000 strings. */
 const MOST = { body: 1_000_000, key: 4_000, value: 20_000, rows: 1_000, kept: 8_000 };
+
+/** Links in a day: to one address, asked for from one place, and in all, as Resend sends 100 a day free. And to one address in 10 minutes. */
+const LINKS = { email: 8, ip: 25, all: 90, soon: 3 };
 
 const b64url = (b: Uint8Array) =>
   btoa(String.fromCharCode(...b))
@@ -121,23 +134,103 @@ async function signedIn(request: Request, url: URL, env: Env, now: number): Prom
   )
     .bind(them.id, them.login, them.name ?? null, now)
     .first<{ id: number }>();
+  return go(back, [done, await session(user!.id, url, env, now)]);
+}
+
+/** Signs someone in: the cookie to give them. */
+async function session(user: number, url: URL, env: Env, now: number): Promise<string> {
   const token = random();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE expires < ?1").bind(now),
     env.DB.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?1, ?2, ?3)").bind(
       await sha256(token),
-      user!.id,
+      user,
       now + SESSION_DAYS * DAY,
     ),
   ]);
-  return go(back, [done, cookies.set("session", token, SESSION_DAYS * 86_400)]);
+  return jar(url).set("session", token, SESSION_DAYS * 86_400);
+}
+
+async function human(answer: unknown, request: Request, env: Env): Promise<boolean> {
+  if (!env.TURNSTILE_SECRET_KEY) return true;
+  if (typeof answer !== "string" || !answer || answer.length > 2048) return false;
+  const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      secret: env.TURNSTILE_SECRET_KEY,
+      response: answer,
+      remoteip: request.headers.get("cf-connecting-ip") ?? undefined,
+    }),
+  });
+  return ((await r.json().catch(() => ({}))) as { success?: boolean }).success === true;
+}
+
+/** Emails a link. The answer is the same whether or not the address has an account. */
+async function emailLink(request: Request, url: URL, env: Env, now: number): Promise<Response> {
+  if (!env.RESEND_API_KEY) return json({ error: "not offered" }, 404);
+  const asked = (await request.json().catch(() => null)) as { email?: unknown; back?: unknown; human?: unknown } | null;
+  const email = typeof asked?.email === "string" ? asked.email.trim().toLowerCase() : "";
+  if (email.length > 254 || !/^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\]+\.[^\s@<>,;:"()[\]\\.]+$/.test(email))
+    return json({ error: "address" }, 400);
+  if (!(await human(asked?.human, request, env))) return json({ error: "human" }, 403);
+  const ip = await sha256(`${env.RESEND_API_KEY} ${request.headers.get("cf-connecting-ip") ?? ""}`);
+  await env.DB.prepare("DELETE FROM links WHERE created < ?1")
+    .bind(now - DAY)
+    .run();
+  const n = (await env.DB.prepare(
+    `SELECT count(*) AS everyone, coalesce(sum(email = ?1), 0) AS email, coalesce(sum(ip = ?2), 0) AS ip,
+       coalesce(sum(email = ?1 AND created > ?3), 0) AS soon FROM links`,
+  )
+    .bind(email, ip, now - 600_000)
+    .first<{ everyone: number; email: number; ip: number; soon: number }>())!;
+  if (n.everyone >= LINKS.all) return json({ error: "full" }, 429);
+  if (n.email >= LINKS.email || n.ip >= LINKS.ip || n.soon >= LINKS.soon) return json({ error: "often" }, 429);
+  const token = random();
+  const hash = await sha256(token);
+  await env.DB.prepare("INSERT INTO links (hash, email, back, ip, created) VALUES (?1, ?2, ?3, ?4, ?5)")
+    .bind(hash, email, backTo(typeof asked?.back === "string" ? asked.back : null), ip, now)
+    .run();
+  if (await sendLink(env.RESEND_API_KEY, env.EMAIL_FROM, email, `${url.origin}/auth/email/confirm?t=${token}`)) return json({ sent: true });
+  // It was never sent, so it can't be used; it still counts.
+  await env.DB.prepare("UPDATE links SET used = 1 WHERE hash = ?1").bind(hash).run();
+  return json({ error: "not sent" }, 502);
+}
+
+const GOOD = "links.hash = ?1 AND links.used = 0 AND links.created > ?2";
+async function openLink(url: URL, env: Env, now: number): Promise<Response> {
+  const token = url.searchParams.get("t") ?? "";
+  const them = await env.DB.prepare(`SELECT links.email, users.name FROM links LEFT JOIN users ON users.email = links.email WHERE ${GOOD}`)
+    .bind(await sha256(token), now - MINUTES * 60_000)
+    .first<{ email: string; name: string | null }>();
+  return linkPage(token, them);
+}
+async function confirmLink(request: Request, url: URL, env: Env, now: number): Promise<Response> {
+  const form = new URLSearchParams(await request.text());
+  const name = (form.get("name") ?? "")
+    .replace(/[\p{Cc}\p{Cf}<>]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  const token = form.get("t") ?? "";
+  if (!name) return go(`/auth/email/confirm?t=${encodeURIComponent(token)}`, []);
+  const link = await env.DB.prepare(`UPDATE links SET used = 1 WHERE ${GOOD} RETURNING email, back`)
+    .bind(await sha256(token), now - MINUTES * 60_000)
+    .first<{ email: string; back: string }>();
+  if (!link) return linkPage("", null);
+  const user = await env.DB.prepare(
+    "INSERT INTO users (email, name, created) VALUES (?1, ?2, ?3) ON CONFLICT (email) DO UPDATE SET name = excluded.name RETURNING id",
+  )
+    .bind(link.email, name, now)
+    .first<{ id: number }>();
+  return go(link.back, [await session(user!.id, url, env, now)]);
 }
 
 async function whoIs(request: Request, url: URL, env: Env, now: number): Promise<User | null> {
   const token = jar(url).get(request, "session");
   if (!token) return null;
   return env.DB.prepare(
-    "SELECT users.id, users.login, users.name FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ?1 AND sessions.expires > ?2",
+    "SELECT users.id, users.login, users.email, users.name FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ?1 AND sessions.expires > ?2",
   )
     .bind(await sha256(token), now)
     .first<User>();
@@ -195,9 +288,20 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
   if (request.method !== "GET" && request.headers.get("origin") !== url.origin) return json({ error: "not from here" }, 403);
   if (at === "GET /auth/github") return signIn(url, env);
   if (at === "GET /auth/github/callback") return signedIn(request, url, env, now);
+  if (at === "POST /auth/email") return emailLink(request, url, env, now);
+  if (at === "GET /auth/email/confirm") return openLink(url, env, now);
+  if (at === "POST /auth/email/confirm") return confirmLink(request, url, env, now);
 
   const user = await whoIs(request, url, env, now);
-  if (at === "GET /api/me") return json({ signIn: !!env.GITHUB_CLIENT_SECRET, user });
+  if (at === "GET /api/me")
+    return json({
+      signIn: {
+        github: !!env.GITHUB_CLIENT_SECRET,
+        email: !!env.RESEND_API_KEY,
+        check: (env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY) || null,
+      },
+      user,
+    });
   if (!user) return json({ error: "not signed in" }, 401);
   const out = { "set-cookie": jar(url).set("session", "", 0) };
   if (at === "POST /api/signout") {
@@ -210,6 +314,7 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
     await env.DB.batch([
       env.DB.prepare("DELETE FROM drafts WHERE user = ?1").bind(user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user = ?1").bind(user.id),
+      env.DB.prepare("DELETE FROM links WHERE email = ?1").bind(user.email ?? ""),
       env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(user.id),
     ]);
     return json({}, 200, out);

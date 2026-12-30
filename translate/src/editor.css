@@ -545,6 +545,21 @@ kbd {
   overflow: visible;
   outline: none;
 }
+.account form,
+.account label {
+  display: grid;
+  gap: 7px;
+}
+/* Only there when Turnstile asks something. */
+.account form > div:empty {
+  display: none;
+}
+.account .menu input {
+  margin: 0;
+}
+.account .menu .hint {
+  font-size: 13px;
+}
 .danger {
   color: #fff;
   background: #b3372b;
