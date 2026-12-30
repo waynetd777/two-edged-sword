@@ -296,6 +296,7 @@ The interface language is a setting (Settings › Appearance › Language, `sett
 
 `make translate` opens a page for checking translations (`translate/`). `make translate-deploy` puts it online, on Cloudflare (`translate/wrangler.jsonc`). The app, **Desktop** or **Mobile**, shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. The help guides are at the end of the Screen menu, the phone's under Mobile: click a heading, paragraph, list item or table cell. **Use the app** makes clicks work the app instead, in both.
 
+- **All strings** is in groups, by the part of the app that says each string, in the order its code does. `translate/groups.ts` says which source files make each group: add a new file there. A string that three parts or more say is under **Used all over the app**.
 - It can all be done from the keyboard: **?**, or the keyboard button, lists the keys (`translate/src/keys.tsx`).
 - Work is kept in the browser. **Download my work** makes a file, and `python3 tools/dictcheck.py apply <file>` puts it in the dictionary and the guides, then `npx prettier --write src/lang`.
 - The app runs in a browser there, so `translate/src/native.ts` stands in for Rust. A command it doesn't know answers null: add one there when a screen needs it.

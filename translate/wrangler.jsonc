@@ -1,6 +1,6 @@
 // The translation page on Cloudflare: only files for now, no code of its own. `make translate-deploy` puts it online.
 {
-  "name": "two-edged-sword-translate",
+  "name": "translate",
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
   "workers_dev": true,

@@ -7,6 +7,12 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mdHtml, forPlatform } from "../src/helpMd.ts";
 import { applyGuide, change, GUIDES, guidePath, guideProblems, mismatch, names, pieces, SYSTEMS } from "../translate/src/guide.ts";
+import en from "../src/lang/en.ts";
+import phoneApp from "../src/lang/en/phoneApp.ts";
+import phoneQuiet from "../src/lang/en/phoneQuiet.ts";
+import phoneRead from "../src/lang/en/phoneRead.ts";
+import phoneStudy from "../src/lang/en/phoneStudy.ts";
+import { groups, REST } from "../translate/groups.ts";
 import { hasTags, read, remake, strip, wrap } from "../translate/src/tags.ts";
 
 const a = wrap(0, "Read");
@@ -44,6 +50,18 @@ assert.equal(
 
 // The isolates the app puts round names in a right-to-left interface are left alone.
 assert.equal(read(wrap(1, "\u2068KJV\u2069")).text, "\u2068KJV\u2069");
+// Every string is in one group, and few in none: a new source file is to be added to translate/groups.ts.
+const phone = { ...phoneApp, ...phoneQuiet, ...phoneRead, ...phoneStudy };
+for (const [app, keys] of [
+  ["desktop", Object.keys(en).filter((k) => !(k in phone))],
+  ["mobile", Object.keys(phone)],
+] as const) {
+  const got = groups(keys, app, ".");
+  assert.deepEqual(got.flatMap((g) => g.keys).sort(), [...keys].sort());
+  const rest = got.find((g) => g.name === REST)?.keys ?? [];
+  assert.ok(rest.length <= 15, `in no group of translate/groups.ts: ${rest.join(" | ")}`);
+}
+
 // The help guides: every translation has the English guide's pieces in the same order.
 const read_ = (p: string) => readFileSync(p, "utf8");
 const wrong: string[] = [];

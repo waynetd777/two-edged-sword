@@ -5,15 +5,36 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import type { Plugin } from "vite";
+import en from "../src/lang/en";
+import phoneApp from "../src/lang/en/phoneApp";
+import phoneQuiet from "../src/lang/en/phoneQuiet";
+import phoneRead from "../src/lang/en/phoneRead";
+import phoneStudy from "../src/lang/en/phoneStudy";
+import { groups } from "./groups";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/** `virtual:groups`: the strings in their groups (groups.ts). While `make translate` runs they're as they were when it started. */
+const grouped = (): Plugin => ({
+  name: "groups",
+  resolveId: (id) => (id === "virtual:groups" ? "\0groups" : undefined),
+  load(id) {
+    if (id !== "\0groups") return;
+    const phone = { ...phoneApp, ...phoneQuiet, ...phoneRead, ...phoneStudy };
+    const root = resolve(here, "..");
+    const desktop = Object.keys(en).filter((k) => !(k in phone));
+    const all = { desktop: groups(desktop, "desktop", root), mobile: groups(Object.keys(phone), "mobile", root) };
+    return `export default ${JSON.stringify(all)}`;
+  },
+});
 
 // The translation page: index.html is the page, app.html the desktop app running inside it, twice, phone.html the phone app and guide.html
 // a help guide in its place.
 export default defineConfig({
   root: here,
   base: "./",
-  plugins: [react()],
+  plugins: [react(), grouped()],
   clearScreen: false,
   server: { port: 1434, strictPort: true, fs: { allow: [resolve(here, "..")] } },
   build: {

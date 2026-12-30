@@ -164,6 +164,9 @@ nav,
   overflow: auto;
 }
 nav h2 {
+  box-sizing: border-box;
+  height: 40px;
+  z-index: 2;
   position: sticky;
   top: 0;
   display: flex;
@@ -184,7 +187,25 @@ nav input {
 nav ul {
   list-style: none;
 }
+nav .section {
+  position: sticky;
+  top: 40px;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px 4px;
+  font-size: 11.5px;
+  color: var(--dim);
+  background: var(--card);
+}
+nav .section h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
 nav li button {
+  scroll-margin-top: 72px;
   width: 100%;
   display: flex;
   align-items: center;

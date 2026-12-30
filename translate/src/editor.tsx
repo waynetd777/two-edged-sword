@@ -12,16 +12,13 @@ import { createRoot } from "react-dom/client";
 import { type Dict, type Entry, isRtl, type Lang, LANGS, type PluralForms } from "../../src/i18n";
 import { DICTS } from "../../src/lang/index.ts";
 import en from "../../src/lang/en.ts";
-import phoneApp from "../../src/lang/en/phoneApp.ts";
-import phoneQuiet from "../../src/lang/en/phoneQuiet.ts";
-import phoneRead from "../../src/lang/en/phoneRead.ts";
-import phoneStudy from "../../src/lang/en/phoneStudy.ts";
 import { examples, faithProblems, type FaithWord, faithWords, type Form, formsOf, problems } from "./check";
 import { type Draft, loadDraft, saveDraft, type Status, status } from "./drafts";
 import type { FromFrame, Side, ToFrame } from "./messages";
 import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
 import { type Guide, loadGuide } from "./guideFiles";
 import { atEdge, KEY, KeyList } from "./keys";
+import GROUPED from "virtual:groups";
 import { type Option, Picker } from "./Picker";
 import { PHONE_GROUPS, PHONE_SCREENS } from "./phoneScreens";
 import { GROUPS, SCREENS } from "./screens";
@@ -36,9 +33,9 @@ const NAMES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none"
 const inEnglish = (l: Lang): string => NAMES.of(l) ?? (l === "syc" ? "Syriac" : LANGS.find((x) => x.id === l)!.label);
 // The strings only the phone app has are counted and listed with it, and all the rest with the desktop's:
 // those the two share are the same translation, so it's enough to check them in one.
-const PHONE = { ...phoneApp, ...phoneQuiet, ...phoneRead, ...phoneStudy };
-const PHONE_KEYS = Object.keys(PHONE);
-const KEYS = Object.keys(en).filter((k) => !(k in PHONE));
+const PHONE_KEYS = GROUPED.mobile.flatMap((g) => g.keys);
+const KEYS = GROUPED.desktop.flatMap((g) => g.keys);
+const GROUP_OF = new Map([...GROUPED.desktop, ...GROUPED.mobile].flatMap((g) => g.keys.map((k) => [k, g.name] as const)));
 /** The help guides, in the Screen menu after the app's own screens. */
 const HELP: Record<GuideId, string> = {
   features: "Features",
@@ -449,6 +446,17 @@ function Editor() {
     const f = filter.trim().toLowerCase();
     return f ? keys.filter((k) => `${text(from[k])} ${text(draft.edits[k] ?? dict[k])}`.toLowerCase().includes(f)) : keys;
   }, [all, filter, seen, draft, dict, from, keys]);
+  /** What's listed under its headings: the part of the app or the guide it's in, when there's more than one. */
+  const sections = useMemo(() => {
+    const got: { name: string; keys: string[] }[] = [];
+    for (const k of listed) {
+      const g = guideOf(k);
+      const name = !all ? "" : g ? HELP[g] : (GROUP_OF.get(k) ?? "");
+      if (got.at(-1)?.name !== name) got.push({ name, keys: [] });
+      got.at(-1)!.keys.push(k);
+    }
+    return got;
+  }, [listed, all]);
   const list = useRef<HTMLUListElement>(null);
   const edit = useRef<HTMLDivElement>(null);
   const find = useRef<HTMLInputElement>(null);
@@ -720,22 +728,32 @@ function Editor() {
               />
             )}
             <ul ref={list}>
-              {listed.map((k) => (
-                <li key={k}>
-                  <button
-                    aria-current={k === key}
-                    data-tip={`${short(plain(text(from[k])))}\n${STATUS[status(k, draft, dict, from)]}`}
-                    onClick={() => {
-                      setHere([]);
-                      go(k);
-                      toBox();
-                    }}
-                  >
-                    <i className={status(k, draft, dict, from)} />
-                    {plain(text(from[k]))}
-                  </button>
-                </li>
-              ))}
+              {sections.flatMap((s) => [
+                s.name && (
+                  <li key={`in ${s.name}`} className="section">
+                    <h3>{s.name}</h3>
+                    <span>
+                      {s.keys.filter((k) => !left(draft, k)).length} of {s.keys.length}
+                    </span>
+                  </li>
+                ),
+                ...s.keys.map((k) => (
+                  <li key={k}>
+                    <button
+                      aria-current={k === key}
+                      data-tip={`${short(plain(text(from[k])))}\n${STATUS[status(k, draft, dict, from)]}`}
+                      onClick={() => {
+                        setHere([]);
+                        go(k);
+                        toBox();
+                      }}
+                    >
+                      <i className={status(k, draft, dict, from)} />
+                      {plain(text(from[k]))}
+                    </button>
+                  </li>
+                )),
+              ])}
             </ul>
           </nav>
           <div className="edit" ref={edit}>
