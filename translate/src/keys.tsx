@@ -6,7 +6,7 @@
 
 import { useEffect, useRef } from "react";
 
-const MAC = /Mac/.test(navigator.userAgent);
+export const MAC = /Mac/.test(navigator.userAgent);
 /** Alt, never Alt with an arrow to the side (Back and Forward in Windows' browsers), nor the Windows key. */
 const alt = (k: string) => (MAC ? `⌥${k}` : `Alt+${k}`);
 
@@ -19,7 +19,7 @@ export const KEY = {
   undo: "Esc",
   nextScreen: alt("PageDown"),
   lastScreen: alt("PageUp"),
-  find: alt("/"),
+  find: MAC ? "⌘F" : "Ctrl+F",
   help: "?",
 };
 
@@ -37,7 +37,7 @@ const LIST: [string[], string][] = [
   [[KEY.down, KEY.up], "Next or previous in the list, from anywhere"],
   [[KEY.undo], "Undo my change. Again, to put it back"],
   [[KEY.nextScreen, KEY.lastScreen], `Next or previous screen${MAC ? ". On a laptop, hold Fn with ⌥↓ or ⌥↑" : ""}`],
-  [[KEY.find, "/"], "Find a string. / alone works when you’re not typing"],
+  [[KEY.find], "Find a string. Again, for the browser’s own Find"],
   [[KEY.help], "This list, when you’re not typing"],
 ];
 

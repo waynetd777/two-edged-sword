@@ -171,12 +171,16 @@ nav,
   border-radius: 9px;
   overflow: auto;
 }
+/* Only the list scrolls, so the box to find a string in is always there. */
+nav {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 nav h2 {
   box-sizing: border-box;
+  flex: none;
   height: 40px;
-  z-index: 2;
-  position: sticky;
-  top: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -190,14 +194,18 @@ nav h2 button {
 nav input {
   display: block;
   width: calc(100% - 24px);
-  margin: 0 12px 6px;
+  flex: none;
+  margin: 4px 12px 8px;
 }
 nav ul {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   list-style: none;
 }
 nav .section {
   position: sticky;
-  top: 40px;
+  top: 0;
   z-index: 1;
   display: flex;
   justify-content: space-between;
@@ -213,7 +221,7 @@ nav .section h3 {
   font-weight: 600;
 }
 nav li button {
-  scroll-margin-top: 72px;
+  scroll-margin-top: 32px;
   width: 100%;
   display: flex;
   align-items: center;

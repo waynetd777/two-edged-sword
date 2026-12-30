@@ -19,7 +19,7 @@ import { changedKeys, type Draft, loadDraft, saveDraft, type Status, status } fr
 import type { FromFrame, Side, ToFrame } from "./messages";
 import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
 import { type Guide, loadGuide } from "./guideFiles";
-import { atEdge, KEY, KeyList } from "./keys";
+import { atEdge, KEY, KeyList, MAC } from "./keys";
 import GROUPED from "virtual:groups";
 import { type Option, Picker } from "./Picker";
 import { PHONE_GROUPS, PHONE_SCREENS } from "./phoneScreens";
@@ -554,9 +554,16 @@ function Editor() {
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [key, listed]);
+  // What's found is read from the top.
+  useEffect(() => {
+    if (filter) list.current?.scrollTo({ top: 0 });
+  }, [filter]);
   useEffect(() => {
     if (!cursor) return;
-    if (cursor.in === "find") return find.current?.select();
+    if (cursor.in === "find") {
+      find.current?.focus();
+      return find.current?.select();
+    }
     if (cursor.in === "list") return list.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true });
     const box = edit.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>("textarea, .forms input");
     box?.focus();
@@ -632,7 +639,7 @@ function Editor() {
           undone.current = null;
           change(key, was.entry);
         });
-    } else if ((e.key === "/" && !mod && !typing) || (alt && e.code === "Slash"))
+    } else if (e.key.toLowerCase() === "f" && (MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey) && !e.altKey && !e.shiftKey && !finding)
       act(() => {
         setAll(true);
         setFinished(false);
@@ -857,7 +864,7 @@ function Editor() {
               <input
                 ref={find}
                 type="search"
-                placeholder="Find in English or the translation"
+                placeholder={`Find in English or the translation (${KEY.find})`}
                 aria-label="Find a string"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
