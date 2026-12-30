@@ -13,7 +13,8 @@ import type { Deed, FromFrame, Path, Side, ToFrame } from "./messages";
 import { hasTags, read, remake, strip, wrap } from "./tags";
 
 export const q = new URLSearchParams(location.search);
-export const lang = (q.get("lang") ?? "en") as i18n.Lang;
+/** One of the app's languages, or English: the address could ask for anything, "__proto__" too. */
+export const lang = (Object.keys(DICTS).find((l) => l === q.get("lang")) ?? "en") as i18n.Lang;
 const side: Side = lang === "en" ? "en" : "to";
 const tell = (m: FromFrame) => window.parent.postMessage(m, location.origin);
 

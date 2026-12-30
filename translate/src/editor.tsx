@@ -105,7 +105,7 @@ const STATUS: Record<Status, string> = {
 /** A piece of a guide without its Markdown, for the list. */
 const plain = (s: string) =>
   s
-    .replace(/<!-- .*? -->/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\*\*|`/g, "");
 

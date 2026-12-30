@@ -9,16 +9,19 @@ import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import { helpHtml } from "../../src/guides";
 import { forPlatform } from "../../src/helpMd";
 import { isRtl, type Lang } from "../../src/i18n";
+import { DICTS } from "../../src/lang/index.ts";
 import "../../src/styles.css";
 import { loadDraft } from "./drafts";
-import { type GuideId, type Piece, SYSTEMS } from "./guide";
+import { GUIDES, type Piece, SYSTEMS } from "./guide";
 import { loadGuide } from "./guideFiles";
 import type { FromFrame, Side, ToFrame } from "./messages";
 import { showTheme, theme } from "./theme";
 import "./guide.css";
 
 const q = new URLSearchParams(location.search);
-const lang = q.get("lang") as Lang;
+// Only the app's languages and guides, whatever the address asks for.
+const lang = (Object.keys(DICTS).find((l) => l === q.get("lang")) ?? "en") as Lang;
+const id = GUIDES.find((g) => `guide:${g}` === q.get("screen")) ?? GUIDES[0];
 const side: Side = lang === "en" ? "en" : "to";
 const tell = (m: FromFrame) => window.parent.postMessage(m, location.origin);
 const root = document.getElementById("guide")!;
@@ -35,7 +38,7 @@ function markdown(p: Piece, words: string, next: Piece | undefined, header: bool
 
 async function start() {
   showTheme(theme());
-  const guide = await loadGuide(q.get("screen")!.replace("guide:", "") as GuideId, lang);
+  const guide = await loadGuide(id, lang);
   const at = new Map(guide.names.map((n, i) => [n, i]));
   const words = guide.to.map((p) => p.text);
   if (side === "to")

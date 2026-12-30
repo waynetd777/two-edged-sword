@@ -80,7 +80,7 @@ export function groups(keys: string[], app: "desktop" | "mobile", root: string):
   const rest: string[] = [];
   for (const key of keys) {
     // As Prettier writes it: in double quotes, or single ones round a double.
-    const written = [JSON.stringify(key), `'${key.replace(/'/g, "\\'")}'`];
+    const written = [JSON.stringify(key), `'${key.replace(/[\\']/g, "\\$&")}'`];
     const said = areas.flatMap((area) => {
       const at = written.map((w) => area.text.indexOf(w)).filter((i) => i >= 0);
       return at.length ? [{ area, at: Math.min(...at) }] : [];

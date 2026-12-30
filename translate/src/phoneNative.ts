@@ -124,7 +124,7 @@ export async function installPhone(scene: PhoneScene, prefs: Record<string, unkn
   window.fetch = (to, init) => {
     const url = new URL(to instanceof Request ? to.url : String(to), location.href);
     if (url.origin === location.origin || url.protocol === "blob:" || url.protocol === "data:") return fetched(to, init);
-    if (url.hostname.endsWith("lrclib.net")) return Promise.resolve(Response.json(url.pathname.endsWith("/get") ? lyrics : [lyrics]));
+    if (url.hostname === "lrclib.net") return Promise.resolve(Response.json(url.pathname.endsWith("/get") ? lyrics : [lyrics]));
     return Promise.reject(new Error("not in the translation page"));
   };
 
