@@ -9,7 +9,7 @@ import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { Commentary, LibraryInfo, ModuleInfo, Range, SearchResults, Verse, VerseHit } from "../../src/api";
 import type { Scene } from "./screens";
 
-interface Data {
+export interface Data {
   modules: ModuleInfo[];
   sizes: [number, number, number][];
   /** By "kjv.43.3". */
@@ -35,19 +35,19 @@ const VOICES = [
 ];
 const NO_CLI = { path: null, version: null, models: [] };
 const hymn = (id: string, name: string, artist: string, year: number) => ({ id, name, artist, genre: "Hymns", year });
-const HYMNS = [
+export const HYMNS = [
   hymn("h1", "Amazing Grace", "John Newton", 1779),
   hymn("h2", "Be Thou My Vision", "Traditional", 1912),
   hymn("h3", "Holy, Holy, Holy", "Reginald Heber", 1826),
   hymn("h4", "It Is Well with My Soul", "Horatio Spafford", 1876),
 ];
 const MONTHS = "January February March April May June July August September October November December".split(" ");
-const DAYS = MONTHS.flatMap((m, i) => Array.from({ length: new Date(2024, i + 1, 0).getDate() }, (_, d) => `${m} ${d + 1}`));
+export const DAYS = MONTHS.flatMap((m, i) => Array.from({ length: new Date(2024, i + 1, 0).getDate() }, (_, d) => `${m} ${d + 1}`));
 
-const json = async <T>(name: string) => (await (await fetch(`data/${name}.json`)).json()) as T;
+export const json = async <T>(name: string) => (await (await fetch(`data/${name}.json`)).json()) as T;
 
 /** The demo reader's days, moved so the day they were made for is today. */
-function toToday<T>(v: T, day: string): T {
+export function toToday<T>(v: T, day: string): T {
   const utc = (s: string) => Date.parse(`${s}T00:00:00Z`);
   const now = new Date();
   const by = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - utc(day);

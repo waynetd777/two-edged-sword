@@ -22,6 +22,7 @@ import type { FromFrame, Side, ToFrame } from "./messages";
 import { guideAdvice, type GuideId, guideOf, guideProblems, GUIDES, type Piece } from "./guide";
 import { type Guide, loadGuide } from "./guideFiles";
 import { type Option, Picker } from "./Picker";
+import { PHONE_GROUPS, PHONE_SCREENS } from "./phoneScreens";
 import { GROUPS, SCREENS } from "./screens";
 import { keepTheme, showTheme, theme as firstTheme } from "./theme";
 import { Tooltips } from "./Tooltips";
@@ -32,8 +33,10 @@ const TARGETS = LANGS.filter((l) => l.id !== "en" && DICTS[l.id]);
 const NAMES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
 /** A language's name in English; not every browser knows Classical Syriac's. */
 const inEnglish = (l: Lang): string => NAMES.of(l) ?? (l === "syc" ? "Syriac" : LANGS.find((x) => x.id === l)!.label);
-// The phone app's own strings aren't in the desktop app, so nobody could see them here.
+// The strings only the phone app has are counted and listed with it, and all the rest with the desktop's:
+// those the two share are the same translation, so it's enough to check them in one.
 const PHONE = { ...phoneApp, ...phoneQuiet, ...phoneRead, ...phoneStudy };
+const PHONE_KEYS = Object.keys(PHONE);
 const KEYS = Object.keys(en).filter((k) => !(k in PHONE));
 /** The help guides, in the Screen menu after the app's own screens. */
 const HELP: Record<GuideId, string> = {
@@ -49,17 +52,30 @@ const HELP: Record<GuideId, string> = {
   library: "Library",
   phone: "The phone app’s guide",
 };
-const PAGES: { id: string; name: string; width?: number }[] = [
-  ...SCREENS,
-  ...GUIDES.map((g) => ({ id: `guide:${g}`, name: HELP[g], width: 820 })),
-];
+interface Page {
+  id: string;
+  name: string;
+  /** The window's width, before it's scaled to fit. */
+  width?: number;
+}
+const guidePage = (g: GuideId): Page => ({ id: `guide:${g}`, name: HELP[g], width: 820 });
+/** An iPhone's width; editor.css has its shape. */
+const PHONE_WIDTH = 393;
+type App = "desktop" | "mobile";
+const PAGES: Record<App, Page[]> = {
+  desktop: [...SCREENS, ...GUIDES.filter((g) => g !== "phone").map(guidePage)],
+  mobile: [...PHONE_SCREENS.map((x) => ({ ...x, width: PHONE_WIDTH })), guidePage("phone")],
+};
+const pageOf = (id: string | null) => [...PAGES.desktop, ...PAGES.mobile].find((x) => x.id === id);
+const appOf = (id: string): App => (PAGES.mobile.some((x) => x.id === id) ? "mobile" : "desktop");
 const LANGUAGES: Option[] = TARGETS.map((l) => ({ id: l.id, name: inEnglish(l.id), also: l.label })).sort((a, b) =>
   a.name.localeCompare(b.name, "en"),
 );
-const PLACES: Option[] = [
-  ...GROUPS.flatMap((g) => g.screens.map((x) => ({ id: x.id, name: x.name, group: g.name }))),
-  ...GUIDES.map((g) => ({ id: `guide:${g}`, name: HELP[g], group: "Help guides" })),
+const places = (app: App, groups: { name: string; screens: { id: string; name: string }[] }[]): Option[] => [
+  ...groups.flatMap((g) => g.screens.map((x) => ({ id: x.id, name: x.name, group: g.name }))),
+  ...PAGES[app].filter((x) => x.id.startsWith("guide:")).map((x) => ({ id: x.id, name: x.name, group: "Help guides" })),
 ];
+const PLACES: Record<App, Option[]> = { desktop: places("desktop", GROUPS), mobile: places("mobile", PHONE_GROUPS) };
 const SYSTEM: Record<string, string> = { mac: "a Mac", windows: "Windows", ios: "an iPhone or iPad", android: "Android" };
 /** The app's window, before it's scaled to fit. */
 const WIDTH = 1100;
@@ -108,7 +124,8 @@ function Frame({
     o.observe(box.current!);
     return () => o.disconnect();
   }, []);
-  const { width = WIDTH, name } = PAGES.find((s) => s.id === screen)!;
+  const { width = WIDTH, name } = pageOf(screen)!;
+  const page = screen.startsWith("guide:") ? "guide" : appOf(screen) === "mobile" ? "phone" : "app";
   const scale = size.w / width;
   return (
     <section className="pane">
@@ -127,7 +144,7 @@ function Frame({
         <iframe
           ref={frame}
           aria-label={`The ${screen.startsWith("guide:") ? "help" : "app"} in ${side === "en" ? "English" : inEnglish(lang)}`}
-          src={`${screen.startsWith("guide:") ? "guide" : "app"}.html?lang=${lang}&screen=${screen}${screen.startsWith("tray") ? "&view=tray" : ""}`}
+          src={`${page}.html?lang=${lang}&screen=${screen}${screen.startsWith("tray") ? "&view=tray" : ""}`}
           onLoad={onLoad}
           style={{ width, height: size.h / scale, transform: `scale(${scale})` }}
         />
@@ -175,7 +192,7 @@ function Editor() {
     const want = url.get("lang") ?? localStorage.getItem("tes-translate-lang");
     return TARGETS.find((l) => l.id === want)?.id ?? TARGETS[0].id;
   });
-  const [screen, setScreen] = useState(() => PAGES.find((s) => s.id === url.get("screen"))?.id ?? SCREENS[0].id);
+  const [screen, setScreen] = useState(() => pageOf(url.get("screen"))?.id ?? SCREENS[0].id);
   const [draft, setDraft] = useState<Draft>(() => loadDraft(lang));
   const [pick, setPick] = useState(true);
   const [key, setKey] = useState<string | null>(() =>
@@ -196,6 +213,8 @@ function Editor() {
   const other = theme === "dark" ? "light" : "dark";
   const started = Object.keys(draft.edits).length > 0 || Object.keys(draft.ok).length > 0;
   const inHelp = screen.startsWith("guide:");
+  const app = appOf(screen);
+  const mobile = app === "mobile";
   /** The language's help guides, once loaded. */
   const [guides, setGuides] = useState<{ lang: Lang; all: Guide[] } | null>(null);
   useEffect(() => {
@@ -349,7 +368,8 @@ function Editor() {
     setHere([]);
     choose(null, false);
   };
-  const after = PAGES[(PAGES.findIndex((x) => x.id === screen) + 1) % PAGES.length];
+  const pages = PAGES[app];
+  const after = pages[(pages.findIndex((x) => x.id === screen) + 1) % pages.length];
   /** Chooses a string from the list, opening the guide it's in when that's another. */
   const go = (k: string) => {
     const g = guideOf(k);
@@ -373,7 +393,7 @@ function Editor() {
   };
 
   // The help is counted by itself, as its pieces are far longer than the app's strings.
-  const keys = inHelp ? pieceKeys : KEYS;
+  const keys = inHelp ? pieceKeys : mobile ? PHONE_KEYS : KEYS;
   const done = keys.filter((k) => !left(draft, k)).length;
   const listed = useMemo(() => {
     if (!all) return seen;
@@ -437,11 +457,23 @@ function Editor() {
             setSeen([]);
           }}
         />
+        <div className="seg" role="group" aria-label="App">
+          {(["desktop", "mobile"] as const).map((a) => (
+            <button
+              key={a}
+              aria-pressed={app === a}
+              data-tip={a === "desktop" ? "The app on a computer" : "The app on a phone"}
+              onClick={() => a !== app && show(PAGES[a][0].id)}
+            >
+              {a === "desktop" ? "Desktop" : "Mobile"}
+            </button>
+          ))}
+        </div>
         <Picker
           label="Screen"
           tip="The part of the app, or the help guide, to translate"
           find="Find a screen or guide"
-          options={PLACES}
+          options={PLACES[app]}
           value={screen}
           onChange={show}
         />
@@ -460,7 +492,7 @@ function Editor() {
         <span className="grow" />
         <span
           className="progress"
-          data-tip={`What you’ve checked or changed, of ${inHelp ? "all the help guides" : "every string in the app"}`}
+          data-tip={`What you’ve checked or changed, of ${inHelp ? "all the help guides" : mobile ? "the strings only the phone app has. The rest are counted with the desktop app" : "every string in the desktop app"}`}
         >
           <progress max={keys.length} value={done} aria-label={inHelp ? "Help done" : "Strings done"} /> {done.toLocaleString("en")} of{" "}
           {keys.length.toLocaleString("en")} {inHelp ? "in the help done" : "done"}
@@ -508,149 +540,160 @@ function Editor() {
 
       {guideMissing && <p className="warn">This guide isn’t translated yet, so both sides are in English and it can’t be changed here.</p>}
 
-      <main>
-        <Frame side="en" lang="en" screen={screen} frame={enFrame} onLoad={loaded("en")} opening={ready.en.split(" ")[1] !== screen} />
-        <Frame side="to" lang={lang} screen={screen} frame={toFrame} onLoad={loaded("to")} opening={ready.to !== at} />
-      </main>
+      <div className={`work ${mobile && !inHelp ? "mobile" : ""}`}>
+        <main>
+          <Frame side="en" lang="en" screen={screen} frame={enFrame} onLoad={loaded("en")} opening={ready.en.split(" ")[1] !== screen} />
+          <Frame side="to" lang={lang} screen={screen} frame={toFrame} onLoad={loaded("to")} opening={ready.to !== at} />
+        </main>
 
-      <footer>
-        <nav aria-label="Strings">
-          <h2>
-            <span className="seg" role="group" aria-label="Which strings are listed">
-              <button aria-pressed={!all} data-tip={`Only what’s in this ${inHelp ? "guide" : "screen"}`} onClick={() => setAll(false)}>
-                {inHelp ? "This guide" : "This screen"}
-              </button>
-              <button
-                aria-pressed={all}
-                data-tip={inHelp ? "Every piece of every guide" : "Every string, with those no screen shows, such as errors"}
-                onClick={() => setAll(true)}
-              >
-                {inHelp ? "All the help" : "All strings"}
-              </button>
-            </span>
-            <span data-tip="Checked or changed, of those listed">{listed.length ? `${doneHere} of ${listed.length}` : ""}</span>
-          </h2>
-          {all && (
-            <input
-              type="search"
-              placeholder="Find in English or the translation"
-              aria-label="Find a string"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-          )}
-          <ul ref={list}>
-            {listed.map((k) => (
-              <li key={k}>
+        <footer>
+          <nav aria-label="Strings">
+            <h2>
+              <span className="seg" role="group" aria-label="Which strings are listed">
+                <button aria-pressed={!all} data-tip={`Only what’s in this ${inHelp ? "guide" : "screen"}`} onClick={() => setAll(false)}>
+                  {inHelp ? "This guide" : "This screen"}
+                </button>
                 <button
-                  aria-current={k === key}
-                  data-tip={`${short(plain(text(from[k])))}\n${STATUS[status(k, draft, dict, from)]}`}
-                  onClick={() => {
-                    setHere([]);
-                    go(k);
-                  }}
-                >
-                  <i className={status(k, draft, dict, from)} />
-                  {plain(text(from[k]))}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="edit">
-          {key === null ? (
-            <p className="hint">
-              {note ||
-                (inHelp
-                  ? "Click a heading, paragraph, list item or table cell on either side to check or change its translation."
-                  : "Click any words in either picture to check or change their translation. For a button without words, this shows its tooltip.")}
-            </p>
-          ) : (
-            <>
-              {here.length > 1 && (
-                <div className="here">
-                  {here.map((k) => (
-                    <button key={k} aria-pressed={k === key} data-tip={short(plain(text(from[k])))} onClick={() => choose(k, false)}>
-                      {plain(text(from[k]))}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <p className="source">
-                {text(from[key])
-                  .split(/(\{\w+\})/)
-                  .map((s, i) =>
-                    i % 2 ? (
-                      <code key={i} data-tip="The app puts a name or number here. Keep it just as it is, wherever it goes in your sentence">
-                        {s}
-                      </code>
-                    ) : (
-                      s
-                    ),
-                  )}
-              </p>
-              <Fields
-                lang={lang}
-                src={from[key] ?? ""}
-                value={value}
-                onChange={(e) => change(key, kinds.has(key) ? text(e).replace(/\n/g, " ") : e)}
-              />
-              {[...wrong, ...advice].map((w) => (
-                <p className="warn" key={w}>
-                  {w}
-                </p>
-              ))}
-              <div className="acts">
-                <span
+                  aria-pressed={all}
                   data-tip={
-                    wrong.length
-                      ? "Fix what’s noted above first"
-                      : `Marks it as checked and goes to the next (${MAC ? "⌘↩" : "Ctrl+Enter"})`
+                    inHelp
+                      ? "Every piece of every guide"
+                      : mobile
+                        ? "Every string only the phone app has, with those no screen shows, such as errors"
+                        : "Every string, with those no screen shows, such as errors"
                   }
+                  onClick={() => setAll(true)}
                 >
-                  <button className="primary" onClick={right} disabled={!!wrong.length}>
-                    Looks right
-                  </button>
-                </span>
-                <button data-tip="Leaves it unchecked and goes to the next" onClick={() => next()}>
-                  Skip
+                  {inHelp ? "All the help" : "All strings"}
                 </button>
-                {note && (
-                  <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
-                    {inHelp ? "Next guide" : "Next screen"}
+              </span>
+              <span data-tip="Checked or changed, of those listed">{listed.length ? `${doneHere} of ${listed.length}` : ""}</span>
+            </h2>
+            {all && (
+              <input
+                type="search"
+                placeholder="Find in English or the translation"
+                aria-label="Find a string"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            )}
+            <ul ref={list}>
+              {listed.map((k) => (
+                <li key={k}>
+                  <button
+                    aria-current={k === key}
+                    data-tip={`${short(plain(text(from[k])))}\n${STATUS[status(k, draft, dict, from)]}`}
+                    onClick={() => {
+                      setHere([]);
+                      go(k);
+                    }}
+                  >
+                    <i className={status(k, draft, dict, from)} />
+                    {plain(text(from[k]))}
                   </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="edit">
+            {key === null ? (
+              <p className="hint">
+                {note ||
+                  (inHelp
+                    ? "Click a heading, paragraph, list item or table cell on either side to check or change its translation."
+                    : "Click any words in either picture to check or change their translation. For a button without words, this shows its tooltip.")}
+              </p>
+            ) : (
+              <>
+                {here.length > 1 && (
+                  <div className="here">
+                    {here.map((k) => (
+                      <button key={k} aria-pressed={k === key} data-tip={short(plain(text(from[k])))} onClick={() => choose(k, false)}>
+                        {plain(text(from[k]))}
+                      </button>
+                    ))}
+                  </div>
                 )}
-                {draft.edits[key] !== undefined && (
-                  <button data-tip="Puts back the app’s own translation" onClick={() => undo(key)}>
-                    Undo my change
+                <p className="source">
+                  {text(from[key])
+                    .split(/(\{\w+\})/)
+                    .map((s, i) =>
+                      i % 2 ? (
+                        <code
+                          key={i}
+                          data-tip="The app puts a name or number here. Keep it just as it is, wherever it goes in your sentence"
+                        >
+                          {s}
+                        </code>
+                      ) : (
+                        s
+                      ),
+                    )}
+                </p>
+                <Fields
+                  lang={lang}
+                  src={from[key] ?? ""}
+                  value={value}
+                  onChange={(e) => change(key, kinds.has(key) ? text(e).replace(/\n/g, " ") : e)}
+                />
+                {[...wrong, ...advice].map((w) => (
+                  <p className="warn" key={w}>
+                    {w}
+                  </p>
+                ))}
+                <div className="acts">
+                  <span
+                    data-tip={
+                      wrong.length
+                        ? "Fix what’s noted above first"
+                        : `Marks it as checked and goes to the next (${MAC ? "⌘↩" : "Ctrl+Enter"})`
+                    }
+                  >
+                    <button className="primary" onClick={right} disabled={!!wrong.length}>
+                      Looks right
+                    </button>
+                  </span>
+                  <button data-tip="Leaves it unchecked and goes to the next" onClick={() => next()}>
+                    Skip
                   </button>
-                )}
-                <span className="hint">
-                  {note ||
-                    STATUS[status(key, draft, dict, from)] +
-                      (seen.length && !seen.includes(key) ? (inHelp ? " · not in this guide" : " · not on this screen") : "") +
-                      (kinds.get(key)?.only ? ` · shown on ${SYSTEM[kinds.get(key)!.only!]} only` : "")}
-                </span>
+                  {note && (
+                    <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
+                      {inHelp ? "Next guide" : "Next screen"}
+                    </button>
+                  )}
+                  {draft.edits[key] !== undefined && (
+                    <button data-tip="Puts back the app’s own translation" onClick={() => undo(key)}>
+                      Undo my change
+                    </button>
+                  )}
+                  <span className="hint">
+                    {note ||
+                      STATUS[status(key, draft, dict, from)] +
+                        (seen.length && !seen.includes(key) ? (inHelp ? " · not in this guide" : " · not on this screen") : "") +
+                        (kinds.get(key)?.only ? ` · shown on ${SYSTEM[kinds.get(key)!.only!]} only` : "")}
+                  </span>
+                </div>
+              </>
+            )}
+            {key === null && (
+              <div className="acts">
+                <button
+                  className="primary"
+                  data-tip="Goes through them one by one, in order"
+                  onClick={() => next()}
+                  disabled={!listed.length}
+                >
+                  Start with the first unchecked
+                </button>
+                <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
+                  {inHelp ? "Next guide" : "Next screen"}
+                </button>
               </div>
-            </>
-          )}
-          {key === null && (
-            <div className="acts">
-              <button
-                className="primary"
-                data-tip="Goes through them one by one, in order"
-                onClick={() => next()}
-                disabled={!listed.length}
-              >
-                Start with the first unchecked
-              </button>
-              <button data-tip={`Goes to “${after.name}”`} onClick={() => show(after.id)}>
-                {inHelp ? "Next guide" : "Next screen"}
-              </button>
-            </div>
-          )}
-        </div>
-      </footer>
+            )}
+          </div>
+        </footer>
+      </div>
       <Tooltips />
     </div>
   );

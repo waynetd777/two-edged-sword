@@ -46,7 +46,7 @@ header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px 12px;
 }
 h1 {
   font-size: 15px;
@@ -103,6 +103,13 @@ button:disabled {
 }
 .seg button:last-child {
   border-radius: 0 7px 7px 0;
+}
+.work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 main {
   flex: 1;
@@ -263,6 +270,32 @@ textarea {
   white-space: nowrap;
   font-size: 12px;
 }
+/* Two phones side by side, as tall as there's room for, with the strings beside them. */
+.work.mobile {
+  container-type: size;
+  flex-direction: row;
+  gap: 18px;
+}
+.mobile main {
+  flex: none;
+  grid-template: auto / auto auto;
+  align-content: start;
+}
+.mobile .pane {
+  width: min(31cqw, calc((100cqh - 42px) * 393 / 852));
+  border-radius: 22px;
+}
+.mobile .screen {
+  flex: none;
+  aspect-ratio: 393 / 852;
+}
+.mobile footer {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  grid-template: minmax(0, 2fr) minmax(0, 3fr) / 1fr;
+  padding: 2px 0 6px;
+}
 [hidden] {
   display: none !important;
 }
@@ -286,7 +319,7 @@ textarea {
   gap: 8px;
 }
 .picked {
-  width: 210px;
+  width: 196px;
   display: flex;
   align-items: center;
   gap: 8px;

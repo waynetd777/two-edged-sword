@@ -43,6 +43,7 @@ USED = [
     "ylt.bbli",
     "jfb.cmti",
     "wesley.cmti",
+    "tsk.cmti",
     "easton.dcti",
     "strong.lexi",
     "kjc.lexi",
@@ -68,7 +69,7 @@ TOPICS = [
     "Spirit",
     "Truth",
 ]
-NUMBERS = ["G25", "G26", "G27", "G5368"]
+NUMBERS = ["G3439", "G25", "G26", "G27", "G5368"]
 WORD = "G26"
 SEARCH = "shepherd"
 MAP = "12. Jerusalem in the Time of Jesus"

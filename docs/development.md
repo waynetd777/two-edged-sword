@@ -294,12 +294,14 @@ The interface language is a setting (Settings › Appearance › Language, `sett
 
 ### The translation page
 
-`make translate` opens a page for checking translations (`translate/`), a proof of concept so far: it runs on your computer only, and has the desktop app but not the phone's. The app shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. The help guides, the phone's too, are at the end of the Screen menu: click a heading, paragraph, list item or table cell. **Use the app** makes clicks work the app instead, in both.
+`make translate` opens a page for checking translations (`translate/`), a proof of concept so far: it runs on your computer only. The app, **Desktop** or **Mobile**, shows in English beside the language being checked. Click words in either to change their translation, which shows at once. **All strings** lists the ones no screen shows, such as errors. The help guides are at the end of the Screen menu, the phone's under Mobile: click a heading, paragraph, list item or table cell. **Use the app** makes clicks work the app instead, in both.
 
 - Work is kept in the browser. **Download my work** makes a file, and `python3 tools/dictcheck.py apply <file>` puts it in the dictionary and the guides, then `npx prettier --write src/lang`.
 - The app runs in a browser there, so `translate/src/native.ts` stands in for Rust. A command it doesn't know answers null: add one there when a screen needs it.
 - Its Bibles, books and invented reader are in `translate/public/data/`, made by `tools/translate_data.py` from public-domain modules and the tutorials' demo home.
 - Its screens are scenes (`translate/src/screens.ts`), as in `src/scene.ts`. Their `pace` hurries the waits between a scene's steps, as nothing there takes time to load. Add one there when a screen is added to the app; labels it clicks are named in English.
+- Mobile is the phone app as an iPhone shows it (`translate/src/phone.ts`). `phoneNative.ts` stands in for its Rust side and plugin, and gives it a store of its own, so what it keeps never mixes with the page's. Its screens (`phoneScreens.ts`) are what the phone has saved, its debug scene words (`TES_SCENE`), then what to press. What only an iPad or Android says is in **All strings**.
+- Mobile counts and lists the strings only the phone app has (`src/lang/en/phone*.ts`). Those it shares with the desktop are counted there.
 - A guide is split into pieces by `translate/src/guide.ts`. A piece is matched to its English by its place, so a translated guide must have the same headings, paragraphs, list items and table cells in the same order: `tools/translate_test.ts` checks every one.
 - A string in `tools/i18n-untranslated.txt` may be missing from a language, and shows in English until someone translates it. The page lists it as still in English.
 - `setTagger` in `src/i18n.ts` lets the page mark what `t()` and `pn()` return with invisible characters, to know which string a piece of text is. The apps never set it.

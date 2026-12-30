@@ -8,7 +8,8 @@ import { dirname, resolve } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// The translation page: index.html is the page, app.html the desktop app running inside it, twice, and guide.html a help guide in its place.
+// The translation page: index.html is the page, app.html the desktop app running inside it, twice, phone.html the phone app and guide.html
+// a help guide in its place.
 export default defineConfig({
   root: here,
   base: "./",
@@ -18,6 +19,6 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    rollupOptions: { input: ["index.html", "app.html", "guide.html"].map((f) => resolve(here, f)) },
+    rollupOptions: { input: ["index.html", "app.html", "phone.html", "guide.html"].map((f) => resolve(here, f)) },
   },
 });
