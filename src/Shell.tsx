@@ -426,11 +426,19 @@ export function SearchField({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       className="field"
-      style={{ marginInlineStart: 16, flexGrow: 1, maxWidth: 420, cursor: "text", textAlign: "start" }}
+      style={{ marginInlineStart: 16, flexGrow: 1, minWidth: 90, maxWidth: 420, cursor: "text", textAlign: "start" }}
       onClick={onOpen}
+      onMouseEnter={(e) => {
+        // The whole hint as a tooltip, when there isn't room for it.
+        const hint = e.currentTarget.querySelector("span")!;
+        if (hint.scrollWidth > hint.clientWidth) e.currentTarget.dataset.tip = t("Search, or type a reference like rom 8 28");
+        else delete e.currentTarget.dataset.tip;
+      }}
     >
       <Icon name="search" />
-      <span style={{ flexGrow: 1, color: "var(--muted)" }}>{t("Search, or type a reference like rom 8 28")}</span>
+      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--muted)" }}>
+        {t("Search, or type a reference like rom 8 28")}
+      </span>
       <span className="kbd">{shortcut("⌘K")}</span>
     </button>
   );
