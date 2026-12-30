@@ -4,7 +4,7 @@
 import { DICTIONARY_ORDER, studyModules } from "../../src/study";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { fmtRef } from "../../src/bible";
+import { fmtRefUI } from "../../src/booknames";
 import { renderHtml, Token } from "../../src/esword";
 import { Guess, guessWord, Lex, loadLex, wordTopics } from "../../src/lexicon";
 import { studyTarget, WORD_LIMITS, WORDS } from "../../src/words";
@@ -267,7 +267,7 @@ export function WordSheet({
           <h2 style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             <bdi>“{tok?.text}”</bdi>{" "}
             <span className="m" style={{ fontWeight: 400, fontSize: 14 }}>
-              {fmtRef(at)}
+              {fmtRefUI(at)}
             </span>
           </h2>
           <button className="done" onClick={onClose}>

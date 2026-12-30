@@ -9,7 +9,8 @@ import { announcement, announces } from "../../src/passage";
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { t } from "../../src/i18n";
-import { fmtRef, stepChapter } from "../../src/bible";
+import { stepChapter } from "../../src/bible";
+import { fmtRefUI } from "../../src/booknames";
 import { isLatin, LISTEN_SPEEDS, scriptOf, SLEEP_MINUTES, speakable, speechText, spokenChapter } from "../../src/spoken";
 import { bibleSizes } from "../../src/sizes";
 import { listNumbers, plainText } from "../../src/esword";
@@ -125,7 +126,7 @@ async function speakFrom(bible: string, book: number, chapter: number, verse: nu
   await call("speak", {
     items,
     rate: state.speed,
-    title: fmtRef({ book, chapter }),
+    title: fmtRefUI({ book, chapter }),
     voice: saved<string | null>("listenVoice", null),
     stopAt: sleepAt,
   }).catch((e) => {

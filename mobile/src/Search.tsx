@@ -4,7 +4,7 @@
 import { READ_START } from "../../src/reading";
 import { studyModules } from "../../src/study";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fmtRef, parseRef, Ref } from "../../src/bible";
+import { parseRef, Ref } from "../../src/bible";
 import { docSegments, plainText, renderHtml, tokenize } from "../../src/esword";
 import {
   commentRef,
@@ -32,7 +32,7 @@ import { useJournal } from "./journal";
 import { entryDate, openEntry } from "./JournalEdit";
 import { NavButtons } from "./NavButtons";
 import { bidiIsolate, modDir, pn, t } from "../../src/i18n";
-import { sectionName } from "../../src/booknames";
+import { fmtRefUI, sectionName } from "../../src/booknames";
 
 type Scope = SearchScope;
 
@@ -361,7 +361,7 @@ export function Search({
         {asRef && q.trim() !== ran && (
           <div className="list" style={{ marginBottom: 12 }}>
             <button className="row" onClick={() => onJump({ ref: asRef })}>
-              <span className="grow">{t("Go to {ref}", { ref: fmtRef(asRef) })}</span>
+              <span className="grow">{t("Go to {ref}", { ref: fmtRefUI(asRef) })}</span>
               <span className="m">›</span>
             </button>
           </div>
@@ -408,7 +408,7 @@ export function Search({
                     <div className="hits">
                       {res.bible.hits.map((h) => (
                         <button key={`${h.book}.${h.chapter}.${h.verse}`} className="hit" onClick={() => onJump({ ref: h })}>
-                          <span className="ref">{fmtRef(h)}</span>
+                          <span className="ref">{fmtRefUI(h)}</span>
                           <span className="txt" dir={modDir(bmod)}>
                             {mark(plain(h.text), terms, whole)}
                           </span>
@@ -448,7 +448,7 @@ export function Search({
                               onJump({ ref: { book: ref.book, chapter: ref.chapter, verse: ref.verse || 1 }, commentary: m.module })
                             }
                           >
-                            <span className="ref">{fmtRef(ref)}</span>
+                            <span className="ref">{fmtRefUI(ref)}</span>
                             <span className="txt small" dir="auto">
                               {mark(h.snippet, terms, whole)}
                             </span>

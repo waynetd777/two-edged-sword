@@ -3,7 +3,8 @@
 
 import { COMMENTARY_ORDER, commentariesHere, commentaryShown, orderModules, short, xrefCount, xrefModules } from "../../src/study";
 import { ReactNode, TouchEvent, useEffect, useRef, useState } from "react";
-import { book, fmtRef, Ref } from "../../src/bible";
+import { Ref } from "../../src/bible";
+import { bookName, fmtRefUI } from "../../src/booknames";
 import { tapWord } from "./WordSheet";
 import { renderHtml } from "../../src/esword";
 import { api, Commentary, Coverage, save, saved, scene, useLibraryKey } from "./api";
@@ -38,7 +39,7 @@ function useCommentary(module: string, at: Required<Pick<Ref, "book" | "chapter"
 }
 
 const span = (e: { chapterBegin: number; verseBegin: number; chapterEnd: number; verseEnd: number }, book: number) =>
-  fmtRef({
+  fmtRefUI({
     book,
     chapter: e.chapterBegin,
     verse: e.verseBegin,
@@ -209,7 +210,7 @@ export function Study({
       ));
     }
     const title = current?.title ?? module;
-    const words = tapWord(t("{commentary} on {ref}", { commentary: title, ref: fmtRef(noteAt) }));
+    const words = tapWord(t("{commentary} on {ref}", { commentary: title, ref: fmtRefUI(noteAt) }));
     const opts = {
       onRef: go,
       onStrongs: onWordStudy,
@@ -225,7 +226,7 @@ export function Study({
       <>
         {away && (
           <div className="away">
-            <span>{t("Following a note, away from {ref}", { ref: fmtRef(at) })}</span>
+            <span>{t("Following a note, away from {ref}", { ref: fmtRefUI(at) })}</span>
             <button
               className="mini accent"
               onClick={() => {
@@ -262,7 +263,7 @@ export function Study({
         {shown ? (
           <div className="entry">
             <p className="label">
-              <bdi>{title}</bdi> · {intro === "chapter" ? `${book(noteAt.book).name} ${noteAt.chapter}` : book(noteAt.book).name}
+              <bdi>{title}</bdi> · {intro === "chapter" ? fmtRefUI({ book: noteAt.book, chapter: noteAt.chapter }) : bookName(noteAt.book)}
             </p>
             <div className="prose" dir={dirOf(current?.id ?? module)} onClick={words}>
               {renderHtml(shown, opts)}
@@ -285,7 +286,7 @@ export function Study({
               ? current?.title
                 ? t("{title} has nothing on this verse.", { title: bidiIsolate(current.title) })
                 : t("This commentary has nothing on this verse.")
-              : t("No commentary in your library covers {ref}.", { ref: fmtRef(noteAt) })}
+              : t("No commentary in your library covers {ref}.", { ref: fmtRefUI(noteAt) })}
           </p>
         )}
       </>
@@ -307,7 +308,7 @@ export function Study({
           </div>
         )}
         <div className="shead">
-          <h2>{fmtRef(at)}</h2>
+          <h2>{fmtRefUI(at)}</h2>
           {actions ? (
             // Docked: the highlighter, bookmark, note and Compare on the right (in the phone's order), without the hint.
             <span className="dockacts">{actions}</span>
@@ -399,7 +400,7 @@ export function Study({
               : undefined,
           }))}
           module={current?.id ?? module}
-          hasLabel={t("Notes on {ref}", { ref: fmtRef(noteAt) })}
+          hasLabel={t("Notes on {ref}", { ref: fmtRefUI(noteAt) })}
           noneLabel={t("Nothing on this verse")}
           emptyLabel={t("None of your commentaries has notes here.")}
           onPick={(id) => {
@@ -423,7 +424,7 @@ function BookmarkButton({ at, bible }: { at: { book: number; chapter: number; ve
   return (
     <button
       className={`bmk ${on ? "on" : ""}`}
-      aria-label={on ? t("Remove the bookmark on {ref}", { ref: fmtRef(at) }) : t("Bookmark {ref}", { ref: fmtRef(at) })}
+      aria-label={on ? t("Remove the bookmark on {ref}", { ref: fmtRefUI(at) }) : t("Bookmark {ref}", { ref: fmtRefUI(at) })}
       aria-pressed={on}
       onClick={() => b.toggle(mark)}
     >

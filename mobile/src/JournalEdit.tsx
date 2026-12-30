@@ -8,6 +8,7 @@
 
 import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { fmtRef, parseRef, Ref } from "../../src/bible";
+import { fmtRefUI } from "../../src/booknames";
 import { bidiIsolate, getLang, intlLocale, pn, t, textDir } from "../../src/i18n";
 import { MdFormat, mdFormat, mdToHtml } from "../../src/md";
 import { Icon } from "./icons";
@@ -587,7 +588,7 @@ export function VerseNotes(
   const all = useJournal();
   // A verse's entries, or (a book's paragraph) the entries given, with what makes a new one.
   const es = "at" in p ? entriesOn(all, p.at) : p.entries;
-  const name = "at" in p ? fmtRef(p.at) : p.name;
+  const name = "at" in p ? fmtRefUI(p.at) : p.name;
   const onClose = p.onClose;
   const makeNew = () => (p.onNew ? p.onNew() : "at" in p && newEntry(p.at));
   return (

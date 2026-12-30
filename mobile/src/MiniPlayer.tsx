@@ -1,7 +1,7 @@
 // Copyright © 2026 Wayne Davies. Free software under the GNU General Public License, version 3 or later.
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
-import { fmtRef } from "../../src/bible";
+import { fmtRefUI } from "../../src/booknames";
 import { t } from "../../src/i18n";
 import { Icon } from "./icons";
 import { player, usePlayer } from "./player";
@@ -21,7 +21,7 @@ export function MiniPlayer() {
       </button>
       <span style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
         <span className="t" dir={pl.doc ? "auto" : undefined}>
-          {pl.doc ? pl.doc.chapter || pl.doc.title : fmtRef({ book: pl.book, chapter: pl.chapter, verse: pl.verse })}
+          {pl.doc ? pl.doc.chapter || pl.doc.title : fmtRefUI({ book: pl.book, chapter: pl.chapter, verse: pl.verse })}
         </span>
         <span className="s">{pl.paused ? t("Paused") : t("Listening")}</span>
       </span>

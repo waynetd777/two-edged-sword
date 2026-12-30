@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { book, fmtRef, Ref, SHORT } from "../../src/bible";
+import { book, Ref, SHORT } from "../../src/bible";
+import { bookName, fmtRefUI } from "../../src/booknames";
 import { renderHtml, tokenize } from "../../src/esword";
 import { Lex, lexEntry, loadLex, OtherEntry, otherEntries, relatedEntries, relatedGloss, renderingTopics } from "../../src/lexicon";
 import { DICTIONARY_ORDER, studyModules } from "../../src/study";
@@ -355,7 +356,7 @@ export function WordStudy({
             )}
 
             <p className="label" style={{ marginTop: 18 }}>
-              {versesLabel(verses, num, onlyBook ? book(onlyBook).name : null)}
+              {versesLabel(verses, num, onlyBook ? bookName(onlyBook) : null)}
               {onlyBook && (
                 <button className="link" style={{ marginLeft: 8 }} onClick={() => setOnlyBook(null)}>
                   {t("All books")}
@@ -365,7 +366,7 @@ export function WordStudy({
             <div className="hits">
               {verses?.map((v) => (
                 <button key={`${v.book}.${v.chapter}.${v.verse}`} className="hit" onClick={() => onJump({ ref: v })}>
-                  <span className="ref">{fmtRef(v)}</span>
+                  <span className="ref">{fmtRefUI(v)}</span>
                   <span className="txt" dir={dirOf(sb)}>
                     {tokenize(v.text)
                       .filter((t) => !t.note)
