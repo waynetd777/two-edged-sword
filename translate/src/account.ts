@@ -33,6 +33,8 @@ export interface User {
 export interface Ways {
   github: boolean;
   email: boolean;
+  /** Work can be sent in from here (SendWork.tsx). */
+  send: boolean;
   /** Turnstile's key for this site, when emails are asked for through it (human.ts). */
   check: string | null;
 }
@@ -58,7 +60,7 @@ const call = async <T>(path: string, method = "GET", body?: unknown): Promise<T>
 /** `take` is given a language's work when the server's copy changes what's here. */
 export function useAccount(lang: Lang, take: (l: Lang, d: Draft) => void) {
   const [account, setAccount] = useState<Account>({ state: "asking" });
-  const [ways, setWays] = useState<Ways>({ github: false, email: false, check: null });
+  const [ways, setWays] = useState<Ways>({ github: false, email: false, send: false, check: null });
   const [saving, setSaving] = useState<Saving>("saved");
   const taking = useRef(take);
   useEffect(() => {
@@ -203,7 +205,7 @@ export function useAccount(lang: Lang, take: (l: Lang, d: Draft) => void) {
     await inLine(() => call("/api/me", "DELETE"));
     leave();
   };
-  return { account, ways, saving, changed, signOut, deleteAccount };
+  return { account, ways, flush: send, saving, changed, signOut, deleteAccount };
 }
 
 export const NOT_SURE =

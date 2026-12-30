@@ -507,6 +507,25 @@ textarea {
 .keys dd {
   margin: 0;
 }
+.send {
+  width: min(460px, 92vw);
+}
+.send h2 {
+  font-size: 17px;
+}
+.send p {
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.send .acts {
+  margin-top: 18px;
+}
+.send .last {
+  margin-inline-start: auto;
+}
+.send a {
+  color: inherit;
+}
 kbd {
   padding: 1px 7px;
   font: inherit;

@@ -24,6 +24,7 @@ import GROUPED from "virtual:groups";
 import { type Option, Picker } from "./Picker";
 import { PHONE_GROUPS, PHONE_SCREENS } from "./phoneScreens";
 import { GROUPS, SCREENS } from "./screens";
+import { SendWork } from "./SendWork";
 import { keepTheme, showTheme, theme as firstTheme } from "./theme";
 import { Tooltips } from "./Tooltips";
 import "./editor.css";
@@ -44,6 +45,13 @@ const inEnglish = (l: Lang): string => NAMES.of(l) ?? (l === "syc" ? "Syriac" : 
 const PHONE_KEYS = GROUPED.mobile.flatMap((g) => g.keys);
 const KEYS = GROUPED.desktop.flatMap((g) => g.keys);
 const GROUP_OF = new Map([...GROUPED.desktop, ...GROUPED.mobile].flatMap((g) => g.keys.map((k) => [k, g.name] as const)));
+/** Which string to be at when another screen has opened, and whether the cursor goes in its translation or the list. */
+interface Arrival {
+  /** onward: the first unchecked, or on to the next screen when there's none here. */
+  at: "unchecked" | "onward" | "first" | "last";
+  where?: "box" | "list";
+}
+
 /** The help guides, in the Screen menu after the app's own screens. */
 const HELP: Record<GuideId, string> = {
   features: "Features",
@@ -197,7 +205,9 @@ function Editor() {
     const want = url.get("lang") ?? localStorage.getItem("tes-translate-lang");
     return TARGETS.find((l) => l.id === want)?.id ?? TARGETS[0].id;
   });
-  const [screen, setScreen] = useState(() => pageOf(url.get("screen"))?.id ?? SCREENS[0].id);
+  const [screen, setScreen] = useState(
+    () => (pageOf(url.get("screen")) ?? pageOf(localStorage.getItem("tes-translate-screen")))?.id ?? SCREENS[0].id,
+  );
   const [draft, setDraft] = useState<Draft>(() => loadDraft(lang));
   const [pick, setPick] = useState(true);
   const [key, setKey] = useState<string | null>(() =>
@@ -215,13 +225,20 @@ function Editor() {
   /** Nothing's left to check on this screen, so Enter goes to the next. */
   const [finished, setFinished] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   /** Asks for the cursor in the translation, or on the chosen string in the list. */
   const [cursor, setCursor] = useState<{ in: "box" | "list" | "find" } | null>(null);
   const toBox = useCallback(() => setCursor({ in: "box" }), []);
   /** The change last undone, for Esc to put back. */
   const undone = useRef<{ at: string; entry: Entry } | null>(null);
   /** The screen on its way was asked for to go on with, so its first unchecked string is chosen. */
-  const goingOn = useRef(false);
+  const goingOn = useRef<Arrival | null>(null);
+  /** The strings on each screen opened so far. */
+  const known = useRef(new Map<string, string[]>());
+  const skipped = useRef(new Set<string>());
+  /** The strings been to since this screen opened, which the arrows go back to even once they're checked. */
+  const visited = useRef(new Set<string>());
   const enFrame = useRef<HTMLIFrameElement>(null);
   const toFrame = useRef<HTMLIFrameElement>(null);
   const [theme, setTheme] = useState(firstTheme);
@@ -285,9 +302,21 @@ function Editor() {
     };
   }, [lang]);
 
+  // Where to carry on from, another day.
+  useEffect(() => {
+    localStorage.setItem("tes-translate-screen", screen);
+    // The address too, so that reloading the page comes back here.
+    const now = new URLSearchParams(location.search);
+    if (now.get("screen") !== screen) now.delete("key");
+    now.set("lang", lang);
+    now.set("screen", screen);
+    history.replaceState(null, "", `?${now}`);
+  }, [lang, screen]);
+
   const choose = useCallback(
     (k: string | null, scroll: boolean) => {
       setKey(k);
+      if (k !== null) visited.current.add(k);
       setNote("");
       setFinished(false);
       both({ type: "select", key: k, scroll });
@@ -346,7 +375,7 @@ function Editor() {
     if (key) both({ type: "select", key, scroll: true });
   }, [seen, key, both]);
 
-  const { account, ways, saving, changed, signOut, deleteAccount } = useAccount(lang, (l, d) => {
+  const { account, ways, flush, saving, changed, signOut, deleteAccount } = useAccount(lang, (l, d) => {
     if (l !== lang) return;
     for (const k of changedKeys(draft, d)) send("to", { type: "entry", key: k, entry: d.edits[k] ?? dict[k] ?? from[k] });
     setDraft(d);
@@ -393,20 +422,48 @@ function Editor() {
     return s === "todo" || s === "same" || (s === "changed" && faults(k, d.edits[k]).length > 0);
   };
   const show = (id: string) => {
-    goingOn.current = false;
+    goingOn.current = null;
+    visited.current.clear();
     setScreen(id);
     setSeen([]);
     setHere([]);
     choose(null, false);
   };
   const pages = PAGES[app];
-  const beside = (by: number) => pages[(pages.findIndex((x) => x.id === screen) + by + pages.length) % pages.length];
-  const after = beside(1);
-  /** Another screen, at its first unchecked string. */
-  const goOn = (by = 1) => {
-    show(beside(by).id);
+  const place = pages.findIndex((x) => x.id === screen);
+  const after = pages[(place + 1) % pages.length];
+  /** Opens a screen, at its first unchecked string unless told otherwise. */
+  const open = (id: string, arrival: Arrival = { at: "unchecked" }) => {
+    show(id);
     setAll(false);
-    goingOn.current = true;
+    setNote(`Opening “${pageOf(id)!.name}”…`);
+    goingOn.current = arrival;
+  };
+  /** The next screen, round from the last to the first; or the one before, if there is one. */
+  const goOn = (by = 1) => {
+    const to = by > 0 ? after : pages[place - 1];
+    if (to) open(to.id);
+  };
+  /** Passed over in this visit: the same words are on many screens, and aren't asked about on each. */
+  const isSkipped = (k: string) => skipped.current.has(`${lang} ${k}`);
+  const fresh = (d: Draft, k: string) => left(d, k) && !isSkipped(k);
+  /** On to the next screen with something to check. Those known to have nothing are passed over unopened. */
+  const onward = (d = draft) => {
+    const to = [...pages.slice(place + 1), ...pages.slice(0, place)].find((x) => known.current.get(x.id)?.some((k) => fresh(d, k)) ?? true);
+    if (to) return open(to.id, { at: "onward" });
+    // Round to where it began: what was above that.
+    const k = known.current.get(screen)?.find((x) => fresh(d, x));
+    if (k !== undefined) {
+      setHere([]);
+      go(k);
+      return toBox();
+    }
+    choose(null, false);
+    setNote(
+      pages.some((x) => known.current.get(x.id)?.some((y) => left(d, y)))
+        ? "Every screen is done, but for what you skipped."
+        : `Every screen is done. ${mobile ? "All strings has the few that none of them shows." : "All strings has those that none of them shows, such as errors."}`,
+    );
   };
   /** Chooses a string from the list, opening the guide it's in when that's another. */
   const go = (k: string) => {
@@ -414,36 +471,52 @@ function Editor() {
     if (g && screen !== `guide:${g}`) show(`guide:${g}`);
     choose(k, true);
   };
-  /** The next string on this screen nobody has looked at, after this one and then from the top. */
+  /** The next string nobody has looked at: past the end of this screen, on another. All strings starts again from the top. */
   const next = (d = draft) => {
     // Still opening.
     if (!listed.length) return;
     const at = key === null ? -1 : listed.indexOf(key);
-    const k = [...listed.slice(at + 1), ...listed.slice(0, at + 1)].find((x) => x !== key && left(d, x));
+    const ahead = listed.slice(at + 1);
+    const rest = all ? [...ahead, ...listed.slice(0, Math.max(at, 0))] : ahead;
+    // What was skipped is offered again when there's nothing else here.
+    const k = rest.find((x) => fresh(d, x)) ?? (all || key === null ? rest.find((x) => left(d, x)) : undefined);
     if (k !== undefined) {
       setHere([]);
       go(k);
       toBox();
-    } else if (key !== null && left(d, key)) {
+    } else if (key !== null && !all) onward(d);
+    else if (key !== null && left(d, key)) {
       setNote("This is the only one left.");
       toBox();
-    } else {
-      setNote(
-        all
-          ? "Everything in this list is done."
-          : `Everything ${inHelp ? "in this guide" : "on this screen"} is done. ${KEY.right} opens “${after.name}”.`,
-      );
-      setFinished(!all);
+    } else if (all) setNote("Everything in this list is done.");
+    else {
+      setNote(`Everything ${inHelp ? "in this guide" : "on this screen"} is done.`);
+      setFinished(true);
     }
   };
-  /** The string before or after this one in the list, checked or not. */
+  const skip = () => {
+    if (key !== null) skipped.current.add(`${lang} ${key}`);
+    next();
+  };
+  /** The string before or after this one in the list; past either end of a screen's, on a screen that side of it. On a
+   *  screen, those checked before it was opened are passed over: many are on every screen. */
   const step = (by: number, where: "box" | "list" = "box") => {
     const i = key === null ? -1 : listed.indexOf(key);
-    const k = i < 0 ? listed.at(by > 0 ? 0 : -1) : listed[i + by];
-    if (k === undefined) return;
+    const way = i < 0 ? listed : by > 0 ? listed.slice(i + 1) : listed.slice(0, i);
+    const wanted = (x: string) => all || left(draft, x) || visited.current.has(x);
+    const k = by > 0 ? way.find(wanted) : way.filter(wanted).at(-1);
+    if (k === undefined) return i >= 0 && !all ? beyond(by, where) : undefined;
     setHere([]);
     go(k);
     setCursor({ in: where });
+  };
+  /** By the arrows, to a screen after or before this one with something to check. Not round from the very last to the
+   *  first, which would be lost rather than next. */
+  const beyond = (by: number, where?: "box" | "list") => {
+    const way = by > 0 ? pages.slice(place + 1) : pages.slice(0, place).reverse();
+    const to = way.find((x) => known.current.get(x.id)?.some((k) => left(draft, k)) ?? true);
+    if (to) open(to.id, { at: by > 0 ? "first" : "last", where });
+    else setNote(`Everything ${by > 0 ? "after" : "before"} this is done.`);
   };
   const right = () => {
     if (key === null || wrong.length) return;
@@ -486,21 +559,40 @@ function Editor() {
     box?.setSelectionRange(box.value.length, box.value.length);
   }, [cursor]);
   // A screen may put the cursor in a box of its own as it opens; here it belongs to the translation.
-  const open = ready.en.split(" ")[1] === screen && ready.to === at;
+  const opened = ready.en.split(" ")[1] === screen && ready.to === at;
   useEffect(() => {
-    if (!open || !pick || !(document.activeElement instanceof HTMLIFrameElement)) return;
+    if (!opened || !pick || !(document.activeElement instanceof HTMLIFrameElement)) return;
     document.activeElement.blur();
     toBox();
-  }, [open, pick, toBox]);
-  useEffect(() => {
-    if (!goingOn.current || !open || !seen.length) return;
-    goingOn.current = false;
+  }, [opened, pick, toBox]);
+  const arrive = () => {
+    if (!opened) return;
+    if (seen.length || guideMissing) known.current.set(screen, seen);
+    const arrival = goingOn.current;
+    if (!arrival || !(seen.length || guideMissing)) return;
+    goingOn.current = null;
+    const { at: to, where } = arrival;
+    if (to === "onward" && !seen.some((k) => fresh(draft, k))) return onward();
+    setNote("");
+    if (to === "first" || to === "last") {
+      const k = to === "first" ? seen.find((x) => left(draft, x)) : seen.filter((x) => left(draft, x)).at(-1);
+      if (k === undefined) return beyond(to === "first" ? 1 : -1, where);
+      choose(k, true);
+      return setCursor({ in: where ?? "box" });
+    }
     next();
+    // With nothing to put the cursor in, off the menu or button that was used, so the keys go on from here.
+    if (!seen.some((k) => left(draft, k)) && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  };
+  const arrived = useRef(arrive);
+  useEffect(() => {
+    arrived.current = arrive;
   });
+  useEffect(() => arrived.current(), [opened, seen, guideMissing]);
 
   const onKey = (e: KeyboardEvent) => {
     // Enter and Esc choose the characters of Chinese, Japanese and Korean before they do anything here.
-    if (e.defaultPrevented || keysOpen || e.isComposing || e.keyCode === 229) return;
+    if (e.defaultPrevented || keysOpen || sendOpen || e.isComposing || e.keyCode === 229) return;
     const on = e.target instanceof Element ? e.target : null;
     const box = on?.closest(".edit") && on.matches("textarea, input") ? (on as HTMLTextAreaElement | HTMLInputElement) : null;
     const finding = on === find.current;
@@ -519,8 +611,8 @@ function Editor() {
       // Held down, it would call everything right unread.
       if (e.repeat) return e.preventDefault();
       if (finding && plain) return act(() => step(1));
-      if (finished) return act(() => goOn());
-      if (alt || key === null) return act(() => next());
+      if (finished) return act(() => onward());
+      if (alt || key === null) return act(skip);
       const forms = box ? [...edit.current!.querySelectorAll<HTMLInputElement>(".forms input")] : [];
       const form = plain ? forms[forms.indexOf(box as HTMLInputElement) + 1] : undefined;
       act(() => (form ? form.focus() : right()));
@@ -555,22 +647,25 @@ function Editor() {
   }, []);
   const doneHere = listed.filter((k) => !left(draft, k)).length;
 
+  /** Only what differs from the app's own. */
+  const differing = Object.entries(draft.edits).filter(([k, e]) => from[k] !== undefined && JSON.stringify(e) !== JSON.stringify(dict[k]));
+  /** Goes to the first with a mistake the checks can see; false when there's none. */
+  const mistaken = () => {
+    const bad = differing.filter(([k, e]) => faults(k, e).length);
+    if (!bad.length) return false;
+    go(bad[0][0]);
+    setNote(`${bad.length === 1 ? "This translation needs" : `${bad.length} translations need`} fixing before your work can go.`);
+    return true;
+  };
   const download = () => {
-    // Only what differs from the app's own, and nothing with a mistake the checks can see.
-    const changed = Object.entries(draft.edits).filter(([k, e]) => from[k] !== undefined && JSON.stringify(e) !== JSON.stringify(dict[k]));
-    const bad = changed.filter(([k, e]) => faults(k, e).length);
-    if (bad.length) {
-      go(bad[0][0]);
-      setNote(`${bad.length === 1 ? "This translation needs" : `${bad.length} translations need`} fixing before the file can be made.`);
-      return;
-    }
+    if (mistaken()) return;
     const file = {
       language: lang,
-      translations: Object.fromEntries(changed.filter(([k]) => !guideOf(k))),
+      translations: Object.fromEntries(differing.filter(([k]) => !guideOf(k))),
       guides: Object.fromEntries(
-        GUIDES.map((g) => [g, Object.fromEntries(changed.filter(([k]) => guideOf(k) === g).map(([k, e]) => [k, text(e)]))] as const).filter(
-          ([, e]) => Object.keys(e).length,
-        ),
+        GUIDES.map(
+          (g) => [g, Object.fromEntries(differing.filter(([k]) => guideOf(k) === g).map(([k, e]) => [k, text(e)]))] as const,
+        ).filter(([, e]) => Object.keys(e).length),
       ),
       checked: Object.keys(draft.ok).filter((k) => from[k] !== undefined),
     };
@@ -606,7 +701,7 @@ function Editor() {
               key={a}
               aria-pressed={app === a}
               data-tip={a === "desktop" ? "The app on a computer" : "The app on a phone"}
-              onClick={() => a !== app && show(PAGES[a][0].id)}
+              onClick={() => a !== app && open(PAGES[a][0].id)}
             >
               {a === "desktop" ? "Desktop" : "Mobile"}
             </button>
@@ -618,7 +713,7 @@ function Editor() {
           find="Find a screen or guide"
           options={PLACES[app]}
           value={screen}
-          onChange={show}
+          onChange={(id) => id !== screen && open(id)}
         />
         <div className="seg" role="group" aria-label="What a click does" hidden={inHelp}>
           <button aria-pressed={pick} data-tip="A click on any words chooses them to translate" onClick={() => setPick(true)}>
@@ -640,11 +735,27 @@ function Editor() {
           <progress max={keys.length} value={done} aria-label={inHelp ? "Help done" : "Strings done"} /> {done.toLocaleString("en")} of{" "}
           {keys.length.toLocaleString("en")} {inHelp ? "in the help done" : "done"}
         </span>
-        <span data-tip={started ? "A file of your work in this language" : "Nothing to download yet: check or change a translation first"}>
-          <button onClick={download} disabled={!started}>
-            Download
-          </button>
-        </span>
+        {ways.send ? (
+          <span
+            data-tip={
+              started
+                ? "Sends your translations in this language, to go in the app"
+                : "Nothing to send yet: check or change a translation first"
+            }
+          >
+            <button onClick={() => !mistaken() && setSendOpen(true)} disabled={!started}>
+              Send my work
+            </button>
+          </span>
+        ) : (
+          <span
+            data-tip={started ? "A file of your work in this language" : "Nothing to download yet: check or change a translation first"}
+          >
+            <button onClick={download} disabled={!started}>
+              Download
+            </button>
+          </span>
+        )}
         <AccountMenu
           account={account}
           saving={saving}
@@ -652,6 +763,8 @@ function Editor() {
           back={`/?lang=${lang}&screen=${screen}`}
           signOut={signOut}
           deleteAccount={deleteAccount}
+          signingIn={signingIn}
+          setSigningIn={setSigningIn}
         />
         <button className="icon" aria-label="Keys" data-tip={`What the keys do (${KEY.help})`} onClick={() => setKeysOpen(true)}>
           <svg
@@ -835,14 +948,9 @@ function Editor() {
                       Looks right
                     </button>
                   </span>
-                  <button data-tip={`Leaves it unchecked and goes to the next (${KEY.skip})`} onClick={() => next()}>
+                  <button data-tip={`Leaves it unchecked and goes to the next (${KEY.skip})`} onClick={skip}>
                     Skip
                   </button>
-                  {finished && (
-                    <button data-tip={`Goes to “${after.name}” (${KEY.nextScreen})`} onClick={() => goOn()}>
-                      {inHelp ? "Next guide" : "Next screen"}
-                    </button>
-                  )}
                   {draft.edits[key] !== undefined && (
                     <button data-tip={`Puts back the app’s own translation (${KEY.undo})`} onClick={() => undo(key)}>
                       Undo my change
@@ -861,11 +969,15 @@ function Editor() {
               <div className="acts">
                 <button
                   className="primary"
-                  data-tip={`Goes through them one by one, in order (${KEY.right})`}
-                  onClick={() => next()}
+                  data-tip={
+                    finished
+                      ? `Goes to the next ${inHelp ? "guide" : "screen"} with something to check (${KEY.right})`
+                      : `Goes through them one by one, in order (${KEY.right})`
+                  }
+                  onClick={() => (finished ? onward() : next())}
                   disabled={!listed.length}
                 >
-                  Start with the first unchecked
+                  {finished ? "Carry on" : "Start with the first unchecked"}
                 </button>
                 <button data-tip={`Goes to “${after.name}” (${KEY.nextScreen})`} onClick={() => goOn()}>
                   {inHelp ? "Next guide" : "Next screen"}
@@ -876,6 +988,19 @@ function Editor() {
         </footer>
       </div>
       <Tooltips />
+      {sendOpen && (
+        <SendWork
+          lang={lang}
+          language={inEnglish(lang)}
+          changed={differing.length}
+          user={account.state === "in" ? account.user : null}
+          signedIn={account.state === "in"}
+          flush={flush}
+          signIn={() => setSigningIn(true)}
+          download={download}
+          onClose={() => setSendOpen(false)}
+        />
+      )}
       {keysOpen && <KeyList onClose={() => setKeysOpen(false)} />}
     </div>
   );

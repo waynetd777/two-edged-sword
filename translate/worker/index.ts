@@ -6,6 +6,7 @@
 // who someone is, nothing more: the token that says so is used once and not kept.
 
 import { linkPage, MINUTES, sendLink } from "./email.ts";
+import { sendWork, sentSoFar } from "./send.ts";
 
 /** As much of Cloudflare's D1 as this uses. */
 interface Statement {
@@ -19,6 +20,9 @@ export interface Env {
   GITHUB_CLIENT_ID: string;
   /** Set with `wrangler secret put`. Without it nobody can sign in, and the page doesn't offer it. */
   GITHUB_CLIENT_SECRET?: string;
+  /** The GitHub App's private key (PKCS #8), likewise, and the repository it's on, to send work in with (send.ts). */
+  GITHUB_APP_KEY?: string;
+  GITHUB_REPO: string;
   /** For the emails, likewise; and who they're from. */
   RESEND_API_KEY?: string;
   EMAIL_FROM: string;
@@ -26,8 +30,9 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
 }
-interface User {
+export interface User {
   id: number;
+  github_id: number | null;
   /** On GitHub, or else their email address. */
   login: string | null;
   email: string | null;
@@ -230,7 +235,7 @@ async function whoIs(request: Request, url: URL, env: Env, now: number): Promise
   const token = jar(url).get(request, "session");
   if (!token) return null;
   return env.DB.prepare(
-    "SELECT users.id, users.login, users.email, users.name FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ?1 AND sessions.expires > ?2",
+    "SELECT users.id, users.github_id, users.login, users.email, users.name FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ?1 AND sessions.expires > ?2",
   )
     .bind(await sha256(token), now)
     .first<User>();
@@ -298,6 +303,7 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       signIn: {
         github: !!env.GITHUB_CLIENT_SECRET,
         email: !!env.RESEND_API_KEY,
+        send: !!env.GITHUB_APP_KEY,
         check: (env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY) || null,
       },
       user,
@@ -313,6 +319,7 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
   if (at === "DELETE /api/me") {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM drafts WHERE user = ?1").bind(user.id),
+      env.DB.prepare("DELETE FROM sends WHERE user = ?1").bind(user.id),
       env.DB.prepare("DELETE FROM sessions WHERE user = ?1").bind(user.id),
       env.DB.prepare("DELETE FROM links WHERE email = ?1").bind(user.email ?? ""),
       env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(user.id),
@@ -327,6 +334,14 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
     return json({ rows: Object.fromEntries(results.map((r) => [r.key, JSON.parse(r.value) as unknown])) });
   }
   if (lang && request.method === "POST") return save(request, user, lang, env, now);
+  const sending = /^\/api\/send\/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)$/.exec(url.pathname)?.[1];
+  if (sending && env.GITHUB_APP_KEY) {
+    if (request.method === "GET") return json({ last: await sentSoFar(user, sending, env, now) });
+    if (request.method === "POST") {
+      const { status, body } = await sendWork(user, sending, env, now, url.origin);
+      return json(body, status);
+    }
+  }
   return json({ error: "nothing here" }, 404);
 }
 

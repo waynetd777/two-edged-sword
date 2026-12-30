@@ -16,9 +16,10 @@
       "migrations_dir": "migrations",
     },
   ],
-  // None of it is secret. GITHUB_CLIENT_SECRET, RESEND_API_KEY and TURNSTILE_SECRET_KEY are: `npx wrangler secret put <name> --config translate/wrangler.jsonc`.
+  // None of it is secret. GITHUB_CLIENT_SECRET, GITHUB_APP_KEY, RESEND_API_KEY and TURNSTILE_SECRET_KEY are: `npx wrangler secret put <name> --config translate/wrangler.jsonc`.
   "vars": {
     "GITHUB_CLIENT_ID": "Iv23liQUeN2HY6mBysaR",
+    "GITHUB_REPO": "waynetd777/two-edged-sword",
     "EMAIL_FROM": "Two-edged Sword <signin@translate.davies.co.za>",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAHJm9NxIuB7zjcLz",
   },

@@ -24,10 +24,16 @@ export const KEY = {
 };
 
 const LIST: [string[], string][] = [
-  [[KEY.right], "Looks right, then the next unchecked. In plural forms, the next form first. When a screen is done, the next screen"],
+  [
+    [KEY.right],
+    "Looks right, then the next unchecked. In plural forms, the next form first. After the last on a screen, the next screen with some",
+  ],
   [[KEY.rightAnywhere], "Looks right, wherever the cursor is"],
-  [[KEY.skip], "Skip to the next unchecked"],
-  [["↓", "↑"], "Next or previous in the list, from the last or first line of the translation"],
+  [[KEY.skip], "Skip to the next unchecked. It isn’t asked about again until you’ve been through the rest"],
+  [
+    ["↓", "↑"],
+    "Next or previous in the list, from the last or first line of the translation. Past the end of a screen’s, the next screen. Those already checked on another screen are passed over",
+  ],
   [[KEY.down, KEY.up], "Next or previous in the list, from anywhere"],
   [[KEY.undo], "Undo my change. Again, to put it back"],
   [[KEY.nextScreen, KEY.lastScreen], `Next or previous screen${MAC ? ". On a laptop, hold Fn with ⌥↓ or ⌥↑" : ""}`],

@@ -39,8 +39,13 @@ function Under({ name, close, children }: { name: string; close: () => void; chi
   );
 }
 
-function SignIn({ ended, ways, back }: { ended: boolean; ways: Ways; back: string }) {
-  const [open, setOpen] = useState(false);
+interface Opening {
+  /** Whether the way to sign in is open: other parts of the page open it too. */
+  signingIn: boolean;
+  setSigningIn: (open: boolean) => void;
+}
+
+function SignIn({ ended, ways, back, signingIn: open, setSigningIn: setOpen }: { ended: boolean; ways: Ways; back: string } & Opening) {
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState("");
@@ -148,6 +153,7 @@ export function AccountMenu({
   saving,
   signOut,
   deleteAccount,
+  ...opening
 }: {
   account: Account;
   ways: Ways;
@@ -156,13 +162,13 @@ export function AccountMenu({
   saving: Saving;
   signOut: () => Promise<boolean>;
   deleteAccount: () => Promise<void>;
-}) {
+} & Opening) {
   const [open, setOpen] = useState(false);
   const [sure, setSure] = useState(false);
   const [problem, setProblem] = useState("");
   const button = useRef<HTMLButtonElement>(null);
   if (account.state === "asking" || account.state === "none") return null;
-  if (account.state !== "in") return <SignIn ended={account.state === "ended"} ways={ways} back={back} />;
+  if (account.state !== "in") return <SignIn ended={account.state === "ended"} ways={ways} back={back} {...opening} />;
   const { user }: { user: User | null } = account;
   const close = () => {
     setOpen(false);
